@@ -46,3 +46,13 @@ During implementation the unmocked ten-song matrix produced **19/20 starts**, al
 ## Release
 
 Application gates passed. Release target: main, linked Vercel project echosync, alias https://echosync-social.vercel.app. Deployment outcome is recorded in the final handoff.
+
+## Production handoff verification
+
+Release source commit: **3f72fcc**, following feature commit **49e27aa**. Production deployment: https://echosync-a2hjf8k61-dev-haris-projects.vercel.app, public alias https://echosync-social.vercel.app. Public app and SPA deep-link shell requests returned HTTP200. The deployed entry /assets/index-Cx2dT7LF.js was fetched and measured at **497,289 bytes**.
+
+The four responsive search/deep-link/Home checks passed on the deployed frontend using controlled catalog/media boundaries. Initial remote attempts hit 20-second document-navigation timeouts. Remote verification now explicitly uses ECHOSYNC_NAVIGATION_TIMEOUT=60000 while application UI readiness remains 20 seconds; the default local navigation budget is unchanged. A test race was corrected by waiting for AudioRoot to mount after watch navigation before reading its paused state. The live runner also reports an error event's current video metadata when available, improving diagnostics for reused players.
+
+Unmocked production playback: **20/20 selected catalog recordings started**, all via official iframe, no terminal errors. Median **2,771 ms**; range **2,063–7,435 ms**. Raw rows, source commit and method are in STABILITY_PRODUCTION_RESULTS.json. Mahi Ve was the Eternal Mix; Woh Lamhe was a lyrics upload credited through its title, not a verified official album master. These observations establish sampled starts, **not** universal reliability, exact master identity, sub-400ms starts, native background continuation or phone screen-lock guarantees. Earlier local error150 failures remain recorded above.
+
+All temporary screenshots were removed. The final QA follow-up changes test readiness/diagnostics and this evidence only; application source remains the verified **3f72fcc** source.

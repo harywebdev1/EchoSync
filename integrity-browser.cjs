@@ -11,6 +11,7 @@ let passed = 0
     if (process.env.ECHOSYNC_CASE && !name.includes(process.env.ECHOSYNC_CASE)) return
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState: fixtureState(options), permissions: ['microphone'] })
     context.setDefaultTimeout(20000)
+    context.setDefaultNavigationTimeout(Number(process.env.ECHOSYNC_NAVIGATION_TIMEOUT) || 20000)
     await installFixtures(context)
     const page = await context.newPage()
     const errors = []

@@ -1,0 +1,242 @@
+{
+  "base": "https://echosync-social.vercel.app",
+  "method": "Real catalog originals loaded into a local playlist; media/player/resolver unmocked. First advancing unmuted >=60s media; OS output muted.",
+  "rows": [
+    {
+      "width": 390,
+      "song": "Pehli Dafa",
+      "recording": "Pehli Dafa",
+      "artist": "Atif Aslam",
+      "videoId": "gOSM2dEqwsE",
+      "path": "iframe",
+      "ms": 6307,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 390,
+      "song": "Pehli Nazar Mein",
+      "recording": "Pehli Nazar Mein",
+      "artist": "Pritam, Atif Aslam",
+      "videoId": "swcCuuQKGJ4",
+      "path": "iframe",
+      "ms": 3369,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 390,
+      "song": "Jeene Laga Hoon",
+      "recording": "Jeene Laga Hoon",
+      "artist": "Atif Aslam, Shreya Ghoshal",
+      "videoId": "3M3o3Ak1qBY",
+      "path": "iframe",
+      "ms": 3064,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 390,
+      "song": "Woh Lamhe Woh Baatein",
+      "recording": "Woh Lamhe Woh Baatein (Lyrics Video) Atif Aslam | Emraan Hashmi | Zeher (2005) | WorldFamousLyrics",
+      "artist": "WORLD FAMOUS LYRICS",
+      "videoId": "1DBhic8SSKs",
+      "path": "iframe",
+      "ms": 2886,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 390,
+      "song": "Mahi Ve",
+      "recording": "Mahi Ve (Eternal Mix)",
+      "artist": "Atif Aslam, Sachin Gupta",
+      "videoId": "vlGNBtZtGpE",
+      "path": "iframe",
+      "ms": 2750,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 390,
+      "song": "Chaleya",
+      "recording": "Chaleya",
+      "artist": "Arijit Singh, Shilpa Rao",
+      "videoId": "V_jp5_VAzXk",
+      "path": "iframe",
+      "ms": 2993,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 390,
+      "song": "Kesariya",
+      "recording": "Kesariya (From \"Brahmastra\")",
+      "artist": "Arijit Singh",
+      "videoId": "NJAv_7lHUIU",
+      "path": "iframe",
+      "ms": 2938,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 390,
+      "song": "Pasoori",
+      "recording": "Pasoori",
+      "artist": "Ali Sethi, Shae Gill",
+      "videoId": "vKb9xwSRrsU",
+      "path": "iframe",
+      "ms": 2130,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 390,
+      "song": "Excuses",
+      "recording": "Excuses",
+      "artist": "AP Dhillon, Gurinder Gill, Intense",
+      "videoId": "x18b0D8sTwo",
+      "path": "iframe",
+      "ms": 2619,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 390,
+      "song": "Husn",
+      "recording": "Husn",
+      "artist": "Anuv Jain",
+      "videoId": "_deqdZmKzyg",
+      "path": "iframe",
+      "ms": 2063,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 1440,
+      "song": "Pehli Dafa",
+      "recording": "Pehli Dafa",
+      "artist": "Atif Aslam",
+      "videoId": "gOSM2dEqwsE",
+      "path": "iframe",
+      "ms": 7435,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 1440,
+      "song": "Pehli Nazar Mein",
+      "recording": "Pehli Nazar Mein",
+      "artist": "Pritam, Atif Aslam",
+      "videoId": "swcCuuQKGJ4",
+      "path": "iframe",
+      "ms": 3251,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 1440,
+      "song": "Jeene Laga Hoon",
+      "recording": "Jeene Laga Hoon",
+      "artist": "Atif Aslam, Shreya Ghoshal",
+      "videoId": "3M3o3Ak1qBY",
+      "path": "iframe",
+      "ms": 2592,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 1440,
+      "song": "Woh Lamhe Woh Baatein",
+      "recording": "Woh Lamhe Woh Baatein (Lyrics Video) Atif Aslam | Emraan Hashmi | Zeher (2005) | WorldFamousLyrics",
+      "artist": "WORLD FAMOUS LYRICS",
+      "videoId": "1DBhic8SSKs",
+      "path": "iframe",
+      "ms": 2739,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 1440,
+      "song": "Mahi Ve",
+      "recording": "Mahi Ve (Eternal Mix)",
+      "artist": "Atif Aslam, Sachin Gupta",
+      "videoId": "vlGNBtZtGpE",
+      "path": "iframe",
+      "ms": 2427,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 1440,
+      "song": "Chaleya",
+      "recording": "Chaleya",
+      "artist": "Arijit Singh, Shilpa Rao",
+      "videoId": "V_jp5_VAzXk",
+      "path": "iframe",
+      "ms": 3095,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 1440,
+      "song": "Kesariya",
+      "recording": "Kesariya (From \"Brahmastra\")",
+      "artist": "Arijit Singh",
+      "videoId": "NJAv_7lHUIU",
+      "path": "iframe",
+      "ms": 2687,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 1440,
+      "song": "Pasoori",
+      "recording": "Pasoori",
+      "artist": "Ali Sethi, Shae Gill",
+      "videoId": "vKb9xwSRrsU",
+      "path": "iframe",
+      "ms": 2416,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 1440,
+      "song": "Excuses",
+      "recording": "Excuses",
+      "artist": "AP Dhillon, Gurinder Gill, Intense",
+      "videoId": "x18b0D8sTwo",
+      "path": "iframe",
+      "ms": 2792,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 1440,
+      "song": "Husn",
+      "recording": "Husn",
+      "artist": "Anuv Jain",
+      "videoId": "_deqdZmKzyg",
+      "path": "iframe",
+      "ms": 2219,
+      "errors": [],
+      "iframeFailures": []
+    }
+  ],
+  "verifiedCommit": "3f72fcc",
+  "recordingCaveats": [
+    "Mahi Ve: Eternal Mix",
+    "Woh Lamhe: lyrics upload, not a verified official album master"
+  ],
+  "summary": {
+    "starts": 20,
+    "total": 20,
+    "medianMs": 2771,
+    "minMs": 2063,
+    "maxMs": 7435,
+    "allPaths": [
+      "iframe"
+    ],
+    "terminalErrorRows": 0
+  }
+}

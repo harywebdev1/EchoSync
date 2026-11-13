@@ -40,7 +40,7 @@ module.exports=async({check,open})=>{
   await page.waitForURL('**/album/fixture-album?id=MPREfixture001');await page.getByRole('button',{name:'▶ Play Album',exact:true}).waitFor()
   assert.equal(await root.evaluate(node=>node===document.querySelector('[data-testid=root-audio]')),true)
   await page.reload({waitUntil:'domcontentloaded'});await page.getByRole('button',{name:'▶ Play Album',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('[data-testid=root-audio]').paused)
-  await page.goto((process.env.ECHOSYNC_URL||'http://127.0.0.1:5173')+'/watch?v=chaleyaXXXX',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!document.querySelector('[data-testid=root-audio]').paused)
+  await page.goto((process.env.ECHOSYNC_URL||'http://127.0.0.1:5173')+'/watch?v=chaleyaXXXX',{waitUntil:'domcontentloaded'});await page.getByTestId('root-audio').waitFor({state:'attached'});await page.waitForFunction(()=>!document.querySelector('[data-testid=root-audio]').paused)
   assert.equal(await page.locator('h1').filter({hasText:'Chaleya'}).count(),1)
  })
 
