@@ -1,3 +1,4 @@
+import { isMusicRecommendation } from '../src/core/musicEligibility.js'
 import { rankBySearchSimilarity } from '../src/core/searchRanking.js'
 import { sameRecording } from '../src/core/playbackCandidates.js'
 // Pure YouTube Music InnerTube client (WEB_REMIX), the same public protocol
@@ -316,6 +317,7 @@ function parseSearch(payload, limit = 50) {
     (a, b) => Number(lead.has(String(b.name).toLowerCase())) - Number(lead.has(String(a.name).toLowerCase())),
   )
   return {
+    topResult:cardArtist?{kind:'artist',...cardArtist}:cardSongs[0]?{kind:'song',...cardSongs[0]}:cardArtistBrowseId?{kind:navPageType(card)==='MUSIC_PAGE_TYPE_ALBUM'?'album':'playlist',browseId:cardArtistBrowseId,name:textOf(card.title),cover:thumbUrl(card),subtitle:textOf(card.subtitle)}:null,
     songs: allSongs.slice(0, limit),
     playlists:dedupe(playlists,item=>item.browseId).slice(0,12),
     artists: dedupe(orderedArtists, artist => artist.browseId || String(artist.name).toLowerCase()).slice(0, 12),
@@ -340,6 +342,7 @@ function mergeSearchResults(primary, secondary, limit, query = '') {
     songs.clear(); for (const [id, value] of entries) songs.set(id, value)
   }
   return {
+    topResult:primary.topResult || secondary.topResult || null,
     playlists:dedupe([...(primary.playlists || []),...(secondary.playlists || [])],item=>item.browseId).slice(0,12),
     songs: (query ? rankBySearchSimilarity([...songs.values()],query) : [...songs.values()]).slice(0, limit),
     artists: dedupe([...(primary.artists || []), ...(secondary.artists || [])], artist => artist.browseId || artist.name.toLowerCase()).slice(0, 12),
@@ -540,6 +543,32 @@ export function createYtmusicHandler({ fetchImpl = globalThis.fetch, timeoutMs =
     }
 
     try {
+      if (action === 'charts') {
+        const key='charts:PK'
+        const cached=cache.get(key)
+        if(cached?.expiresAt>Date.now()){res.end(JSON.stringify(cached.data));return}
+        const parseTracks=payload=>dedupe([
+          ...walk(payload,'musicResponsiveListItemRenderer').map(item=>parseSongItem(item)),
+          ...parseRadio(payload,'',60),
+          ...walk(payload,'musicTwoRowItemRenderer').map(item=>{
+            const videoId=item.navigationEndpoint?.watchEndpoint?.videoId || walk(item,'watchEndpoint').find(endpoint=>endpoint.videoId)?.videoId
+            if(!/^[A-Za-z0-9_-]{11}$/.test(videoId || ''))return null
+            const artists=artistRuns(runsOf(item.subtitle))
+            return {id:'yt-'+videoId,videoId,title:textOf(item.title),artist:artists.map(artist=>artist.name).join(', '),artists,cover:thumbUrl(item),duration:0,provider:'youtube'}
+          }),
+        ].filter(Boolean).filter(isMusicRecommendation),track=>track.videoId).slice(0,60)
+        const chart=await innertube('browse',{browseId:'FEmusic_charts',formData:{selectedValues:['PK']}},3500).catch(()=>null)
+        let songs=parseTracks(chart)
+        if(!songs.length){
+          const playlistId=walk(chart,'watchPlaylistEndpoint').find(endpoint=>endpoint.playlistId)?.playlistId || walk(chart,'watchEndpoint').find(endpoint=>endpoint.playlistId)?.playlistId || walk(chart,'browseEndpoint').find(endpoint=>/^VL/.test(endpoint.browseId || ''))?.browseId?.slice(2)
+          if(playlistId && /^[A-Za-z0-9_-]{10,100}$/.test(playlistId))songs=parseTracks(await innertube('browse',{browseId:'VL'+playlistId},3000))
+        }
+        if(!songs.length)songs=parseTracks(await innertube('browse',{browseId:'FEmusic_explore'},2500))
+        const data={songs,region:'PK',source:'charts'}
+        if(songs.length)remember(key,5*60000,data)
+        if(!res.destroyed)res.end(JSON.stringify(data))
+        return
+      }
       if (action === 'suggestions') {
         const input = param('q').trim().slice(0, 200)
         if (!input) { res.end(JSON.stringify({ suggestions: [] })); return }

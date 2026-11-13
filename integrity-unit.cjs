@@ -1092,6 +1092,23 @@ const artistPayload = {
       profile=applyTasteSignal(profile,'like',{track});assert.equal(profile.homeRevision,1)
       assert.equal(normalizeTasteProfile(profile).homeEvents,2)
     })
+    await check('recommendations reject nursery metadata and short clips without filtering ordinary music',async()=>{
+      const {isMusicRecommendation}=await import('./src/core/musicEligibility.js')
+      for(const track of [{id:'one',title:'Baby Shark'},{id:'two',title:'Learning song',artist:'Kids Learning Tube'},{id:'three',title:'Rain',artist:'Cocomelon'},{id:'four',title:'Nursery Rhymes'},{id:'five',title:'Full song',duration:30}])assert.equal(isMusicRecommendation(track),false)
+      assert.equal(isMusicRecommendation({id:'adult',title:'My Baby',artist:'A musician',duration:180}),true)
+      assert.equal(isMusicRecommendation({id:'unknown',title:'A song',duration:0}),true)
+      for(const file of ['src/hooks/useYtHomeFeed.js','src/hooks/useDynamicTasteCatalog.js','server/ytmusicHandler.js'])assert.doesNotMatch(read(file),/DEFAULT_SEEDS|Atif Aslam|Karan Aujla|Murtaza Qizilbash/)
+    })
+    await check('zero-history recommendation catalog requests charts instead of a generic singer search',async()=>{
+      const {refreshDynamicTasteCatalog}=await import('./src/hooks/useDynamicTasteCatalog.js')
+      let requested=0
+      const tracks=await refreshDynamicTasteCatalog({}, {search:()=>{throw Error('No cold-start singer search')},charts:async()=>{requested++;return[{id:'song',title:'Regional song',duration:180},{id:'kid',title:'Baby Shark',duration:180}]}})
+      assert.equal(requested,1);assert.deepEqual(tracks.map(track=>track.id),['song'])
+    })
+    await check('preload windows never resolve the currently playing single-track repeat loop',async()=>{
+      const {preloadQueueWindow}=await import('./src/services/preloadManager.js')
+      let calls=0;assert.deepEqual(preloadQueueWindow({queue:[{id:'current'}],currentIndex:0,repeatMode:'all',resolve:()=>{calls++}}),[]);assert.equal(calls,0)
+    })
     console.log(`Application integrity: ${passed} checks passed`)
   } finally {
     for (const server of servers) {

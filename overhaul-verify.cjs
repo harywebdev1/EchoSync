@@ -37,6 +37,11 @@ module.exports = async function verifyOverhaul({ browser, check, open, APP_URL }
       { multiArtist: true },
       async (page) => {
         await page.setViewportSize({ width, height })
+        // Keep this profile/geometry fixture populated after the intentional
+        // play-triggered radio refresh; the default fixture radio is empty.
+        const saved=fixtureState({multiArtist:true}).origins[0].localStorage.find(item=>item.name==='echosync.library.v1')
+        const radio=Object.values(JSON.parse(saved.value)).map(({track})=>({...track,videoId:(track.id.replace(/[^A-Za-z0-9_-]/g,'')+'XXXXXXXXXXX').slice(0,11)}))
+        await page.route('**/api/ytmusic?*',route=>new URL(route.request().url()).searchParams.get('action')==='radio'?route.fulfill({contentType:'application/json',body:JSON.stringify({songs:radio})}):route.fallback())
         await open(page)
         await geometry(page, '.quick-card')
         const theme = await page.evaluate(() => ({
@@ -141,7 +146,7 @@ module.exports = async function verifyOverhaul({ browser, check, open, APP_URL }
             .click()
         await page.getByRole('button', { name: 'Liked songs', exact: true }).click()
         await geometry(page, '.library-row')
-        await page.getByRole('searchbox', { name: 'Search songs, artists, moods' }).fill('Chaleya')
+        await page.getByRole('searchbox', { name: 'Search songs, artists, moods' }).fill('Chaleya');await page.getByRole('searchbox', { name: 'Search songs, artists, moods' }).press('Enter')
         await page.locator('.search-result').first().waitFor()
         assert.ok(
           await page

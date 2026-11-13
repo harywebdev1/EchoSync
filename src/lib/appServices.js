@@ -1409,6 +1409,18 @@ export async function fetchYtPlaylist(id) {
   return {id,name:payload.name,tracks:normalizeYtTracks(payload.songs)}
 }
 
+let chartsTask, chartsResult
+export async function fetchYtCharts({fresh=false}={}) {
+  if(!fresh && chartsResult?.expiresAt>Date.now())return chartsResult.tracks
+  if(chartsTask)return chartsTask
+  chartsTask=fetchYtmusic({action:'charts'},{timeout:10000}).then(payload=>{
+    const tracks=normalizeYtTracks(payload.songs).filter(track=>!track.duration || track.duration>=60)
+    if(tracks.length)chartsResult={tracks,expiresAt:Date.now()+60000}
+    return tracks
+  }).finally(()=>{chartsTask=null})
+  return chartsTask
+}
+
 export async function fetchWatchTrack(videoId) {
   const payload = await fetchYtmusic({action:'track',videoId})
   return normalizeYtTracks(payload.songs)[0] || null
@@ -1416,7 +1428,7 @@ export async function fetchWatchTrack(videoId) {
 
 export async function fetchSearchCatalog(query, { signal, filter } = {}) {
   const payload = await fetchYtmusic({ action:'search', q:query, limit:50, filter }, {signal})
-  return { songs:normalizeYtTracks(payload?.songs).filter(track => !track.duration || track.duration >= 60), artists:payload.artists || [], albums:payload.albums || [], playlists:payload.playlists || [] }
+  return { songs:normalizeYtTracks(payload?.songs).filter(track => !track.duration || track.duration >= 60), artists:payload.artists || [], albums:payload.albums || [], playlists:payload.playlists || [], topResult:payload.topResult || null }
 }
 
 export async function fetchSearchSuggestions(query, signal) {

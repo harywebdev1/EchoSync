@@ -26,6 +26,7 @@ module.exports=async({check,open})=>{
   const song={videoId:'chaleyaXXXX',title:'Chaleya',artist:'Arijit Singh',artists:[{name:'Arijit Singh',browseId:'UCfixture001'}],duration:180,cover:'https://i.ytimg.com/vi/chaleyaXXXX/hqdefault.jpg'}
   await page.route('**/api/ytmusic?*',route=>{
     const url=new URL(route.request().url()),action=url.searchParams.get('action')
+    if(action==='charts')return route.fallback()
     const payload=action==='suggestions'?{suggestions:['Chaleya song','Chaleya Arijit Singh']}:action==='search'?{songs:[song],artists:[{name:'Arijit Singh',browseId:'UCfixture001'}],albums:[{name:'Fixture Album',browseId:'MPREfixture001'}],playlists:[{name:'Fixture Mix',browseId:'VLPLfixture001'}]}:action==='track'?{songs:[song]}:action==='album'||action==='playlist'?{name:'Fixture Mix',songs:[song]}:{songs:[]}
     return route.fulfill({contentType:'application/json',body:JSON.stringify(payload)})
   })
@@ -33,8 +34,14 @@ module.exports=async({check,open})=>{
   const root=await page.getByTestId('root-audio').elementHandle()
   await page.locator('.canonical-search input').fill('Chaleya')
   await page.getByRole('button',{name:'Chaleya song',exact:true}).waitFor()
+  assert.equal(await page.locator('.search-top-result').count(),0,'Typing must remain in autocomplete mode')
+  await page.locator('.canonical-search input').press('ArrowDown');await page.locator('.canonical-search input').press('Enter')
+  assert.equal(await page.locator('.canonical-search input').inputValue(),'Chaleya song')
   for(const label of ['All','Songs','Artists','Albums','Playlists'])assert.equal(await page.getByRole('tab',{name:label,exact:true}).count(),1)
   await page.locator('.search-top-result').waitFor();await page.getByRole('button',{name:'Radio',exact:true}).waitFor()
+  await page.locator('.canonical-search input').click();await page.getByRole('button',{name:'Remove Chaleya song from recent searches',exact:true}).click()
+  assert.equal(await page.getByRole('button',{name:'Remove Chaleya song from recent searches',exact:true}).count(),0)
+  await page.locator('.canonical-search input').press('Enter');await page.locator('.search-top-result').waitFor()
   await page.getByRole('tab',{name:'Albums',exact:true}).click()
   await page.getByRole('button',{name:'Fixture Album',exact:false}).click()
   await page.waitForURL('**/album/fixture-album?id=MPREfixture001');await page.getByRole('button',{name:'▶ Play Album',exact:true}).waitFor()
@@ -44,21 +51,28 @@ module.exports=async({check,open})=>{
   assert.equal(await page.locator('h1').filter({hasText:'Chaleya'}).count(),1)
  })
 
- for(const width of [390,1440])await check('Stability: '+width+' Quick Picks arrows page horizontally and refresh rotates seeds',{},async page=>{
+ for(const width of [390,1440])await check('Stability: '+width+' radio/chart Quick Picks exclude nursery music and page visibly',{},async page=>{
   await page.setViewportSize({width,height:width===390?844:900})
-  const queries=[]
+  const requests=[]
   await page.route('**/api/ytmusic?*',route=>{
-    const url=new URL(route.request().url()),query=url.searchParams.get('q')||'';queries.push(query)
-    if(url.searchParams.get('action')!=='search')return route.fulfill({contentType:'application/json',body:JSON.stringify({songs:[]})})
-    const songs=[{videoId:'chaleyaXXXX',title:'Chaleya',artist:'Arijit Singh',duration:180},...Array.from({length:16},(_,index)=>({videoId:'feed'+String(index).padStart(7,'0'),title:query+' Fresh '+index,artist:query.includes('Arijit')?'Arijit Singh':'Atif Aslam',duration:180}))]
+    const url=new URL(route.request().url()),action=url.searchParams.get('action');requests.push({action,id:url.searchParams.get('videoId')})
+    if(!['charts','radio'].includes(action))return route.fallback()
+    const seed=url.searchParams.get('videoId') || 'chart'
+    const songs=[{videoId:'chaleyaXXXX',title:'Chaleya',artist:'Arijit Singh',duration:180},...Array.from({length:24},(_,index)=>({videoId:'feed'+String(index).padStart(7,'0'),title:seed+' Fresh '+index,artist:'Regional Musician',duration:180})),{videoId:'kids0000001',title:'Baby Shark',artist:'Cocomelon',duration:180}]
     return route.fulfill({contentType:'application/json',body:JSON.stringify({songs})})
   })
   await open(page);await page.locator('.quick-card').filter({hasText:'Fresh'}).first().waitFor()
-  await page.getByRole('button',{name:'Next Quick picks page',exact:true}).click()
-  await page.waitForFunction(()=>document.querySelector('.quick-grid').scrollLeft>100)
-  const before=queries.length
+  assert.equal(await page.locator('.quick-card').filter({hasText:/Baby Shark|Cocomelon/}).count(),0)
+  for(const label of ['Next Quick picks page','Previous Quick picks page'])assert.equal(await page.getByRole('button',{name:label,exact:true}).evaluate(node=>getComputedStyle(node).opacity),'1')
+  await page.getByRole('button',{name:'Next Quick picks page',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.quick-grid').scrollLeft>100)
+  const before=await page.locator('.quick-card').first().getAttribute('data-track-id')
   await page.getByRole('button',{name:'Refresh Home recommendations',exact:true}).click()
-  await page.waitForFunction(()=>document.querySelector('.quick-card')?.textContent?.includes('Arijit'))
-  assert.ok(queries.length>before,'Refresh must request a different artist seed')
+  await page.waitForFunction(id=>document.querySelector('.quick-card')?.dataset.trackId!==id,before)
+  const target=await page.locator('.quick-card').first().getAttribute('data-track-id')
+  await page.locator('.quick-card').first().getByRole('button',{name:/^Play /}).click()
+  await page.waitForFunction(()=>!document.querySelector('[data-testid=root-audio]').paused)
+  await page.waitForFunction(seed=>[...document.querySelectorAll('.quick-card')].some(node=>node.textContent.includes(seed)),target.replace(/^yt-/,''))
+  assert.ok(requests.some(item=>item.action==='radio'&&item.id===target.replace(/^yt-/,'')))
+  assert.equal(await page.locator('.quick-card').filter({hasText:/Baby Shark|Cocomelon/}).count(),0)
  })
 };

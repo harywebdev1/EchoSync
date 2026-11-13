@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, useMemo, Fragment } from 'react'
 import {
   Clock3,
+  Search,
   Heart,
   Play,
   Plus,
   Radio,
   X,
 } from 'lucide-react'
-import { fetchSearchCatalog, fetchSearchSuggestions } from '../lib/appServices.js'
+import { fetchSearchCatalog, fetchSearchSuggestions, fetchYtArtist, fetchYtAlbum, fetchYtPlaylist } from '../lib/appServices.js'
 import { UniversalTrackRow } from './ui/UniversalTrackRow.jsx'
 import { UniversalButton } from './ui/UniversalButton.jsx'
 import { Cover } from './Cover'
@@ -15,16 +16,6 @@ import { ArtistLinks } from './ArtistLinks.jsx'
 import { getCanonicalSongStem } from '../core/trackIdentity.js'
 import { rankBySearchSimilarity, searchSimilarity } from '../core/searchRanking.js'
 
-const SEARCH_CATEGORIES = [
-  { id: 'coke-studio-indie', label: 'Coke Studio & Indie', query: 'Coke Studio indie songs', c1: '#633317', c2: '#e9a665' },
-  { id: 'sufi-qawwali', label: 'Sufi & Qawwali', query: 'Sufi qawwali songs', c1: '#4a3516', c2: '#d4ad58' },
-  { id: 'punjabi-hits', label: 'Punjabi Hits', query: 'Punjabi hits', c1: '#173c31', c2: '#54c897' },
-  { id: 'bollywood-fresh', label: 'Bollywood Fresh', query: 'new Bollywood songs', c1: '#4a1f31', c2: '#e78c9f' },
-  { id: 'late-night-lofi', label: 'Late Night Lo-Fi', query: 'late night lofi songs', c1: '#282547', c2: '#a395e4' },
-  { id: 'global-charts', label: 'Global Charts', query: 'global chart hits', c1: '#19325b', c2: '#75a6ee' },
-  { id: 'workout-energy', label: 'Workout Energy', query: 'workout energy songs', c1: '#541f20', c2: '#ec7f73' },
-  { id: 'spiritual-naat', label: 'Spiritual & Naat', query: 'Naat spiritual songs', c1: '#1d4339', c2: '#86d1ab' },
-]
 
 export function SearchOverlay({
   onClose,
@@ -65,57 +56,70 @@ export function SearchOverlay({
   const [anchor, setAnchor] = useState({})
   const [results, setResults] = useState([])
   const [status, setStatus] = useState('idle')
-  const [filter, setFilter] = useState('All')
+  const [filter,setFilter]=useState('All')
   const [retry,setRetry]=useState(0)
-  const [liveSuggestions, setLiveSuggestions] = useState([])
-  const [entities, setEntities] = useState({artists:[],albums:[],playlists:[]})
-  useEffect(()=>{
-    if(filter==='All'||query.trim().length<2)return
-    const controller=new AbortController();let cancelled=false
-    const timer=setTimeout(()=>{
-      setStatus('loading')
-      fetchSearchCatalog(query.trim(),{signal:controller.signal,filter:filter.toLowerCase()}).then(data=>{if(!cancelled){setEntities(data);if(filter==='Songs')setResults(data.songs);setStatus('ready')}}).catch(()=>{if(!cancelled)setStatus('error')})
-    },180)
-    return()=>{cancelled=true;controller.abort();clearTimeout(timer)}
-  },[filter,query,retry])
-  useEffect(() => {
-    const controller = new AbortController()
-    setLiveSuggestions([])
-    if (query.trim().length < 2) return () => controller.abort()
-    const timer = setTimeout(() => fetchSearchSuggestions(query.trim(),controller.signal).then(setLiveSuggestions).catch(()=>{}),180)
-    return () => { clearTimeout(timer); controller.abort() }
-  }, [query])
-
+  const [submittedQuery,setSubmittedQuery]=useState('')
+  const [editing,setEditing]=useState(true)
+  const [activeSuggestion,setActiveSuggestion]=useState(-1)
+  const [liveSuggestions,setLiveSuggestions]=useState([])
+  const [entities,setEntities]=useState({artists:[],albums:[],playlists:[],topResult:null})
   const callbacks=useRef({onSearch,onSearchCommit});callbacks.current={onSearch,onSearchCommit}
-  useEffect(()=>{const key=e=>{if(e.key==='Escape')onClose()};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[onClose])
+  const recent=recentSearches.filter(value=>value && (!query.trim() || value.toLowerCase().includes(query.toLowerCase().trim()))).slice(0,6)
+  const choices=[...recent.map(value=>({value,recent:true})),...liveSuggestions.filter(value=>!recent.includes(value)).map(value=>({value,recent:false}))]
+  const runQuery=value=>{
+    const next=String(value || '').trim();if(!next)return
+    setQuery(next);setSubmittedQuery(next);setEditing(false);setActiveSuggestion(-1)
+    if(next===submittedQuery)setRetry(value=>value+1)
+  }
+  useEffect(()=>{if(query.trim()!==submittedQuery)setEditing(true);setActiveSuggestion(-1)},[query])
   useEffect(()=>{
-    const trimmed=query.trim();let cancelled=false,deadline
-    if(trimmed.length<2){setStatus('idle');setResults([]);return}
-    if(filter!=='All')return
-    setStatus('loading');setResults([]);setEntities({artists:[],albums:[],playlists:[]})
-    const controller=new AbortController()
-    // Catalog and autocomplete have independent cancellation and deadlines.
-    const timeout=new Promise((_,reject)=>{deadline=setTimeout(()=>{controller.abort();reject(new Error('Search timed out'))},12000)})
-    const timer=setTimeout(async()=>{
-      callbacks.current.onSearchCommit?.(trimmed)
-      try{const found=await Promise.race([callbacks.current.onSearch(trimmed,{signal:controller.signal,retry:retry>0}).then(tracks=>{fetchSearchCatalog(trimmed,{signal:controller.signal}).then(catalog=>{if(!cancelled)setEntities(catalog)}).catch(()=>{});return tracks}),timeout]);if(!cancelled){setResults(found);setStatus('ready')}}
-      catch{if(!cancelled)setStatus('error')}
-      finally{clearTimeout(deadline)}
-    },150)
-    return()=>{cancelled=true;clearTimeout(timer);clearTimeout(deadline);controller.abort()}
-  },[query,retry,filter])
+    const input=document.getElementById('canonical-search-input')
+    const focused=event=>{if(event.target===input)setEditing(true)}
+    const key=event=>{
+      if(event.key==='Escape'){event.preventDefault();onClose();return}
+      if(event.target!==input)return
+      if(event.key==='Enter'){event.preventDefault();event.stopPropagation();runQuery(editing && activeSuggestion>=0?(choices[activeSuggestion]?.value || query):query);return}
+      if(!['ArrowDown','ArrowUp'].includes(event.key))return
+      event.preventDefault();event.stopPropagation();setEditing(true)
+      if(choices.length){const next=activeSuggestion<0?(event.key==='ArrowDown'?0:choices.length-1):(activeSuggestion+(event.key==='ArrowDown'?1:-1)+choices.length)%choices.length;setActiveSuggestion(next);document.getElementById('search-suggestion-'+next)?.scrollIntoView({block:'nearest'})}
+    }
+    document.addEventListener('keydown',key,true);document.addEventListener('focusin',focused);document.addEventListener('click',focused)
+    if(input){input.setAttribute('aria-autocomplete','list');if(editing&&activeSuggestion>=0)input.setAttribute('aria-activedescendant','search-suggestion-'+activeSuggestion);else input.removeAttribute('aria-activedescendant')}
+    return()=>{document.removeEventListener('keydown',key,true);document.removeEventListener('focusin',focused);document.removeEventListener('click',focused);input?.removeAttribute('aria-autocomplete');input?.removeAttribute('aria-activedescendant')}
+  },[editing,activeSuggestion,query,choices.map(item=>item.value).join('|'),onClose])
+  useEffect(()=>{
+    let cancelled=false;const controller=new AbortController();setLiveSuggestions([])
+    if(!editing || query.trim().length<1)return()=>controller.abort()
+    const timer=setTimeout(()=>fetchSearchSuggestions(query.trim(),controller.signal).then(values=>{if(!cancelled)setLiveSuggestions(values)}).catch(()=>{}),150)
+    return()=>{cancelled=true;clearTimeout(timer);controller.abort()}
+  },[query,editing])
+  useEffect(()=>{
+    if(!submittedQuery || editing)return
+    let cancelled=false;const controller=new AbortController()
+    setStatus('loading');setResults([]);setEntities({artists:[],albums:[],playlists:[],topResult:null})
+    callbacks.current.onSearchCommit?.(submittedQuery)
+    ;(async()=>{
+      if(filter==='All'){
+        const tracks=await callbacks.current.onSearch(submittedQuery,{signal:controller.signal,retry:retry>0})
+        if(cancelled)return
+        setResults(tracks);setStatus('ready')
+      }
+      const data=await fetchSearchCatalog(submittedQuery,{signal:controller.signal,filter:filter==='All'?undefined:filter.toLowerCase()})
+      if(!cancelled){setEntities(data);if(filter!=='All')setResults(data.songs);setStatus('ready')}
+    })().catch(()=>{if(!cancelled)setStatus('error')})
+    return()=>{cancelled=true;controller.abort()}
+  },[submittedQuery,editing,filter,retry])
   const instant=useMemo(()=>{
-    const _words=query.toLowerCase().trim().split(/\s+/).filter(Boolean)
-    if(query.trim().length<2)return[]
+        if(!submittedQuery)return[]
     const seen=new Set()
-    return rankBySearchSimilarity(Object.values(catalog), query).filter(t=>{
+    return rankBySearchSimilarity(Object.values(catalog), submittedQuery).filter(t=>{
       if(!t?.id||t.preview||(t.duration>0&&t.duration<60))return false
-      if(searchSimilarity(t,query)<.48)return false
+      if(searchSimilarity(t,submittedQuery)<.48)return false
       const stem=getCanonicalSongStem(t)
       if(!stem||seen.has(stem))return false
       seen.add(stem);return true
     }).slice(0,50)
-  },[catalog,query])
+  },[catalog,submittedQuery])
   const visibleResults=useMemo(()=>{
     const seen=new Set(),merged=[]
     for(const track of [...results,...instant]){
@@ -132,7 +136,7 @@ export function SearchOverlay({
   const artistCards = useMemo(() => {
     const map = new Map()
     for (const artist of entities.artists) { if (artist?.browseId) map.set(artist.browseId,{...artist,avatar:artist.avatar || artist.thumbnail || artist.cover,count:100}) }
-    for (const track of visibleResults) {
+    for (const track of filter==='Artists'?[]:visibleResults) {
       const artists = Array.isArray(track.artists) && track.artists.length
         ? track.artists
         : [{ name: track.artist }]
@@ -154,7 +158,7 @@ export function SearchOverlay({
       .filter((artist) => artist.browseId)
       .sort((a, b) => b.count - a.count)
       .slice(0, 6)
-  }, [visibleResults,entities.artists])
+  }, [visibleResults,entities.artists,filter])
 
   const openArtist = (artist) => {
     if (!artist?.name && !artist?.browseId) return
@@ -177,21 +181,14 @@ export function SearchOverlay({
     place(); window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
   }, [])
-  const runQuery = (value) => {
-    const next = String(value || '').trim()
-    if (!next) return
-    setQuery(next)
+  const entityHero=filter==='All' && entities.topResult?.kind!=='song' ? entities.topResult : null
+  const playEntity=async radio=>{
+    try{
+      const entry=entityHero
+      const tracks=entry.kind==='artist'?(await fetchYtArtist(entry))?.songs:entry.kind==='album'?await fetchYtAlbum(entry):(await fetchYtPlaylist(entry.browseId.replace(/^VL/,''))).tracks
+      if(tracks?.length)(radio?onRadio:onPlay)?.(tracks[0],tracks);else setStatus('error')
+    }catch{setStatus('error')}
   }
-
-  const fallbackSuggestions = suggestions.length
-    ? suggestions
-    : [...new Set(tasteTracks.map((track) => track.artist).filter(Boolean))]
-      .slice(0, 4)
-      .map((artist) => ({ label: artist, query: `${artist} songs` }))
-  const recent = recentSearches.filter(Boolean).slice(0, 6)
-  const picks = useMemo(() => tasteTracks.filter((track, index, list) =>
-    track?.id && list.findIndex((item) => getCanonicalSongStem(item) === getCanonicalSongStem(track)) === index,
-  ).slice(0, 5), [tasteTracks])
 
   return (
     <div className="search-command-root" style={anchor}>
@@ -199,67 +196,19 @@ export function SearchOverlay({
       <section id="search-command-surface" className="search-modal search-command-surface" aria-label="Search results">
         <button className="icon-btn search-compact-close" onClick={onClose} aria-label="Close search"><X /></button>
         {context.mode === 'room' && <div className="search-room-context" data-testid="search-context"><Radio size={14} /> {context.roomName}{!canAddToRoom && ' · Admin/DJ only'}</div>}
-        <div className={`search-results ${query.trim().length>=2?'searching':''}`}>
-          {query.trim().length >= 2 && <>
+        <div className={`search-results ${!editing?'searching':''}`}>
+          {editing ? <div className="search-autocomplete" role="listbox" aria-label="Search suggestions">
+            {recent.length>0 && <div className="search-caption"><span>Recent searches</span><button className="text-btn" onClick={onClearRecentSearches}>Clear all</button></div>}
+            {choices.map((item,index)=>{const value=item.value;const prefix=value.toLowerCase().startsWith(query.toLowerCase())?query.length:0;return <div id={'search-suggestion-'+index} role="option" aria-selected={activeSuggestion===index} className={'search-suggestion-row '+(activeSuggestion===index?'active':'')} key={(item.recent?'recent:':'live:')+value}><button className="search-suggestion-select" onMouseEnter={()=>setActiveSuggestion(index)} onClick={()=>runQuery(value)}>{item.recent?<Clock3 size={16}/>:<Search size={16}/>}<span>{value.slice(0,prefix)}<strong>{value.slice(prefix)}</strong></span></button>{item.recent&&<button className="icon-btn" aria-label={'Remove '+value+' from recent searches'} onClick={()=>onRemoveRecentSearch?.(value)}><X size={14}/></button>}</div>})}
+            {!choices.length&&<p className="search-idle-note">Search songs, artists, albums and playlists.</p>}
+          </div> : <>
+          {submittedQuery && <>
+            {entityHero&&<><div className="search-caption"><span>Top result</span></div><section className="search-top-result search-entity-top"><button className="search-entity-open" onClick={()=>entityHero.kind==='artist'?openArtist(entityHero):entityHero.kind==='album'?onOpenAlbum?.(entityHero):onOpenPlaylist?.(entityHero.browseId.replace(/^VL/,''))}><img src={entityHero.avatar || entityHero.cover} alt=""/><span><strong>{entityHero.name}</strong><small>{entityHero.kind} · {entityHero.subtitle || entityHero.artist}</small></span></button><div className="search-result-actions"><UniversalButton variant="glass" size="sm" onClick={()=>playEntity(false)}><Play size={14}/> Play</UniversalButton><UniversalButton variant="glass" size="sm" onClick={()=>playEntity(true)}><Radio size={14}/> Radio</UniversalButton></div></section></>}
             <div className="search-filter-tabs" role="tablist" aria-label="Search categories">{['All','Songs','Artists','Albums','Playlists'].map(value=><UniversalButton key={value} role="tab" aria-selected={filter===value} variant={filter===value?'glass':'ghost'} size="sm" onClick={()=>setFilter(value)}>{value}</UniversalButton>)}</div>
-            {liveSuggestions.length>0 && <div className="search-live-suggestions" aria-label="Search suggestions">{liveSuggestions.map(value=><button key={value} className="text-btn" onClick={()=>runQuery(value)}>{value}</button>)}</div>}
             {(filter==='All'||filter==='Albums') && entities.albums.length>0 && <section className="search-entity-section" aria-label="Matching albums"><h3>Albums</h3><div className="search-artist-row">{entities.albums.map(album=><button className="search-artist-card" key={album.browseId} onClick={()=>onOpenAlbum?.(album)}><img src={album.thumbnail || album.cover} alt="" loading="lazy"/><strong>{album.name || album.title}</strong><small>{album.artist || 'Album'}</small></button>)}</div></section>}
             {(filter==='All'||filter==='Playlists') && entities.playlists.length>0 && <section className="search-entity-section" aria-label="Matching playlists"><h3>Playlists</h3><div className="search-artist-row">{entities.playlists.map(item=><button key={item.browseId} className="search-artist-card" onClick={()=>onOpenPlaylist?.(item.browseId.replace(/^VL/,''))}><img src={item.cover} alt=""/><strong>{item.name}</strong></button>)}</div></section>}
             {filter!=='All' && filter!=='Songs' && status==='ready' && !(filter==='Artists'?artistCards.length:filter==='Albums'?entities.albums.length:entities.playlists.length) && <p>No {filter.toLowerCase()} returned for this search.</p>}
           </>}
-          {status === 'idle' && (
-            <div className="search-idle">
-              {(
-                <section className="search-block search-recent" data-testid="search-recent">
-                  <div className="search-caption">
-                    <span>Recent searches</span>
-                    <button className="text-btn" onClick={onClearRecentSearches}>Clear all</button>
-                  </div>
-
-                  <div className="recent-search-list">
-                    {recent.map((item) => (
-                      <span key={item} className="recent-search-chip">
-                        <button className="recent-search-go" onClick={() => runQuery(item)}>
-                          <Clock3 size={11} /> {item}
-                        </button>
-                        <button
-                          className="recent-search-remove"
-                          onClick={() => onRemoveRecentSearch?.(item)}
-                          aria-label={`Remove ${item} from recent searches`}
-                        >
-                          <X size={10} />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                </section>
-              )}
-
-              <section className="search-block" data-testid="search-suggestions">
-                <div className="search-caption">
-                  <span>Trending & picked for you</span>
-                </div>
-                {fallbackSuggestions.length ? (
-                  <div className="suggestion-chips">
-                    {fallbackSuggestions.map((suggestion) => (
-                      <button key={suggestion.label} onClick={() => runQuery(suggestion.query)}>{suggestion.label}</button>
-                    ))}
-                    {SEARCH_CATEGORIES.slice(0, 4).map(category => <button key={category.id} onClick={() => runQuery(category.query)}>{category.label}</button>)}
-                  </div>
-                ) : (
-                  <p className="search-idle-note">Search any song, artist or mood to start listening.</p>
-                )}
-              </section>
-
-              {picks.length > 0 && (
-                <section className="search-block">
-                  <div className="search-caption"><span>Quick Picks for You</span></div>
-                  <div className="search-quick-rows">{picks.map(track => <div className="search-quick-row" key={track.id} onMouseEnter={() => schedulePrefetch(track)} onMouseLeave={cancelPrefetch}><Cover track={track} /><div><strong>{track.title}</strong><span>{track.artist}</span></div><button className="icon-btn" aria-label={`Play ${track.title}`} onClick={() => onPlay(track, picks)}><Play /></button><button className="icon-btn" aria-label={`Queue ${track.title}`} onClick={() => onQueue(track)} disabled={context.mode === 'room' && !canAddToRoom}><Plus /></button></div>)}</div>
-                </section>
-              )}
-            </div>
-          )}
-
           {status === 'loading' && (
             <div className="search-loading"><span className="spinner" /> Searching the catalogue...</div>
           )}
@@ -299,9 +248,9 @@ export function SearchOverlay({
           )}
           {(filter==='All'||filter==='Songs') && visibleResults.length > 0 && (
             <>
-              <div className="search-caption"><span>{filter==='All'?'Top result':'Songs'}</span></div>
+              <div className="search-caption"><span>{filter==='All'&&!entityHero?'Top result':'Songs'}</span></div>
               {visibleResults.map((track, index) => (
-                <Fragment key={track.id}>{index === 1 && <h3 className="search-song-heading">Songs</h3>}{index>0 || filter==='Songs' ? <UniversalTrackRow className="search-result" data-provider={track.provider} data-track-id={track.id} track={track} tracks={visibleResults} onPlay={onPlay} onLike={onLike} onQueue={onQueue} onOpenArtist={onOpenArtist} liked={liked.includes(track.id)} onPrefetch={onPrefetch}/> : <div
+                <Fragment key={track.id}>{index === 1 && filter==='All' && !entityHero && <h3 className="search-song-heading">Songs</h3>}{index>0 || filter==='Songs' || entityHero ? <UniversalTrackRow className="search-result" data-provider={track.provider} data-track-id={track.id} track={track} tracks={visibleResults} onPlay={onPlay} onLike={onLike} onQueue={onQueue} onOpenArtist={onOpenArtist} liked={liked.includes(track.id)} onPrefetch={onPrefetch}/> : <div
                   key={track.id}
                   className={`search-result ${index === 0 && filter==='All' ? 'search-top-result' : ''}`}
                   role="button"
@@ -318,7 +267,7 @@ export function SearchOverlay({
                   <Cover track={track} size="cover-size-sm" />
                   <div className="search-copy">
                     <strong>{track.title}</strong>
-                    <ArtistLinks track={track} onOpenArtist={onOpenArtist} className="search-artist-links" />
+                    <small className="search-entity-type">Song</small><ArtistLinks track={track} onOpenArtist={onOpenArtist} className="search-artist-links" />
                     {pendingTrackId === track.id && <span className="search-pending-copy">Loading stream...</span>}
                   </div>
                   <div className="search-result-actions">
@@ -364,6 +313,7 @@ export function SearchOverlay({
               ))}
             </>
           )}
+          </>}
         </div>
 
 

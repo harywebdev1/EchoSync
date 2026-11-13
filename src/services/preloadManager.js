@@ -66,6 +66,7 @@ export function preloadTrack(track, { resolve, force = false } = {}) {
         else audio?.addEventListener('loadedmetadata', confirm, { once:true })
         audio?.addEventListener('error', () => { readyTracks.delete(id); resolvedTracks.delete(id); warmAudio.delete(candidate.streamUrl) }, { once:true })
       }
+      if (!candidate?.streamUrl && candidate?.youtubeVideoId)readyTracks.set(id,{track:candidate,expiresAt:Date.now()+10*60000})
       if (!resolved?.streamUrl && !resolved?.youtubeVideoId && resolvedTracks.get(id) === task) resolvedTracks.delete(id)
       return candidate || null
     })
@@ -82,7 +83,7 @@ export function preloadQueueWindow({ queue = [], currentIndex = 0, repeatMode = 
   const nextIndex = currentIndex + 1 < queue.length ? currentIndex + 1 : repeatMode === 'all' ? 0 : -1
   const afterIndex = nextIndex >= 0 && nextIndex + 1 < queue.length ? nextIndex + 1 : repeatMode === 'all' ? 0 : -1
   return [nextIndex, afterIndex]
-    .filter((index, position, list) => index >= 0 && list.indexOf(index) === position)
+    .filter((index, position, list) => index >= 0 && index !== currentIndex && list.indexOf(index) === position)
     .map((index) => preloadTrack(queue[index], { resolve }))
 }
 

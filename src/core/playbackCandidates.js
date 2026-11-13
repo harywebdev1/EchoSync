@@ -16,6 +16,6 @@ export function sameRecording(a, b) {
   return title===other || other.startsWith(title+' ') || title.startsWith(other+' ')
 }
 export function alternateVideoIds(track, results = [], blocked = new Set()) {
-  const matching = results.filter(candidate => sameRecording(track, candidate) && !/cover|karaoke|slowed|reverb|remix/i.test(candidate.title))
+  const matching = results.filter(candidate => sameRecording(track, candidate) && !/cover|karaoke|slowed|reverb|remix/i.test(candidate.title)).sort((a,b)=>Number(Boolean(b.audioTrack||/topic|official audio/i.test(b.artist || '')))-Number(Boolean(a.audioTrack||/topic|official audio/i.test(a.artist || ''))))
   return [...new Set([...(track.altVideoIds || []), ...matching.flatMap(candidate => [candidate.youtubeVideoId || candidate.videoId, ...(candidate.altVideoIds || [])])])].filter(id => /^[\w-]{11}$/.test(id || '') && !blocked.has(id)).slice(0, 3)
 }

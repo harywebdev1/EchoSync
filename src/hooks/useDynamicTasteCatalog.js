@@ -1,21 +1,23 @@
+import { isMusicRecommendation } from '../core/musicEligibility.js'
 import { useEffect, useRef, useState } from 'react'
 import { topTasteLabels, tasteVibesForTrack } from '../core/listenerProfile.js'
 import { mergeMoodCatalog } from '../core/moodFeed.js'
 
 export async function refreshDynamicTasteCatalog(
   profile,
-  { search, signal } = {}
+  { search, signal, charts } = {}
 ) {
   const artists = topTasteLabels(profile?.artistWeights || profile?.artists, 3)
   const vibe =
     tasteVibesForTrack(profile?.sessionMomentum?.[0] || {})[0] ||
     topTasteLabels(profile?.vibeWeights, 1)[0]
+  if(!artists.length && !profile?.searches?.length)return charts?(await charts()).filter(isMusicRecommendation):[]
   const queries = [
     ...new Set([
       ...artists.map((artist) => `${artist} songs`),
       ...(vibe ? [`${vibe} songs`] : []),
       ...(!artists.length
-        ? [profile?.searches?.[0]?.query || 'Hindi Pakistani popular songs']
+        ? [profile?.searches?.[0]?.query].filter(Boolean)
         : [])
     ])
   ]
@@ -32,10 +34,10 @@ export async function refreshDynamicTasteCatalog(
         : []
     ),
     []
-  ).slice(0, 240)
+  ).filter(isMusicRecommendation).slice(0, 240)
 }
 
-export function useDynamicTasteCatalog(profile, userKey, search, enabled = true) {
+export function useDynamicTasteCatalog(profile, userKey, search, enabled = true, charts) {
   const [catalog, setCatalog] = useState({ tracks: [], status: 'loading' })
   const latest = useRef(profile)
   latest.current = profile
@@ -64,7 +66,7 @@ export function useDynamicTasteCatalog(profile, userKey, search, enabled = true)
       try {
         const tracks = await refreshDynamicTasteCatalog(latest.current, {
           search: cachedSearch,
-          signal: controller.signal
+          signal: controller.signal, charts
         })
         if (!controller.signal.aborted)
           setCatalog((previous) => ({
@@ -80,6 +82,6 @@ export function useDynamicTasteCatalog(profile, userKey, search, enabled = true)
       clearTimeout(timer)
       controller.abort()
     }
-  }, [userKey, profile?.rerankVersion, search, enabled])
+  }, [userKey, profile?.rerankVersion, profile?.homeEvents, search, enabled, charts])
   return catalog
 }

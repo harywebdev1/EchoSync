@@ -76,7 +76,7 @@ import {
   replaceTrackArtwork,
   fetchArtworkFallback,
   fetchJioSearch,
-  fetchYtRadio,
+  fetchYtRadio, fetchYtCharts,
   resolveVideoId,
 } from '../lib/appServices.js'
 import { useAppState } from './useAppState.js'
@@ -342,7 +342,7 @@ export function useEchoSyncController() {
   )
   const { notifications, notify, markNotificationsRead, clearNotifications } = useNotifications(setToast)
   const roleRequestRef = useRef(resolveRoleRequest); roleRequestRef.current = resolveRoleRequest
-  const dynamicCatalogTracks = useDynamicTasteCatalog(tasteProfile, currentUserId || 'guest', fetchJioSearch, dailyRefresh > 0).tracks
+  const dynamicCatalogTracks = useDynamicTasteCatalog(tasteProfile, currentUserId || 'guest', fetchJioSearch, dailyRefresh > 0, fetchYtCharts).tracks
 
   const currentAccount = currentUserId ? accounts[currentUserId] : null
 

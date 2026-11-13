@@ -383,6 +383,21 @@ function innertubeFixture(url) {
       assert.equal(calls.length,4);assert.equal(new Set(calls.map(call=>call.params)).size,4)
       assert.equal((await fetch(base+'/api/ytmusic?action=search&q=pasoori&filter=bad')).status,400);assert.equal(calls.length,4)
     })
+    await check('Pakistan charts follow the live chart playlist and filter nursery content',async()=>{
+      const calls=[]
+      const base=await endpoint(createYtmusicHandler({fetchImpl:async(url,options)=>{
+        const body=JSON.parse(options.body);calls.push(body)
+        if(body.browseId==='FEmusic_charts')return Response.json({contents:[{musicTwoRowItemRenderer:{title:runs([{text:'Pakistan music chart'}]),navigationEndpoint:{watchPlaylistEndpoint:{playlistId:'PLregional0001'}}}}]})
+        return Response.json({contents:[{musicResponsiveListItemRenderer:songRow({videoId:'MUSIC000001',title:'Regional song',artist:'Chart musician',artistId:'UCchart0001'})},{musicResponsiveListItemRenderer:songRow({videoId:'KIDS0000001',title:'Baby Shark',artist:'Kids Learning Tube',artistId:'UCkids00001'})}]})
+      }}))
+      const response=await fetch(base+'/api/ytmusic?action=charts');assert.equal(response.status,200);const data=await response.json();assert.equal(data.region,'PK');assert.deepEqual(data.songs.map(track=>track.videoId),['MUSIC000001'])
+      assert.equal(calls[0].context.client.gl,'PK');assert.deepEqual(calls[0].formData.selectedValues,['PK']);assert.equal(calls[1].browseId,'VLPLregional0001')
+      await fetch(base+'/api/ytmusic?action=charts');assert.equal(calls.length,2)
+    })
+    await check('charts outage falls back to Explore with no generic Home request',async()=>{
+      const browse=[];const base=await endpoint(createYtmusicHandler({fetchImpl:async(url,options)=>{const body=JSON.parse(options.body);browse.push(body.browseId);if(body.browseId==='FEmusic_charts')throw Error('upstream unavailable');return Response.json(searchPayload)}}))
+      const response=await fetch(base+'/api/ytmusic?action=charts');assert.equal(response.status,200);assert.ok((await response.json()).songs.length>0);assert.deepEqual(browse,['FEmusic_charts','FEmusic_explore'])
+    })
     console.log(`Application API verification: ${passed} checks passed (controlled upstream, no live-provider claims)`)
   } finally {
     for (const server of servers) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)) }

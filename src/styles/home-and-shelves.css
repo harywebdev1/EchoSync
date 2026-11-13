@@ -2646,3 +2646,86 @@
 .search-results.searching > .search-entity-section {
   order: 5;
 }
+
+.quick-picks-section .shelf-actions .icon-btn {
+  opacity: 1;
+  color: var(--text);
+}
+.quick-picks-section .shelf-actions .icon-btn:disabled {
+  opacity: 1;
+}
+.search-command-surface .search-autocomplete {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 0;
+}
+.search-command-surface .search-suggestion-row {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  min-width: 0;
+  padding: 0 8px;
+}
+.search-command-surface .search-suggestion-row.active,
+.search-command-surface .search-suggestion-row:hover {
+  background: var(--surface-2);
+}
+.search-command-surface .search-suggestion-select {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+.search-command-surface .search-suggestion-select > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search-command-surface .search-suggestion-select > svg {
+  flex-shrink: 0;
+}
+.search-command-surface .search-entity-top {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.search-command-surface .search-entity-open {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 14px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  text-align: left;
+}
+.search-command-surface .search-entity-open img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+}
+.search-command-surface .search-entity-open > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.search-command-surface .search-entity-open strong,
+.search-command-surface .search-entity-open small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .search-command-surface .search-entity-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .search-command-surface .search-entity-open img {
+    width: 52px;
+    height: 52px;
+  }
+}

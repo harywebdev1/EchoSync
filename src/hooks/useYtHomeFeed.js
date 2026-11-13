@@ -1,77 +1,32 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchYtSearch, fetchYtRadio } from '../lib/appServices.js'
-import { topTasteLabels, rankListenerTracks } from '../core/listenerProfile.js'
+import { fetchYtSearch, fetchYtRadio, fetchYtCharts } from '../lib/appServices.js'
+import { isMusicRecommendation, recommendationVideoId } from '../core/musicEligibility.js'
 import { getCanonicalSongStem } from '../core/trackIdentity.js'
 
-// Home is a set of YouTube Music shelves: artist seeds (or the PK/IN/Global
-// defaults), the recent track's RDAMVM radio, and one discovery search.
-const DEFAULT_SEEDS = ['Atif Aslam', 'Arijit Singh', 'Diljit Dosanjh', 'The Weeknd']
-
-function takeUnique(lists, limit, reserved = new Set()) {
-  const seen = new Set(reserved)
-  const out = []
-  for (const list of lists) {
-    for (const track of Array.isArray(list) ? list : []) {
-      const stem = getCanonicalSongStem(track)
-      if (!track?.id || !stem || seen.has(stem) || track.preview) continue
-      seen.add(stem)
-      out.push(track)
-      if (out.length >= limit) return out
-    }
-  }
-  return out
+function unique(tracks) {
+  const seen=new Set()
+  return tracks.filter(isMusicRecommendation).filter(track=>{const key=getCanonicalSongStem(track);if(seen.has(key))return false;seen.add(key);return true})
 }
-
-export function useYtHomeFeed({ profile, recentTracks = [], libraryTracks = [], liked = [] } = {}) {
-  const artists = useMemo(() => topTasteLabels(profile?.artists, 3), [profile?.rerankVersion,profile?.homeRevision])
-  const artistKey = artists.join('|')
-  const recentKey = recentTracks.map((track) => track?.id).filter(Boolean).join('|')
-  const cycle=profile?.rerankVersion || 0
-  const [rotation, setRotation] = useState(0)
-  const refresh = () => setRotation(value => value + 1)
-  const freshnessKey = recentTracks.slice(0, 2).map(track => track?.id).join('|') + ':' + liked.slice(0,2).join('|')
-  const searchSeed = profile?.searches?.[0]?.query || ''
-  const [feed, setFeed] = useState({ quick: [], mixed: [], fresh: [], supermix: [], status: 'loading' })
-
-  useEffect(() => {
-    let cancelled = false
-    const latestLiked=libraryTracks.find(track=>track.id===liked[0])
-    const latestArtist = (recentTracks[0]?.artist || latestLiked?.artist)?.split(/,| & /)[0]
-    const choices = [...new Set([latestArtist, latestLiked?.artist?.split(/,| & /)[0], ...artists, ...DEFAULT_SEEDS].filter(Boolean))]
-    const seeds = [choices[(rotation + (profile?.homeRevision || 0)) % Math.min(choices.length,2)]]
-    const recentVideoId = recentTracks.find((track) => track?.youtubeVideoId)?.youtubeVideoId
-    setFeed((previous) => ({ ...previous, status: 'loading' }))
-    const tasks = [
-      ...seeds.map((name) => fetchYtSearch(`${name} songs`, 24, { timeout: 9000 })),
-      recentVideoId ? fetchYtRadio(recentVideoId, { limit: 25 }) : Promise.resolve([]),
-      fetchYtSearch(searchSeed || ['new Bollywood songs', 'new Pakistani indie songs', 'new Punjabi songs'][rotation % 3], 24, { timeout: 9000, fresh:rotation > 0 }),
-    ]
-    Promise.allSettled(tasks).then((results) => {
-      if (cancelled) return
-      const at = (index) => (results[index]?.status === 'fulfilled' && Array.isArray(results[index].value)
-        ? results[index].value
-        : [])
-      const artistLists = seeds.map((_, index) => at(index))
-      const radio = at(seeds.length)
-      const discoveryLists = [at(seeds.length + 1)]
-      const quick = rankListenerTracks(takeUnique([...artistLists, ...discoveryLists], 20),{profile,liked})
-      const mixed = rankListenerTracks(takeUnique([radio, ...artistLists], 16),{profile,liked})
-      const fresh = takeUnique([...discoveryLists, ...artistLists], 16)
-      setFeed({
-        quick,
-        mixed,
-        fresh,
-        supermix: mixed.length ? mixed : quick,
-        status: quick.length || mixed.length ? 'ready' : 'error',
-      })
-    })
-    return () => { cancelled = true }
-    // Keys keep the effect stable while arrays are rebuilt on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [artistKey, cycle, freshnessKey, searchSeed, rotation, profile?.homeRevision])
-
-  const familiar = useMemo(() => takeUnique([
-    [...recentTracks, ...liked.map(id => libraryTracks.find(track => track.id === id)).filter(Boolean)], libraryTracks,
-  ], 12), [recentKey, liked, libraryTracks])
-  return { ...feed, familiar, refresh }
+export function useYtHomeFeed({profile,recentTracks=[],libraryTracks=[],liked=[]}={}) {
+  const [rotation,setRotation]=useState(0)
+  const [feed,setFeed]=useState({quick:[],mixed:[],fresh:[],supermix:[],status:'loading'})
+  const likedTracks=liked.map(id=>libraryTracks.find(track=>track.id===id)).filter(Boolean)
+  const candidates=unique([recentTracks[0],likedTracks[0],...(profile?.sessionMomentum || []),...recentTracks,...likedTracks].filter(Boolean))
+  const seeds=[...new Set(candidates.map(recommendationVideoId).filter(Boolean))].slice(0,2)
+  const seedKey=seeds.join('|'),search=profile?.searches?.[0]?.query || ''
+  useEffect(()=>{
+    let cancelled=false
+    setFeed(previous=>({...previous,status:'loading'}))
+    ;(async()=>{
+      let ids=seedKey.split('|').filter(Boolean)
+      if(!ids.length && search){const results=await fetchYtSearch(search,5);const id=results.filter(isMusicRecommendation).map(recommendationVideoId).find(Boolean);if(id)ids=[id]}
+      const lists=ids.length?await Promise.all(ids.map(id=>fetchYtRadio(id,{limit:40,fresh:rotation>0}))):[await fetchYtCharts({fresh:rotation>0})]
+      const pool=unique(Array.from({length:Math.max(0,...lists.map(list=>list.length))},(_,index)=>lists.map(list=>list[index])).flat().filter(Boolean))
+      const offset=pool.length?(rotation*8)%pool.length:0,tracks=[...pool.slice(offset),...pool.slice(0,offset)]
+      if(!cancelled)setFeed({quick:tracks.slice(0,24),mixed:tracks.slice(0,24),fresh:tracks.slice(8,32),supermix:tracks.slice(0,40),status:tracks.length?'ready':'error'})
+    })().catch(()=>{if(!cancelled)setFeed(previous=>({...previous,status:'error'}))})
+    return()=>{cancelled=true}
+  },[seedKey,search,rotation,profile?.homeEvents])
+  const familiar=useMemo(()=>unique([...recentTracks,...likedTracks]).slice(0,12),[recentTracks,liked.join('|'),libraryTracks])
+  return {...feed,familiar,refresh:()=>setRotation(value=>value+1)}
 }

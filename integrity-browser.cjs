@@ -348,6 +348,9 @@ let passed = 0
       await open(page)
       await page.getByRole('button', { name: 'Play Chaleya', exact: true }).first().click()
       await page.waitForFunction(() => document.querySelector('[data-testid=root-audio]').currentTime > 1.5)
+      // The fixture radio is empty. Finish the intentional play-triggered Home
+      // refresh before isolating unrelated Queue/Shuffle/Repeat updates.
+      await page.locator('.quick-card').first().waitFor({ state: 'hidden' })
       await page.evaluate(() => {
         function find(fiber) {
           if (!fiber) return null

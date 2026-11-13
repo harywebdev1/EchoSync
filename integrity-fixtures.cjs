@@ -70,6 +70,7 @@ async function installFixtures(context) {
     if (url.pathname === '/api/ytmusic') {
       const action = url.searchParams.get('action') || 'search'
       if (action === 'artist') return route.fulfill({contentType:'application/json',body:JSON.stringify({name:url.searchParams.get('name')||'Abdul Hannan',browseId:'UC-fixture',songs:Object.values(configured).map(({track})=>({videoId:(track.id+'XXXXXXXXXXX').slice(0,11),title:track.title,artists:track.artists||[{name:track.artist}],artist:track.artist,album:{name:track.title},duration:180})),albums:[],relatedArtists:[]})})
+      if(action==='charts')return route.fulfill({contentType:'application/json',body:JSON.stringify({songs:seeds.map(seed=>({videoId:(seed.id.replace(/[^A-Za-z0-9_-]/g,'')+'XXXXXXXXXXX').slice(0,11),title:seed.title,artist:configured[seed.id]?.track?.artist || seed.artist,artists:configured[seed.id]?.track?.artists || [{name:seed.artist}],duration:configured[seed.id]?.track?.duration ?? seed.duration,cover:seed.cover})),region:'PK'})})
       if (action !== 'search') return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ songs: [] }) })
       const query = (url.searchParams.get('q') || '').toLowerCase().trim()
       const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit')) || 50))
