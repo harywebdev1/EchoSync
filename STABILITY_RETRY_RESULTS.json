@@ -1,0 +1,47 @@
+{
+  "base": "http://127.0.0.1:4173",
+  "method": "Real catalog originals loaded into a local playlist; media/player/resolver unmocked. First advancing unmuted >=60s media; OS output muted.",
+  "rows": [
+    {
+      "width": 390,
+      "song": "Pehli Dafa",
+      "recording": "Pehli Dafa",
+      "artist": "Atif Aslam",
+      "videoId": "gOSM2dEqwsE",
+      "path": "none",
+      "ms": null,
+      "errors": [
+        "Audio stream unavailable. Try another track."
+      ],
+      "iframeFailures": [
+        {
+          "videoId": "gOSM2dEqwsE",
+          "code": 150
+        },
+        {
+          "videoId": "foUDxL52FT0",
+          "code": 150
+        },
+        {
+          "videoId": "SAiWy6R5UBc",
+          "code": 150
+        },
+        {
+          "videoId": "fpno6MTY4N0",
+          "code": 150
+        }
+      ]
+    },
+    {
+      "width": 1440,
+      "song": "Pehli Dafa",
+      "recording": "Pehli Dafa",
+      "artist": "Atif Aslam",
+      "videoId": "gOSM2dEqwsE",
+      "path": "audio",
+      "ms": 4129,
+      "errors": [],
+      "iframeFailures": []
+    }
+  ]
+}

@@ -1404,6 +1404,26 @@ async function fetchYtmusic(params = {}, options = {}) {
   return payload
 }
 
+export async function fetchYtPlaylist(id) {
+  const payload=await fetchYtmusic({action:'playlist',browseId:id})
+  return {id,name:payload.name,tracks:normalizeYtTracks(payload.songs)}
+}
+
+export async function fetchWatchTrack(videoId) {
+  const payload = await fetchYtmusic({action:'track',videoId})
+  return normalizeYtTracks(payload.songs)[0] || null
+}
+
+export async function fetchSearchCatalog(query, { signal, filter } = {}) {
+  const payload = await fetchYtmusic({ action:'search', q:query, limit:50, filter }, {signal})
+  return { songs:normalizeYtTracks(payload?.songs).filter(track => !track.duration || track.duration >= 60), artists:payload.artists || [], albums:payload.albums || [], playlists:payload.playlists || [] }
+}
+
+export async function fetchSearchSuggestions(query, signal) {
+  const payload = await fetchYtmusic({ action:'suggestions', q:query }, {signal, timeout:3500})
+  return payload.suggestions || []
+}
+
 const ytSearchInflight = new Map()
 async function fetchYtSearch(query, limit = 40, options = {}) {
   const trimmed = safeText(query).slice(0, 200)

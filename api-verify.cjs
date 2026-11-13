@@ -363,6 +363,26 @@ function innertubeFixture(url) {
       }
     })
 
+    await check('suggestions use the official endpoint, cache results, and preserve track deep-link identity', async()=>{
+      const calls=[]
+      const base=await endpoint(createYtmusicHandler({fetchImpl:async(url,options)=>{
+        calls.push({url,body:JSON.parse(options.body)})
+        if(url.includes('get_search_suggestions'))return Response.json({contents:[{searchSuggestionRenderer:{suggestion:{runs:[{text:'Husn '},{text:'Anuv Jain'}]}}},{searchSuggestionRenderer:{suggestion:{runs:[{text:'Husn Anuv Jain'}]}}}]})
+        return Response.json(radioPayload)
+      }}))
+      const response=await fetch(base+'/api/ytmusic?action=suggestions&q=husn')
+      assert.equal(response.status,200);assert.deepEqual((await response.json()).suggestions,['Husn Anuv Jain'])
+      await fetch(base+'/api/ytmusic?action=suggestions&q=husn');assert.equal(calls.length,1);assert.equal(calls[0].body.input,'husn')
+      assert.match(calls[0].url,/music\/get_search_suggestions/)
+      const track=await fetch(base+'/api/ytmusic?action=track&videoId=VIDEO000001').then(response=>response.json());assert.equal(track.songs[0].videoId,'VIDEO000001')
+      const bad=await fetch(base+'/api/ytmusic?action=track&videoId=bad');assert.equal(bad.status,400);assert.equal(calls.length,2)
+    })
+    await check('search category filters use provider params and isolate their cache entries',async()=>{
+      const calls=[];const base=await endpoint(createYtmusicHandler({fetchImpl:async(url,options)=>{calls.push(JSON.parse(options.body));return Response.json(searchPayload)}}))
+      for(const filter of ['songs','artists','albums','playlists'])assert.equal((await fetch(base+'/api/ytmusic?action=search&q=pasoori&filter='+filter)).status,200)
+      assert.equal(calls.length,4);assert.equal(new Set(calls.map(call=>call.params)).size,4)
+      assert.equal((await fetch(base+'/api/ytmusic?action=search&q=pasoori&filter=bad')).status,400);assert.equal(calls.length,4)
+    })
     console.log(`Application API verification: ${passed} checks passed (controlled upstream, no live-provider claims)`)
   } finally {
     for (const server of servers) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)) }

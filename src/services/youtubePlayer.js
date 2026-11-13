@@ -23,7 +23,7 @@ export function warmYouTubeApi() {
 export async function createYouTubeBridge({ host, videoId, state, onDuration, onProgress, onPlaying, onEnded, onError, onBlocked }) {
   const YT = await warmYouTubeApi()
   let disposed = false, verified = false, apiReady = false, ended = false, player
-  let lastTime = 0, lastAdvanceAt = Date.now()
+  let lastTime = 0, lastAdvanceAt = Date.now(), loadedVideoId = videoId
   let watchdog
   const mount = document.createElement('div')
   host.appendChild(mount)
@@ -92,7 +92,14 @@ export async function createYouTubeBridge({ host, videoId, state, onDuration, on
     },
   }) } catch (error) { clearInterval(poll); clearTimeout(watchdog); mount.remove(); throw error }
   return {
-    active: true,
+    get active() { return !disposed },
+    get videoId() { return loadedVideoId },
+    loadVideoById: id => {
+      if (disposed || !apiReady || id === loadedVideoId) return false
+      loadedVideoId=id;verified=false;ended=false;lastTime=0;lastAdvanceAt=Date.now()
+      player.mute();player.loadVideoById(id);arm()
+      return true
+    },
     get ready() { return verified && !disposed },
     getCurrentTime: () => verified ? Number(player.getCurrentTime()) || 0 : 0,
     getDuration: () => verified ? Number(player.getDuration()) || 0 : 0,

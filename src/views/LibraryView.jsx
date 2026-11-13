@@ -1,3 +1,4 @@
+import { UniversalTrackRow } from '../components/ui/UniversalTrackRow.jsx'
 import { useSocial } from '../components/social/SocialContext.jsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
@@ -193,36 +194,7 @@ export function LibraryView({
                 <p>Add a song with +.</p>
                 <button className="text-btn" onClick={onSearch}><Search size={12} /> Find songs</button>
               </div>
-            ) : playlistTracks.map((track, index) => (
-                <div className="library-row" key={track.id} role="button" tabIndex={0} onClick={() => onPlay(track, playlistTracks)}>
-                <span className="num">{String(index + 1).padStart(2, '0')}</span>
-                <Cover track={track} size="cover-size-sm" />
-                <div className="queue-copy">
-                  <strong>{track.title}</strong>
-                  <span><ArtistLinks track={track} onOpenArtist={onOpenArtist} /></span>
-                </div>
-                <span className="album">{track.album || 'Single'}</span>
-                <div className="library-row-actions">
-                  <span className="dur">{formatTime(track.duration)}</span>
-                  <button
-                    className="queue-heart queue-add"
-                    onClick={(event) => { event.stopPropagation(); onAddToPlaylist(track) }}
-                    aria-label="Add to playlist"
-                    title="Add to playlist"
-                  >
-                    <ListPlus />
-                  </button>
-                  <button
-                    className="queue-heart"
-                    onClick={(event) => { event.stopPropagation(); onRemoveFromPlaylist(activePlaylist.id, track.id) }}
-                    aria-label="Remove from playlist"
-                    title="Remove from playlist"
-                  >
-                    <X />
-                  </button>
-                </div>
-              </div>
-            ))}
+            ) : playlistTracks.map(track=><UniversalTrackRow key={track.id} className="library-row" track={track} tracks={playlistTracks} onPlay={onPlay} onLike={onLike} liked={liked.includes(track.id)} onOpenArtist={onOpenArtist} actions={<><button className="queue-heart queue-add" onClick={()=>onAddToPlaylist(track)} aria-label="Add to playlist"><ListPlus/></button><button className="queue-heart" onClick={()=>onRemoveFromPlaylist(activePlaylist.id,track.id)} aria-label="Remove from playlist"><X/></button></>}/>)}
           </div>
         </section>
       ) : (
@@ -294,26 +266,7 @@ export function LibraryView({
                   <p>Tap the heart on any song to save it.</p>
                   <button className="text-btn" onClick={onSearch}><Search size={12} /> Find something new</button>
                 </div>
-              ) : likedTracks.map((track, index) => (
-              <div className="library-row" key={track.id} role="button" tabIndex={0} onClick={() => onPlay(track, likedTracks)}>
-                  <span className="num">{String(index + 1).padStart(2, '0')}</span>
-                  <Cover track={track} size="cover-size-sm" />
-                  <div className="queue-copy">
-                    <strong>{track.title}</strong>
-                    <span><ArtistLinks track={track} onOpenArtist={onOpenArtist} /></span>
-                  </div>
-                  <span className="album">{track.album || 'Single'}</span>
-                  <div className="library-row-actions">
-                    <span className="dur">{formatTime(track.duration)}</span>
-                    <button className="queue-heart queue-add" onClick={(event) => { event.stopPropagation(); onAddToPlaylist(track) }} aria-label="Add to playlist" title="Add to playlist">
-                      <ListPlus />
-                    </button>
-                    <button className="queue-heart liked" onClick={(event) => { event.stopPropagation(); onLike(track) }} aria-label="Unlike track">
-                      <Heart />
-                    </button>
-                  </div>
-                </div>
-              ))}
+              ) : likedTracks.map(track=><UniversalTrackRow key={track.id} className="library-row" track={track} tracks={likedTracks} onPlay={onPlay} onLike={onLike} liked={true} onOpenArtist={onOpenArtist} actions={<button className="queue-heart queue-add" onClick={()=>onAddToPlaylist(track)} aria-label="Add to playlist"><ListPlus/></button>}/>)}
             </div>
           )}
 
@@ -326,26 +279,7 @@ export function LibraryView({
                   <p>Songs you play will show up here.</p>
                   <button className="text-btn" onClick={onSearch}><Search size={12} /> Play something</button>
                 </div>
-              ) : recent.map((track, index) => (
-                <div className="library-row" key={`${track.id}-${index}`} role="button" tabIndex={0} onClick={() => onPlay(track, recent)}>
-                  <span className="num">{String(index + 1).padStart(2, '0')}</span>
-                  <Cover track={track} size="cover-size-sm" />
-                  <div className="queue-copy">
-                    <strong>{track.title}</strong>
-                    <span><ArtistLinks track={track} onOpenArtist={onOpenArtist} /></span>
-                  </div>
-                  <span className="album">{track.album || 'Single'}</span>
-                  <div className="library-row-actions">
-                    <span className="dur">{formatTime(track.duration)}</span>
-                    <button className="queue-heart queue-add" onClick={(event) => { event.stopPropagation(); onAddToPlaylist(track) }} aria-label="Add to playlist" title="Add to playlist">
-                      <ListPlus />
-                    </button>
-                    <button className={`queue-heart ${liked.includes(track.id) ? 'liked' : ''}`} onClick={(event) => { event.stopPropagation(); onLike(track) }} aria-label="Like track">
-                      <Heart />
-                    </button>
-                  </div>
-                </div>
-              ))}
+              ) : recent.map((track,index)=><UniversalTrackRow key={track.id+'-'+index} className="library-row" track={track} tracks={recent} onPlay={onPlay} onLike={onLike} liked={liked.includes(track.id)} onOpenArtist={onOpenArtist} actions={<button className="queue-heart queue-add" onClick={()=>onAddToPlaylist(track)} aria-label="Add to playlist"><ListPlus/></button>}/>)}
             </div>
           )}
         </>

@@ -3012,3 +3012,61 @@
   margin: 16px 0 0;
   align-self: flex-start;
 }
+
+.universal-track-row.quick-card,
+.universal-track-row.library-row,
+.universal-track-row.artist-song-row,
+.universal-track-row.channel-song-row {
+  display: grid !important;
+  grid-template-columns: 44px minmax(0, 1fr) auto !important;
+  height: 56px;
+  min-height: 56px;
+  max-height: 56px;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+}
+.universal-track-row .cover {
+  width: 44px;
+  height: 44px;
+}
+.universal-track-row .utr-copy {
+  min-width: 0;
+  overflow: hidden;
+}
+.universal-track-row .utr-copy > button {
+  min-height: 0;
+  padding: 0;
+  height: auto;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.universal-track-row .utr-actions {
+  flex-shrink: 0;
+  gap: 2px;
+}
+@media (max-width: 600px) {
+  .universal-track-row .artist-song-album,
+  .universal-track-row .channel-song-album {
+    display: none;
+  }
+}
+
+.universal-track-row.queue-row,
+.universal-track-row.queue-drawer-row,
+.universal-track-row.search-result {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  height: 56px;
+  min-height: 56px;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+}
+@media (max-width: 600px) {
+  .universal-track-row.queue-row .queue-dur {
+    display: none;
+  }
+}

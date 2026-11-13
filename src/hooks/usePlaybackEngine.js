@@ -170,7 +170,15 @@ export function usePlaybackEngine({
   const blockedVideoIdsRef = useRef(new Set())
   const retryRef = useRef({ id: null, count: 0, busy: false })
   const frameActive = Boolean(track?.youtubeVideoId && !track?.streamUrl && track?.status === 'ready')
+  const activeBackendRef = useRef('audio')
+  const userToggleLockUntilRef = useRef(0)
+  activeBackendRef.current = frameActive ? 'iframe' : 'audio'
   const frameState = useRef(null)
+  const frameCallbacksRef = useRef(null)
+  useEffect(() => {
+    if (!frameActive) { youtubeRef.current?.destroy(); youtubeRef.current=null }
+  },[frameActive])
+  useEffect(()=>()=>{youtubeRef.current?.destroy();youtubeRef.current=null},[])
   const duck = speaking || remoteSpeaking || voiceNotePlaying || loungeVoicePlaying
   frameState.current = {
     playing: isPlaying && !sleepPausedRef.current,
@@ -179,11 +187,11 @@ export function usePlaybackEngine({
   }
   useEffect(() => {
     if (!frameActive || !youtubeHostRef.current) return undefined
-    let cancelled = false, bridge
+    let cancelled = false
     const id = track.id
     audioRef.current?.pause()
     const fail = async (reason, code) => {
-      if (cancelled || queueIdsRef.current[currentIndexRef.current] !== id) return
+      if (cancelled || activeBackendRef.current !== 'iframe' || queueIdsRef.current[currentIndexRef.current] !== id) return
       if (reason !== 'short' && (code == null || [2,5,100,101,150].includes(code))) {
         blockedVideoIdsRef.current.add(track.youtubeVideoId)
         if (retryRef.current.id !== id) retryRef.current = { id, count:0, busy:false }
@@ -194,6 +202,11 @@ export function usePlaybackEngine({
         if (!ids.length && retry.count < 3) {
           const matches = await withTimeout(fetchYtSearch(track.title + ' ' + track.artist + ' audio', 20, { fresh:true }), 4000, 'Alternate lookup').catch(() => [])
           ids = alternateVideoIds(track, matches, blockedVideoIdsRef.current)
+          if(!ids.length) {
+            const queries=[track.title+' '+track.artist+' official video',track.title]
+            const passes=await Promise.allSettled(queries.map(query=>withTimeout(fetchYtSearch(query,40,{fresh:true}),4000,'Alternate lookup')))
+            ids=alternateVideoIds(track,passes.flatMap(result=>result.status==='fulfilled'?result.value:[]),blockedVideoIdsRef.current)
+          }
         }
         retry.busy = false
         if (cancelled || queueIdsRef.current[currentIndexRef.current] !== id) return
@@ -219,12 +232,9 @@ export function usePlaybackEngine({
       setLibrary(previous => ({ ...previous, [id]: { ...previous[id], status:'error' } }))
       showToast(reason === 'short' ? 'Track blocked: full-length audio must be at least 60 seconds' : 'Audio stream unavailable. Try another track.', 'lock')
     }
-    import('../services/youtubePlayer.js').then(({createYouTubeBridge}) => {
-      if (cancelled) return null
-      return createYouTubeBridge({
-        host:youtubeHostRef.current, videoId:track.youtubeVideoId, state:() => frameState.current,
+    frameCallbacksRef.current = {
         onDuration:total => {
-          if (cancelled) return
+          if (cancelled || activeBackendRef.current !== 'iframe') return
           setDuration(guestPreviewRef.current ? Math.min(total,GUEST_PREVIEW_SECONDS) : total)
           setLibrary(previous => {
             if (previous[id]?.duration === total) return previous
@@ -234,17 +244,26 @@ export function usePlaybackEngine({
           })
           pendingSeekRef.current = null
         },
-        onPlaying:() => { if (!cancelled) { setBuffering(false); setStreamRecovering(false) } },
+        onPlaying:() => { if (!cancelled && activeBackendRef.current === 'iframe') { setBuffering(false); setStreamRecovering(false) } },
         onProgress:(time,total) => {
-          if (cancelled) return
+          if (cancelled || activeBackendRef.current !== 'iframe') return
           if (guestPreviewRef.current && time >= GUEST_PREVIEW_SECONDS) { youtubeRef.current?.pauseVideo(); updatePlaybackProgress(GUEST_PREVIEW_SECONDS); openPreviewGate(); return }
           learnListening(time); updatePlaybackProgress(time); publishMediaSessionPosition(time,total)
         },
-        onEnded:() => { if (!cancelled) handleEndedRef.current?.() }, onError:fail,
-        onBlocked:() => { if (!cancelled) { setIsPlaying(false); setBuffering(false) } },
-      })
-    }).then(instance => { bridge = instance; if (cancelled) instance?.destroy(); else youtubeRef.current = instance }).catch(() => fail('unavailable'))
-    return () => { cancelled = true; bridge?.destroy(); if (youtubeRef.current === bridge) youtubeRef.current = null }
+        onEnded:() => { if (!cancelled && activeBackendRef.current === 'iframe') handleEndedRef.current?.() }, onError:fail,
+        onBlocked:() => { if (!cancelled && activeBackendRef.current === 'iframe' && Date.now() >= userToggleLockUntilRef.current) { setIsPlaying(false); setBuffering(false) } },
+    }
+    const events=Object.fromEntries(Object.keys(frameCallbacksRef.current).map(name=>[name,(...args)=>frameCallbacksRef.current?.[name]?.(...args)]))
+    if (youtubeRef.current?.active) {
+      youtubeRef.current.loadVideoById(track.youtubeVideoId)
+    } else {
+      youtubeRef.current?.destroy();youtubeRef.current=null
+      import('../services/youtubePlayer.js').then(({createYouTubeBridge}) => {
+      if(cancelled)return null
+      return createYouTubeBridge({host:youtubeHostRef.current,videoId:track.youtubeVideoId,state:()=>frameState.current,...events})
+    }).then(instance=>{if(cancelled)instance?.destroy();else youtubeRef.current=instance}).catch(()=>fail('unavailable'))
+    }
+    return () => { cancelled = true }
   }, [frameActive, track?.id, track?.youtubeVideoId])
   useEffect(() => {
     if (!frameActive) return
@@ -1142,7 +1161,10 @@ export function usePlaybackEngine({
       startPlaybackAt(currentIndex, playable)
       return
     }
-    const next = !isPlaying
+    const next = !isPlayingRef.current
+    userToggleLockUntilRef.current = Date.now() + 350
+    isPlayingRef.current = next
+    frameState.current.playing = next
     const audio = audioRef.current
     const time = roomPlaybackActive ? roomClockTime() : getPlaybackTime()
     if (next && !roomPlaybackActive) {
@@ -1239,7 +1261,8 @@ export function usePlaybackEngine({
     setMuted(value === 0)
   }
 
-  function handleEnded() {
+  function handleEnded(event) {
+    if (event?.currentTarget === audioRef.current && activeBackendRef.current !== 'audio') return
     if (sleepPausedRef.current) return
     if (onSleepTrackEnded()) return
     if (!currentUser && guestPreviewRef.current) {
@@ -1253,6 +1276,14 @@ export function usePlaybackEngine({
     if(track?.id && track.id!=='empty' && !listeningRef.current.completed) {recordTasteSignal('complete',{track,affinityAwarded:listeningRef.current.awarded});listeningRef.current.completed=true}
     const nativeNextIndex = currentIndex + 1 < queueIds.length ? currentIndex + 1 : repeatMode === 'all' ? 0 : -1
     const warmedNext = nativeNextIndex >= 0 ? getPreloadedTrack(queueIds[nativeNextIndex]) : null
+    const iframeNext=nativeNextIndex>=0 ? queue[nativeNextIndex] : null
+    if(frameActive && repeatMode!=='one' && !warmedNext?.streamUrl && iframeNext?.youtubeVideoId && (!roomPlaybackActive || (canControlRoom && roomClockRef.current.lastActorId===currentUser?.id))) {
+      frameCallbacksRef.current=null
+      if(youtubeRef.current?.loadVideoById(iframeNext.youtubeVideoId)) {
+        startPlaybackAt(nativeNextIndex,{...iframeNext,streamUrl:null,playbackPath:'iframe',status:'ready'})
+        return
+      }
+    }
     if (repeatMode !== 'one' && warmedNext?.streamUrl && (!roomPlaybackActive || (canControlRoom && roomClockRef.current.lastActorId === currentUser?.id))) {
       const audio = audioRef.current
       if (audio) {
@@ -1438,6 +1469,7 @@ export function usePlaybackEngine({
   }
 
   function handleAudioBuffering() {
+    if (activeBackendRef.current !== 'audio') return
     if (!track?.streamUrl || !isPlayingRef.current) return
     setBuffering(true)
     if (stallTimerRef.current) return
@@ -1462,6 +1494,7 @@ export function usePlaybackEngine({
   }
 
   function handleAudioReady() {
+    if (activeBackendRef.current !== 'audio') return
     const audio = audioRef.current
     if (Number(audio?.duration) >= 60 && !audio.error) {
       preloadQueueWindow({ queue, currentIndex, repeatMode: radioActive.current ? 'all' : repeatMode, resolve: ensurePlayable })
@@ -1602,6 +1635,7 @@ export function usePlaybackEngine({
   }
 
   function handleAudioError() {
+    if (activeBackendRef.current !== 'audio') return
     setBuffering(false)
     if (resumeAttemptRef.current.directRetry) return
     if (!loadedUrlRef.current) return
@@ -1982,6 +2016,7 @@ export function usePlaybackEngine({
   }
 
   function handleTimeUpdate(event) {
+    if (activeBackendRef.current !== 'audio') return
             const audio = event.currentTarget
             const time = audio.currentTime || 0
             learnListening(time)
@@ -2006,6 +2041,7 @@ export function usePlaybackEngine({
           }
 
   function handleLoadedMetadata(event) {
+    if (activeBackendRef.current !== 'audio') return
             const audio = event.currentTarget
             if (Number.isFinite(audio.duration) && audio.duration > 0 && audio.duration < 60) {
               audio.pause()
@@ -2136,6 +2172,7 @@ export function usePlaybackEngine({
   useEffect(() => {
     const audio = audioRef.current
     if (frameActive || !track?.streamUrl || !audio) return
+    youtubeRef.current?.pauseVideo()
     if (isPlaying) {
       const attemptId = ++playAttemptIdRef.current
       const resume = resumeAttemptRef.current

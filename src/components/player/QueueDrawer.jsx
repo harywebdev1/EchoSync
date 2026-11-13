@@ -1,3 +1,4 @@
+import { UniversalTrackRow } from '../ui/UniversalTrackRow.jsx'
 import { RoomVote } from '../social/RoomSocialControls.jsx'
 import { memo } from 'react'
 import { AudioLines, ChevronDown, ChevronUp, ListMusic, Shuffle, Trash2, X } from 'lucide-react'
@@ -69,53 +70,7 @@ export const QueueDrawer = memo(function QueueDrawer({
             <p>Add songs from Search to build what plays next.</p>
           </div>
         ) : upcoming.map(({ item, index }) => (
-          <div className="queue-drawer-row" key={`${item?.id || 'track'}-${index}`} data-testid="queue-drawer-row">
-            <div className="queue-drawer-main">
-              <button
-                type="button"
-                className="queue-drawer-cover-btn"
-                onClick={() => onPlayIndex(index)}
-                aria-label={`Play ${item?.title || 'track'} now`}
-              >
-                <Cover track={item} size="cover-size-sm" />
-              </button>
-              <span className="queue-copy">
-                <button type="button" className="queue-title-btn" onClick={() => onPlayIndex(index)}>
-                  <strong>{item?.title || 'Untitled track'}</strong>
-                </button>
-                <ArtistLinks track={item} onOpenArtist={onOpenArtist} fallback="EchoSync" />
-              </span>
-            </div>
-            {room && <RoomVote room={room} trackId={item.id}/>}
-            {!room && <div className="queue-drawer-row-actions">
-              <button
-                className="icon-btn"
-                onClick={() => onMove(index, -1)}
-                disabled={index <= currentIndex + 1}
-                aria-label={`Move ${item?.title || 'track'} up`}
-                title="Move up"
-              >
-                <ChevronUp />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => onMove(index, 1)}
-                disabled={index >= queue.length - 1}
-                aria-label={`Move ${item?.title || 'track'} down`}
-                title="Move down"
-              >
-                <ChevronDown />
-              </button>
-              <button
-                className="icon-btn queue-drawer-remove"
-                onClick={() => onRemove(index)}
-                aria-label={`Remove ${item?.title || 'track'} from queue`}
-                title="Remove from queue"
-              >
-                <X />
-              </button>
-            </div>}
-          </div>
+          <UniversalTrackRow key={item.id+'-'+index} className="queue-drawer-row" data-testid="queue-drawer-row" track={item} onPlay={()=>onPlayIndex(index)} onOpenArtist={onOpenArtist} actions={room?<RoomVote room={room} trackId={item.id}/>:<><button className="icon-btn" disabled={index<=currentIndex+1} title="Move up" aria-label={'Move '+item.title+' up'} onClick={()=>onMove(index,-1)}><ChevronUp/></button><button className="icon-btn" disabled={index>=queue.length-1} title="Move down" aria-label={'Move '+item.title+' down'} onClick={()=>onMove(index,1)}><ChevronDown/></button><button className="icon-btn queue-drawer-remove" title="Remove from queue" aria-label={'Remove '+item.title+' from queue'} onClick={()=>onRemove(index)}><X/></button></>}/>
         ))}
       </div>
     </aside>

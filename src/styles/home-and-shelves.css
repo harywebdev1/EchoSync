@@ -2589,3 +2589,60 @@
   height: 44px;
   min-width: 44px;
 }
+
+/* Quick Picks pages are four rows; two columns per desktop page. */
+@media (min-width: 1051px) {
+  .home-v81 .quick-grid {
+    grid-template-columns: none;
+    grid-auto-columns: calc((100% - 16px) / 2);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .home-v81 .quick-card {
+    scroll-snap-align: start;
+  }
+}
+.search-command-surface .search-top-result {
+  display: grid;
+  min-height: 104px;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+}
+.search-command-surface .search-top-result .cover-size-sm {
+  width: 72px;
+  height: 72px;
+}
+@media (max-width: 600px) {
+  .search-command-surface .search-top-result {
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+  .search-command-surface .search-top-result .cover-size-sm {
+    width: 52px;
+    height: 52px;
+  }
+  .search-command-surface .search-top-result .search-result-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}
+
+.search-results.searching {
+  display: flex;
+  flex-direction: column;
+}
+.search-results.searching > .search-caption {
+  order: 1;
+}
+.search-results.searching > .search-top-result {
+  order: 2;
+}
+.search-results.searching > .search-result:not(.search-top-result),
+.search-results.searching > .search-song-heading {
+  order: 3;
+}
+.search-results.searching > .search-artist-section {
+  order: 4;
+}
+.search-results.searching > .search-entity-section {
+  order: 5;
+}

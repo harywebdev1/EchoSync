@@ -1078,6 +1078,20 @@ const artistPayload = {
     await check('profile album labels omit singles and duplicate names while preserving distinct albums',async()=>{
       const {distinctAlbum}=await import('./src/core/songDisplay.js');assert.equal(distinctAlbum({title:'Song',album:'Song'}),'');assert.equal(distinctAlbum({title:'Song',album:{name:'Single'}}),'');assert.equal(distinctAlbum({title:'Song',album:{name:'Different Album'}}),'Different Album')
     })
+    await check('canonical watch, album and channel deep links preserve exact provider ids',async()=>{
+      const {parseRoute}=await import('./src/lib/router.js')
+      assert.equal(parseRoute('/watch','?v=_deqdZmKzyg').videoId,'_deqdZmKzyg')
+      assert.equal(parseRoute('/watch','?v=bad').notFound,true)
+      assert.equal(parseRoute('/album/husn','?id=MPREfixture001').browseId,'MPREfixture001')
+      assert.equal(parseRoute('/channel/UCfixture001').artist.browseId,'UCfixture001')
+    })
+    await check('Home refresh revision advances after two plays or likes and survives normalization',async()=>{
+      const {applyTasteSignal,emptyTasteProfile,normalizeTasteProfile}=await import('./src/core/listenerProfile.js')
+      let profile=emptyTasteProfile();const track={id:'fresh',title:'Fresh',artist:'New Artist'}
+      profile=applyTasteSignal(profile,'play',{track});assert.equal(profile.homeRevision,0)
+      profile=applyTasteSignal(profile,'like',{track});assert.equal(profile.homeRevision,1)
+      assert.equal(normalizeTasteProfile(profile).homeEvents,2)
+    })
     console.log(`Application integrity: ${passed} checks passed`)
   } finally {
     for (const server of servers) {

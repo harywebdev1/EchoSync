@@ -22,6 +22,7 @@ import { ToastViewport } from './components/shell/Toast.jsx'
 import { GUEST_PREVIEW_BANNER } from './hooks/usePlaybackEngine.js'
 
 const RoomsView = makeLazySurface(() => import('./views/RoomsView'), 'RoomsView', 'view', () => import('./views/RoomsView?retry=1'))
+const CatalogRouteView = makeLazySurface(()=>import('./views/CatalogRouteView.jsx'),'CatalogRouteView','view')
 const PublicPlaylistView = makeLazySurface(()=>import('./views/PublicPlaylistView.jsx'),'PublicPlaylistView','view')
 const LibraryView = makeLazySurface(() => import('./views/LibraryView'), 'LibraryView', 'view', () => import('./views/LibraryView?retry=1'))
 const RoomView = makeLazySurface(() => import('./views/RoomView'), 'RoomView', 'view', () => import('./views/RoomView?retry=1'))
@@ -76,6 +77,7 @@ export default function App() {
 
   const [searchQuery, setSearchQuery] = useState('')
   const {
+    catalogRoute, openCatalogAlbum, openCatalogPlaylist,
     dynamicCatalogTracks, social, googleSignIn, cloudMode, resetPassword, completePasswordRecovery, startRoomTrack, queueSoloTrack, startTasteRadio,
     artworkContextValue,
     memberIndex,
@@ -388,6 +390,7 @@ export default function App() {
                 {view === 'artist' && artistProfile && (
                   <ArtistProfileView
                     profile={artistProfile}
+                    onOpenAlbum={openCatalogAlbum}
                     liked={likedSet}
                     onBack={profileBack}
                     onOpenArtist={openArtistProfile}
@@ -462,7 +465,8 @@ export default function App() {
                 />
               )}
 
-              {view === 'playlist' && <PublicPlaylistView id={sharedPlaylistId} localPlaylist={playlists.find(item=>item.id===sharedPlaylistId)} library={library} onPlay={playSoloTrack} onSignIn={openProfile}/>}
+              {(view === 'album' || view === 'watch') && <CatalogRouteView route={catalogRoute} onPlay={playSoloTrack} onLike={toggleLike} onQueue={queueSoloTrack} liked={likedSet} onOpenArtist={openArtistProfile}/>}
+              {view === 'playlist' && <PublicPlaylistView id={sharedPlaylistId} localPlaylist={playlists.find(item=>item.id===sharedPlaylistId)} library={library} onPlay={playSoloTrack} onLike={toggleLike} onQueue={queueSoloTrack} onOpenArtist={openArtistProfile} liked={likedSet} onSignIn={openProfile}/>}
               {view === 'library' && (
                 <LibraryView
                   searchTracks={searchEverything}
@@ -723,6 +727,9 @@ export default function App() {
             query={searchQuery} onQueryChange={setSearchQuery} liked={likedSet} onLike={toggleLike}
             onClose={closeSearchExperience}
             onOpenArtist={openArtistProfile}
+            onOpenAlbum={openCatalogAlbum}
+            onOpenPlaylist={openCatalogPlaylist}
+            onRadio={startTasteRadio}
             onPlay={playSearchTrack}
             onQueue={queueSearchTrack}
             onPrefetch={prefetchTrack}

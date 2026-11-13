@@ -78,7 +78,7 @@ export function emptyTasteProfile() {
     keywords: {},
     searches: [],
     tuned: [],
-    trackWeights: {}, songEvents:0, rerankVersion:0, events: 0,
+    trackWeights: {}, homeEvents:0, homeRevision:0, songEvents:0, rerankVersion:0, events: 0,
     updatedAt: 0,
     coArtistGraph: {}, sessionMomentum: [],
   }
@@ -105,6 +105,7 @@ export function normalizeTasteProfile(raw) {
     return Object.fromEntries(entries)
   }
   profile.trackWeights = Object.fromEntries(Object.entries(raw.trackWeights || {}).filter(([,value])=>Number.isFinite(value)).slice(-200))
+  profile.homeEvents=Number(raw.homeEvents)||0;profile.homeRevision=Number(raw.homeRevision)||0
   profile.songEvents=Number(raw.songEvents)||0;profile.rerankVersion=Number(raw.rerankVersion)||0
   profile.artists = copyWeights(raw.artistWeights || raw.artists)
   profile.languages = copyWeights(raw.languageWeights || raw.languages)
@@ -238,6 +239,7 @@ export function applyTasteSignal(profile, type, payload = {}, now = Date.now) {
 
   const track = payload.track
   if (!track?.id) return next
+  if(type==='play'||type==='like'){next.homeEvents++;next.homeRevision=Math.floor(next.homeEvents/2)}
   if(type==='skip'||type==='complete'){next.songEvents++;next.rerankVersion=Math.floor(next.songEvents/3)}
   if(config.track) next.trackWeights[track.id]=Math.max(-30,Math.min(100,(next.trackWeights[track.id]||0)+config.track))
   const amount = Number(config.artist) || 0

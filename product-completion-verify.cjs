@@ -20,4 +20,45 @@ module.exports=async({check,open})=>{
  await check('Completion: public playlist deep link renders, plays its collection and saves a copy',{},async page=>{
   await page.addInitScript(()=>localStorage.setItem('echosync_playlists_v1',JSON.stringify({integrity:[{id:'shared-fixture',name:'Shared collection',visibility:'public',trackIds:['chaleya','excuses']}]})));await open(page);await page.goto((process.env.ECHOSYNC_URL||'http://127.0.0.1:5173')+'/playlist/shared-fixture',{waitUntil:'domcontentloaded'});await page.getByRole('heading',{name:'Shared collection',exact:true}).waitFor();await page.getByRole('button',{name:'▶ Play Playlist',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('[data-testid=root-audio]').paused);await page.getByRole('button',{name:'+ Save to Library',exact:true}).click();await page.getByText('Playlist saved to your library',{exact:true}).waitFor();
  });
+
+ for(const width of [390,1440]) await check('Stability: '+width+' autocomplete, search entities and reload-safe album/watch routes',{},async page=>{
+  await page.setViewportSize({width,height:width===390?844:900})
+  const song={videoId:'chaleyaXXXX',title:'Chaleya',artist:'Arijit Singh',artists:[{name:'Arijit Singh',browseId:'UCfixture001'}],duration:180,cover:'https://i.ytimg.com/vi/chaleyaXXXX/hqdefault.jpg'}
+  await page.route('**/api/ytmusic?*',route=>{
+    const url=new URL(route.request().url()),action=url.searchParams.get('action')
+    const payload=action==='suggestions'?{suggestions:['Chaleya song','Chaleya Arijit Singh']}:action==='search'?{songs:[song],artists:[{name:'Arijit Singh',browseId:'UCfixture001'}],albums:[{name:'Fixture Album',browseId:'MPREfixture001'}],playlists:[{name:'Fixture Mix',browseId:'VLPLfixture001'}]}:action==='track'?{songs:[song]}:action==='album'||action==='playlist'?{name:'Fixture Mix',songs:[song]}:{songs:[]}
+    return route.fulfill({contentType:'application/json',body:JSON.stringify(payload)})
+  })
+  await open(page)
+  const root=await page.getByTestId('root-audio').elementHandle()
+  await page.locator('.canonical-search input').fill('Chaleya')
+  await page.getByRole('button',{name:'Chaleya song',exact:true}).waitFor()
+  for(const label of ['All','Songs','Artists','Albums','Playlists'])assert.equal(await page.getByRole('tab',{name:label,exact:true}).count(),1)
+  await page.locator('.search-top-result').waitFor();await page.getByRole('button',{name:'Radio',exact:true}).waitFor()
+  await page.getByRole('tab',{name:'Albums',exact:true}).click()
+  await page.getByRole('button',{name:'Fixture Album',exact:false}).click()
+  await page.waitForURL('**/album/fixture-album?id=MPREfixture001');await page.getByRole('button',{name:'▶ Play Album',exact:true}).waitFor()
+  assert.equal(await root.evaluate(node=>node===document.querySelector('[data-testid=root-audio]')),true)
+  await page.reload({waitUntil:'domcontentloaded'});await page.getByRole('button',{name:'▶ Play Album',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('[data-testid=root-audio]').paused)
+  await page.goto((process.env.ECHOSYNC_URL||'http://127.0.0.1:5173')+'/watch?v=chaleyaXXXX',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!document.querySelector('[data-testid=root-audio]').paused)
+  assert.equal(await page.locator('h1').filter({hasText:'Chaleya'}).count(),1)
+ })
+
+ for(const width of [390,1440])await check('Stability: '+width+' Quick Picks arrows page horizontally and refresh rotates seeds',{},async page=>{
+  await page.setViewportSize({width,height:width===390?844:900})
+  const queries=[]
+  await page.route('**/api/ytmusic?*',route=>{
+    const url=new URL(route.request().url()),query=url.searchParams.get('q')||'';queries.push(query)
+    if(url.searchParams.get('action')!=='search')return route.fulfill({contentType:'application/json',body:JSON.stringify({songs:[]})})
+    const songs=[{videoId:'chaleyaXXXX',title:'Chaleya',artist:'Arijit Singh',duration:180},...Array.from({length:16},(_,index)=>({videoId:'feed'+String(index).padStart(7,'0'),title:query+' Fresh '+index,artist:query.includes('Arijit')?'Arijit Singh':'Atif Aslam',duration:180}))]
+    return route.fulfill({contentType:'application/json',body:JSON.stringify({songs})})
+  })
+  await open(page);await page.locator('.quick-card').filter({hasText:'Fresh'}).first().waitFor()
+  await page.getByRole('button',{name:'Next Quick picks page',exact:true}).click()
+  await page.waitForFunction(()=>document.querySelector('.quick-grid').scrollLeft>100)
+  const before=queries.length
+  await page.getByRole('button',{name:'Refresh Home recommendations',exact:true}).click()
+  await page.waitForFunction(()=>document.querySelector('.quick-card')?.textContent?.includes('Arijit'))
+  assert.ok(queries.length>before,'Refresh must request a different artist seed')
+ })
 };

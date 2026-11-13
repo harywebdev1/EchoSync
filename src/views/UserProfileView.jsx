@@ -1,10 +1,10 @@
+import { UniversalTrackRow } from '../components/ui/UniversalTrackRow.jsx'
 import { distinctAlbum } from '../core/songDisplay.js'
 import { useMemo } from 'react'
 import {
   ArrowLeft,
   Globe2,
   Headphones,
-  Heart,
   ListMusic,
   Lock,
   Pencil,
@@ -20,7 +20,6 @@ import { Avatar } from '../components/Avatar'
 import { Cover } from '../components/Cover'
 import { displayNameFromHandle } from '../lib/appServices.js'
 import { normalizeHandle } from '../lib/router.js'
-import { formatTime } from '../lib/time'
 
 function uniqueTracks(list) {
   const seen = new Set()
@@ -44,46 +43,7 @@ function ChannelSongs({ title, tracks, liked, onPlay, onQueue, onLike, onOpenArt
     <section className="profile-section" aria-label={title}>
       <div className="profile-section-head"><h2>{title}</h2><span className="profile-section-count"><Headphones size={13} /> {tracks.length}</span></div>
       <div className="channel-song-list">
-        {tracks.map((song) => (
-          <div
-            className="channel-song-row"
-            key={song.id}
-            role="button"
-            tabIndex={0}
-            onClick={() => onPlay?.(song, tracks)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault()
-                onPlay?.(song, tracks)
-              }
-            }}
-          >
-            <Cover track={song} size="cover-size-sm" />
-            <div className="channel-song-copy">
-              <strong>{song.title}</strong>
-              <span><ArtistLinks track={song} onOpenArtist={onOpenArtist} /></span>
-            </div>
-            <div className="song-row-actions">
-              <span className="channel-song-album">{distinctAlbum(song)}</span>
-              <span className="channel-song-duration">{song.duration ? formatTime(song.duration) : '—'}</span>
-              <button
-                className={`channel-song-icon ${liked.includes(song.id) ? 'liked' : ''}`}
-                onClick={(event) => { event.stopPropagation(); onLike?.(song) }}
-                aria-label={liked.includes(song.id) ? `Unlike ${song.title}` : `Like ${song.title}`}
-              >
-                <Heart fill={liked.includes(song.id) ? 'currentColor' : 'none'} />
-              </button>
-              <button
-                className="channel-song-icon"
-                onClick={(event) => { event.stopPropagation(); onQueue?.(song) }}
-                aria-label={`Add ${song.title} to queue`}
-                title="Add to queue"
-              >
-                <ListMusic />
-              </button>
-            </div>
-          </div>
-        ))}
+        {tracks.map(song=><UniversalTrackRow key={song.id} className="channel-song-row" track={song} tracks={tracks} onPlay={onPlay} onLike={onLike} onQueue={onQueue} onOpenArtist={onOpenArtist} liked={liked.includes(song.id)} detail={<span className="channel-song-album">{distinctAlbum(song)}</span>}/>)}
       </div>
     </section>
   )

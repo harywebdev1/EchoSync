@@ -373,8 +373,10 @@ export function useEchoSyncController() {
     lastRoutePathRef.current = path
   }
 
+  const [catalogRoute,setCatalogRoute] = useState(()=>parseRoute(window.location.pathname,window.location.search))
   function applyRoute(route) {
     if (!route) return
+    if(route.view==='watch'||route.view==='album'){setCatalogRoute(route);setView(route.view);viewRef.current=route.view;setSearchOpen(false);return}
     if(route.view==='playlist'){setSharedPlaylistId(route.playlistId);setView('playlist');viewRef.current='playlist';return}
     if (route.view === 'artist' || route.view === 'user') {
       setSearchOpen(false)
@@ -3223,6 +3225,14 @@ export function useEchoSyncController() {
     if (typeof window !== 'undefined' && window.innerWidth <= 1050) setChatOpen(false)
   }
 
+  function openCatalogPlaylist(id) {
+    const path='/playlist/'+encodeURIComponent(id);writeRoute(path);applyRoute(parseRoute(path))
+  }
+  function openCatalogAlbum(album) {
+    const path='/album/'+artistSlug(album.name || album.title || 'album')+'?id='+encodeURIComponent(album.browseId || '')
+    writeRoute(path)
+    applyRoute(parseRoute(new URL(path,window.location.origin).pathname,new URL(path,window.location.origin).search))
+  }
   function openArtistProfile(input, options = {}) {
     const name = typeof input === 'string' ? input : safeText(input?.name || input?.artist)
     const browseId = safeText(typeof input === 'object' ? input?.browseId : options.browseId)
@@ -3386,6 +3396,7 @@ export function useEchoSyncController() {
     queueFilter, setQueueFilter, sleepTimer, setSleepTimer,
     queueSoloTrack, startTasteRadio,
     startRoomTrack,
+    catalogRoute, openCatalogAlbum, openCatalogPlaylist,
     artworkContextValue,
     memberIndex,
     rootStyle,

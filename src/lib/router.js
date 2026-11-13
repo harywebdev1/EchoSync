@@ -31,6 +31,11 @@ export function parseRoute(pathname = '/', search = '') {
   const clean = `/${String(pathname || '/').split('?')[0].replace(/^\/+|\/+$/g, '')}`
   const params = new URLSearchParams(String(search || '').replace(/^\?/, ''))
 
+  if (clean === '/watch' && /^[A-Za-z0-9_-]{11}$/.test(params.get('v') || '')) return {view:'watch',path:clean,videoId:params.get('v')}
+  const album = clean.match(/^\/album\/([^/]+)$/)
+  if (album) return {view:'album',path:clean,browseId:params.get('id') || '',name:slugToArtistName(decodeURIComponent(album[1]))}
+  const channel = clean.match(/^\/channel\/([A-Za-z0-9_-]+)$/)
+  if (channel) return {view:'artist',path:clean,artist:{name:'',browseId:channel[1],slug:channel[1]}}
   if (clean === '/rooms') return { view: 'rooms', path: '/rooms' }
   if (clean === '/library') return { view: 'library', path: '/library' }
 

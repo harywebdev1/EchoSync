@@ -1,3 +1,4 @@
+import { UniversalTrackRow } from '../components/ui/UniversalTrackRow.jsx'
 import { createPortal } from 'react-dom'
 import { ModalShell } from '../components/modals/ModalShell.jsx'
 import { useSocial } from '../components/social/SocialContext.jsx'
@@ -252,74 +253,7 @@ export function RoomView({
           const itemReady = item?.status === 'ready' && Boolean(item?.streamUrl || item?.youtubeVideoId)
           const itemFailed = item?.status === 'error'
           const itemPending = !itemReady && !itemFailed
-          return (
-            <div
-              key={`${item?.id || 'track'}-${index}`}
-              className={`queue-row ${active ? 'active' : ''}`}
-              onClick={() => onPlayIndex(index)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  onPlayIndex(index)
-                }
-              }}
-            >
-              <span className="queue-index-wrap">
-                <span className="queue-index">{String(index + 1).padStart(2, '0')}</span>
-                <span className="queue-eq"><i /><i /><i /></span>
-              </span>
-              <Cover track={item} size="cover-size-sm" playing={active && isPlaying} />
-              <div className="queue-copy">
-                <strong>{item?.title || 'Untitled track'}</strong>
-                <span>
-                  <ArtistLinks track={item} onOpenArtist={onOpenArtist} />
-                  {itemFailed ? ' · Stream unavailable — tap to retry' : itemPending ? ' · Tuning into the room…' : ''}
-                </span>
-              </div>
-              <div className="queue-actions">
-                {index > currentIndex && <RoomVote room={room} trackId={item.id}/>}
-                <div className="queue-right">
-                  <span className="queue-dur">{itemReady ? formatTime(item.duration) : '—'}</span>
-                </div>
-                <button
-                  className={`queue-heart ${liked.includes(item?.id) ? 'liked' : ''}`}
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    onLike(item)
-                  }}
-                  aria-label="Like track"
-                >
-                  <Heart />
-                </button>
-                <button
-                  className="queue-more queue-add"
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    onAddToPlaylist(item)
-                  }}
-                  aria-label="Add to playlist"
-                  title="Add to playlist"
-                >
-                  <ListPlus />
-                </button>
-                {canControlRoom && (
-                  <button
-                    className="queue-more queue-remove"
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      onRemoveQueueTrack?.(index)
-                    }}
-                    aria-label={`Remove ${item?.title || 'track'} from room queue`}
-                    title="Remove from room queue"
-                  >
-                    <Trash2 />
-                  </button>
-                )}
-              </div>
-            </div>
-          )
+          return <UniversalTrackRow key={item.id+'-'+index} className={'queue-row '+(active?'active':'')} track={item} onPlay={()=>onPlayIndex(index)} onLike={onLike} liked={liked.includes(item.id)} onOpenArtist={onOpenArtist} detail={<span className="queue-dur">{itemReady?formatTime(item.duration):itemFailed?'Unavailable':itemPending?'Loading…':''}</span>} actions={<>{index>currentIndex&&<RoomVote room={room} trackId={item.id}/>}<button className="queue-more queue-add" onClick={()=>onAddToPlaylist(item)} aria-label="Add to playlist"><ListPlus/></button>{canControlRoom&&<button className="queue-more queue-remove" onClick={()=>onRemoveQueueTrack?.(index)} aria-label={'Remove '+item.title+' from room queue'}><Trash2/></button>}</>}/>
         })}
       </section>
 

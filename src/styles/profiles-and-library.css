@@ -2648,3 +2648,112 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.universal-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.ub-sm {
+  min-height: 32px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.ub-md {
+  min-height: 40px;
+  padding: 8px 16px;
+}
+.ub-primary {
+  background: var(--song-accent);
+  color: #030303;
+  border-radius: 24px;
+}
+.ub-glass {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 24px;
+}
+.ub-ghost,
+.ub-icon {
+  background: transparent;
+}
+.ub-icon {
+  padding: 0;
+  width: 40px;
+  height: 40px;
+}
+.universal-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.universal-track-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  border: 0;
+  min-width: 0;
+}
+.universal-track-row > .ub-icon {
+  width: 44px;
+  height: 44px;
+  position: relative;
+}
+.universal-track-row img {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+}
+.row-play-glyph {
+  position: absolute;
+  width: 18px;
+  opacity: 0;
+}
+.universal-track-row:hover .row-play-glyph {
+  opacity: 1;
+}
+.utr-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.utr-copy > .text-btn {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.utr-actions,
+.shelf-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.search-filter-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 8px 0;
+}
+.search-live-suggestions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 0;
+}
+.search-artist-card > img {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 8px;
+}

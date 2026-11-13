@@ -22,10 +22,13 @@ async function installOfficialPlayerDouble(context, { fail = false, seconds = 18
         this.options=options;this.time=0;this.total=seconds;this.status=-1;this.muted=true;this.volume=100
         this.frame=document.createElement('iframe');this.frame.src='about:blank';host.replaceWith(this.frame)
         window.__playerDouble.push(this)
-        this.timer=setInterval(()=>{if(this.status===1){this.time+=.05;if(this.time>=this.total){this.status=0;this.options.events.onStateChange({data:0})}}},50)
+        this.timer=setInterval(()=>{if(this.status===1){this.time+=.05;if(this.time>=this.total){this.status=0;window.__inEnded=true;this.options.events.onStateChange({data:0});window.__inEnded=false}}},50)
         setTimeout(()=>fail||blockedIds.includes(options.videoId)?options.events.onError({data:150}):options.events.onReady({target:this}),readyDelay)
       }
       playVideo(){if(this.status===1)return;if(this.time>=this.total)this.time=0;this.status=1;this.options.events.onStateChange({data:1})}
+      // Mirror the official API's reusable-player load boundary; every existing
+      // assertion still checks the selected video and advancing unmuted clock.
+      loadVideoById(id){this.synchronousEndedLoad ||= Boolean(window.__inEnded);this.options.videoId=id;this.time=0;this.status=3;setTimeout(()=>{if(fail||blockedIds.includes(id))this.options.events.onError({data:150});else this.playVideo()},0)}
       pauseVideo(){this.status=2}
       seekTo(time){this.time=time}
       mute(){this.muted=true}

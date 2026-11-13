@@ -1,22 +1,16 @@
-import { createPortal } from 'react-dom'
-import { ModalShell } from '../components/modals/ModalShell.jsx'
+import { UniversalTrackRow } from '../components/ui/UniversalTrackRow.jsx'
 import { distinctAlbum } from '../core/songDisplay.js'
 import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
   Disc3,
-  Heart,
-  ListPlus,
   Play,
   Radio,
   Share2,
   Sparkles,
   Users,
 } from 'lucide-react'
-import { ArtistLinks } from '../components/ArtistLinks.jsx'
-import { Cover } from '../components/Cover'
-import { fetchYtArtist, fetchYtAlbum } from '../lib/appServices.js'
-import { formatTime } from '../lib/time'
+import { fetchYtArtist } from '../lib/appServices.js'
 
 const WIDE_SIZE = '=w1280-h532-l90-rj'
 const SQUARE_SIZE = '=w544-h544-l90-rj'
@@ -65,6 +59,7 @@ export function ArtistProfileView({
   liked = [],
   onBack,
   onOpenArtist,
+  onOpenAlbum,
   onPlay,
   onQueue,
   onLike,
@@ -74,8 +69,6 @@ export function ArtistProfileView({
   const [status, setStatus] = useState('loading')
   const [expanded, setExpanded] = useState(false)
   const [showAll, setShowAll] = useState(false)
-  const [albumSheet, setAlbumSheet] = useState(null)
-  const [albumBusy, setAlbumBusy] = useState('')
   const key = `${profile?.browseId || ''}:${profile?.slug || ''}:${profile?.name || ''}`
 
   useEffect(() => {
@@ -135,25 +128,10 @@ export function ArtistProfileView({
     }
   }
 
-  const playAlbum = async (album) => {
-    if (!album?.name || albumBusy) return
-    setAlbumBusy(album.browseId || album.name)
-    try {
-      const tracks = await fetchYtAlbum({ browseId:album.browseId, name:`${album.name} ${name}` })
-      if (tracks.length) setAlbumSheet({ ...album, tracks })
-      else showToast?.(`No playable songs found for ${album.name}`)
-    } catch {
-      showToast?.(`Could not open ${album.name}`)
-    } finally {
-      setAlbumBusy('')
-    }
-  }
-
   if (status === 'loading') return <ArtistHeroSkeleton onBack={onBack} />
 
   return (
     <div className="artist-page" data-testid="artist-profile">
-      {albumSheet && createPortal(<ModalShell onClose={() => setAlbumSheet(null)} size="modal-album"><div className="modal-head"><h2>{albumSheet.name}</h2><button className="text-btn" onClick={() => setAlbumSheet(null)}>Close</button></div><div className="album-actions"><button className="primary-btn" onClick={() => onPlay?.(albumSheet.tracks[0], albumSheet.tracks)}>▶ Play Album</button><button className="text-btn" onClick={() => { const tracks = shuffleList(albumSheet.tracks); onPlay?.(tracks[0], tracks) }}>🔀 Shuffle</button></div><div className="album-tracklist">{albumSheet.tracks.map(item => <button className="fp-queue-row" key={item.id} onClick={() => onPlay?.(item, albumSheet.tracks)}><Cover track={item} size="cover-size-sm" /><span><strong>{item.title}</strong><small>{item.artist}</small></span></button>)}</div></ModalShell>, document.querySelector('.app') || document.body)}
       <section className="artist-hero" style={banner ? { '--artist-banner': `url("${banner}")` } : undefined}>
         <div className="artist-hero-art" aria-hidden="true" />
         <div className="artist-hero-melt" aria-hidden="true" />
@@ -210,48 +188,7 @@ export function ArtistProfileView({
                 )}
               </div>
               <div className="artist-song-list">
-                {shownSongs.map((song) => (
-                  <div
-                    className="artist-song-row"
-                    key={song.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => onPlay?.(song, songs)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault()
-                        onPlay?.(song, songs)
-                      }
-                    }}
-                  >
-                    <Cover track={song} size="cover-size-sm" />
-                    <div className="artist-song-copy">
-                      <strong>{song.title}</strong>
-                      <span className="artist-song-credit">
-                        <ArtistLinks track={song} onOpenArtist={onOpenArtist} />
-                      </span>
-                    </div>
-                    <div className="song-row-actions">
-                      <span className="artist-song-album">{distinctAlbum(song)}</span>
-                      <button
-                        className={`artist-song-icon ${liked.includes(song.id) ? 'liked' : ''}`}
-                        onClick={(event) => { event.stopPropagation(); onLike?.(song) }}
-                        aria-label={liked.includes(song.id) ? `Unlike ${song.title}` : `Like ${song.title}`}
-                      >
-                        <Heart fill={liked.includes(song.id) ? 'currentColor' : 'none'} />
-                      </button>
-                      <span className="artist-song-duration">{song.duration ? formatTime(song.duration) : '—'}</span>
-                      <button
-                        className="artist-song-icon artist-song-add"
-                        onClick={(event) => { event.stopPropagation(); onQueue?.(song) }}
-                        aria-label={`Add ${song.title} to queue`}
-                        title="Add to queue"
-                      >
-                        <ListPlus />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                {shownSongs.map(song=><UniversalTrackRow key={song.id} className="artist-song-row" track={song} tracks={songs} onPlay={onPlay} onLike={onLike} onQueue={onQueue} onOpenArtist={onOpenArtist} liked={liked.includes(song.id)} detail={<span className="artist-song-album">{distinctAlbum(song)}</span>}/>)}
               </div>
             </section>
           )}
@@ -264,8 +201,7 @@ export function ArtistProfileView({
                   <button
                     key={album.browseId || album.name}
                     className="artist-album-card"
-                    onClick={() => playAlbum(album)}
-                    disabled={albumBusy === (album.browseId || album.name)}
+                    onClick={() => onOpenAlbum?.(album)}
                     aria-label={`Open ${album.name}`}
                   >
                     <span

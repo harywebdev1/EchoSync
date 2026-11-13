@@ -14,6 +14,8 @@ let passed = 0
     await installFixtures(context)
     const page = await context.newPage()
     const errors = []
+    const consoleErrors=[]
+    page.on('console',message=>{if(message.type()==='error')consoleErrors.push(message.text())})
     page.on('pageerror', error => errors.push(error.message))
     try {
       await test(page)
@@ -22,6 +24,7 @@ let passed = 0
       console.log(`PASS ${name}`)
     } catch (error) {
       if (errors.length) console.error('Application page errors:', errors)
+      if(consoleErrors.length)console.error('Browser console:',consoleErrors)
       console.error(await page.evaluate(() => ({ audio: [...document.querySelectorAll('audio')].map(a => ({ duration: a.duration, paused: a.paused, readyState: a.readyState, error: a.error?.code })), alerts: [...document.querySelectorAll('[role=alert], .toast')].map(e => e.textContent) })).catch(error => ({diagnosticError:error.message})))
       throw error
     } finally { await context.close() }
@@ -251,22 +254,22 @@ let passed = 0
         localStorage.setItem('echosync.library.v1', JSON.stringify(library))
       })
       await open(page)
-      await page.locator('.quick-card .quick-art-btn').first().waitFor()
-      const chosenTitle=await page.locator('.quick-card .quick-copy strong').first().innerText()
-      await page.locator('.quick-card .quick-art-btn').first().click()
+      await page.locator('.quick-card button[aria-label^="Play "]').first().waitFor()
+      const chosenTitle=await page.locator('.quick-card .utr-copy strong').first().innerText()
+      await page.locator('.quick-card button[aria-label^="Play "]').first().click()
       await page.waitForFunction(() => !document.querySelector('[data-testid=root-audio]').paused)
       const original = await page.locator('[data-testid=root-audio]').elementHandle()
       const source = await original.evaluate(audio => audio.currentSrc)
       await page.locator('[data-testid=queue-btn]').click()
       const drawer = page.locator('[data-testid=solo-queue-drawer]')
       await drawer.locator('.queue-drawer-list').waitFor()
-      const titles = () => drawer.locator('[data-testid=queue-drawer-row] .queue-copy strong').allTextContents()
+      const titles = () => drawer.locator('[data-testid=queue-drawer-row] .utr-copy strong').allTextContents()
       // Hydration can replace placeholder titles during a move. Compare the
       // complete stable track identities, rather than transient display labels.
-      const identities = () => drawer.getByTestId('queue-drawer-row').evaluateAll(nodes => nodes.map(node => node[Object.keys(node).find(key => key.startsWith('__reactFiber'))].key.replace(/-\d+$/, '')))
+      const identities = () => drawer.getByTestId('queue-drawer-row').evaluateAll(nodes => nodes.map(node => node.dataset.trackId))
       const originalIds = await identities()
       const all = await titles()
-      assert.ok(all.length > 2, JSON.stringify({upcoming:all,model:await drawer.evaluate(el=>{let fiber=el[Object.keys(el).find(k=>k.startsWith('__reactFiber'))];while(fiber&&!Array.isArray(fiber.memoizedProps?.queue))fiber=fiber.return;return fiber?{index:fiber.memoizedProps.currentIndex,ids:fiber.memoizedProps.queue.map(t=>t.id)}:null}),quick:await page.locator('.quick-card .quick-copy strong').allTextContents(),now:await drawer.locator('[data-testid=queue-now-playing]').innerText()}))
+      assert.ok(all.length > 2, JSON.stringify({upcoming:all,model:await drawer.evaluate(el=>{let fiber=el[Object.keys(el).find(k=>k.startsWith('__reactFiber'))];while(fiber&&!Array.isArray(fiber.memoizedProps?.queue))fiber=fiber.return;return fiber?{index:fiber.memoizedProps.currentIndex,ids:fiber.memoizedProps.queue.map(t=>t.id)}:null}),quick:await page.locator('.quick-card .utr-copy strong').allTextContents(),now:await drawer.locator('[data-testid=queue-now-playing]').innerText()}))
       // Phase B removed the numbered/filter chrome from the drawer markup.
       assert.equal(await drawer.locator('.queue-filter-chips').count(), 0)
       assert.equal(await drawer.locator('.queue-index').count(), 0)

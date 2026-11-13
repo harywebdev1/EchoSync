@@ -279,9 +279,16 @@ function parseSearch(payload, limit = 50) {
   const songs = []
   const artists = []
   const albums = []
+  const playlists = []
   for (const item of items) {
     const type = detailParts(item).type.toLowerCase()
     const pageType = navPageType(item)
+    if (pageType === 'MUSIC_PAGE_TYPE_PLAYLIST' || /playlist/.test(type)) {
+      const browseId=browseIdOf(item)
+      const title=textOf(item.flexColumns?.[0]?.musicResponsiveListItemFlexColumnRenderer?.text)
+      if(browseId && title)playlists.push({browseId,name:title,cover:thumbUrl(item)})
+      continue
+    }
     if (pageType === 'MUSIC_PAGE_TYPE_ARTIST' || /^artist/.test(type)) {
       const artist = parseArtistItem(item)
       if (artist) artists.push(artist)
@@ -310,6 +317,7 @@ function parseSearch(payload, limit = 50) {
   )
   return {
     songs: allSongs.slice(0, limit),
+    playlists:dedupe(playlists,item=>item.browseId).slice(0,12),
     artists: dedupe(orderedArtists, artist => artist.browseId || String(artist.name).toLowerCase()).slice(0, 12),
     albums: dedupe(albums, album => album.browseId || album.name.toLowerCase()).slice(0, 12),
   }
@@ -332,6 +340,7 @@ function mergeSearchResults(primary, secondary, limit, query = '') {
     songs.clear(); for (const [id, value] of entries) songs.set(id, value)
   }
   return {
+    playlists:dedupe([...(primary.playlists || []),...(secondary.playlists || [])],item=>item.browseId).slice(0,12),
     songs: (query ? rankBySearchSimilarity([...songs.values()],query) : [...songs.values()]).slice(0, limit),
     artists: dedupe([...(primary.artists || []), ...(secondary.artists || [])], artist => artist.browseId || artist.name.toLowerCase()).slice(0, 12),
     albums: dedupe([...(primary.albums || []), ...(secondary.albums || [])], album => album.browseId || album.name.toLowerCase()).slice(0, 12),
@@ -531,14 +540,39 @@ export function createYtmusicHandler({ fetchImpl = globalThis.fetch, timeoutMs =
     }
 
     try {
+      if (action === 'suggestions') {
+        const input = param('q').trim().slice(0, 200)
+        if (!input) { res.end(JSON.stringify({ suggestions: [] })); return }
+        const key = 'suggestions:' + input.toLowerCase()
+        let data = cache.get(key)?.expiresAt > Date.now() ? cache.get(key).data : null
+        if (!data) {
+          const payload = await innertube('music/get_search_suggestions', { input }, 3000)
+          const suggestions = dedupe(walk(payload, 'searchSuggestionRenderer').map(item => textOf(item.suggestion)).filter(Boolean), value => value.toLowerCase()).slice(0, 8)
+          data = { suggestions }
+          remember(key, 60000, data)
+        }
+        if (!res.destroyed) res.end(JSON.stringify(data))
+        return
+      }
       if (action === 'search') {
         const query = (param('q') || param('query')).trim().slice(0, 200)
         if (!query) { fail(400, 'Missing search query'); return }
-        const key = `search:${query.toLowerCase()}:${limit}`
+        const filter=param('filter').toLowerCase()
+        const filters={songs:SONGS_FILTER,artists:'EgWKAQIgAWoMEA4QChADEAQQCRAF',albums:'EgWKAQIYAWoMEA4QChADEAQQCRAF',playlists:'Eg-KAQwIABAAGAAgACgBMABqChAEEAMQCRAFEAo%3D'}
+        if(filter&&!filters[filter]){fail(400,'Invalid search filter');return}
+        const key = `search:${query.toLowerCase()}:${limit}:${filter}`
         const cached = cache.get(key)
         if (cached && cached.expiresAt > Date.now() && !res.destroyed) {
           res.setHeader('X-EchoSync-Catalog', 'ytmusic-cache')
           res.end(JSON.stringify(cached.data))
+          return
+        }
+        if(filter){
+          const payload=await innertube('search',{query,params:filters[filter]})
+          const data=parseSearch(payload,limit)
+          if(filter==='songs')data.songs=data.songs.map(song=>({...song,audioTrack:true}))
+          remember(key,SEARCH_TTL,data)
+          if(!res.destroyed)res.end(JSON.stringify(data))
           return
         }
         const [unfiltered, filtered] = await Promise.all([
@@ -556,6 +590,15 @@ export function createYtmusicHandler({ fetchImpl = globalThis.fetch, timeoutMs =
         return
       }
 
+      if (action === 'track') {
+        const videoId = param('videoId')
+        if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) { fail(400,'Invalid video id'); return }
+        const payload = await innertube('next', {videoId, playlistId:'RDAMVM'+videoId,isAudioOnly:true})
+        const song = parseRadio(payload,'',60).find(track=>track.videoId===videoId)
+        if (!song) { fail(404,'Track unavailable'); return }
+        if (!res.destroyed) res.end(JSON.stringify({songs:[song]}))
+        return
+      }
       if (action === 'radio') {
         const videoId = param('videoId')
         if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) { fail(400, 'Invalid video id'); return }
@@ -576,6 +619,14 @@ export function createYtmusicHandler({ fetchImpl = globalThis.fetch, timeoutMs =
         return
       }
 
+      if (action === 'playlist') {
+        const id=param('browseId').replace(/^VL/,'')
+        if(!/^[A-Za-z0-9_-]{10,100}$/.test(id)){fail(400,'Invalid playlist id');return}
+        const payload=await innertube('browse',{browseId:'VL'+id})
+        const songs=dedupe(walk(payload,'musicResponsiveListItemRenderer').map(item=>parseSongItem(item)).filter(Boolean),song=>song.videoId)
+        if(!res.destroyed)res.end(JSON.stringify({songs,name:textOf(walk(payload,'musicResponsiveHeaderRenderer')[0]?.title) || 'YouTube Music playlist'}))
+        return
+      }
       if (action === 'album') {
         let browseId = param('browseId')
         if (browseId && !/^[A-Za-z0-9_-]{10,80}$/.test(browseId)) { fail(400, 'Invalid album id'); return }

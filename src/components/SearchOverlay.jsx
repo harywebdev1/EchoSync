@@ -7,6 +7,9 @@ import {
   Radio,
   X,
 } from 'lucide-react'
+import { fetchSearchCatalog, fetchSearchSuggestions } from '../lib/appServices.js'
+import { UniversalTrackRow } from './ui/UniversalTrackRow.jsx'
+import { UniversalButton } from './ui/UniversalButton.jsx'
 import { Cover } from './Cover'
 import { ArtistLinks } from './ArtistLinks.jsx'
 import { getCanonicalSongStem } from '../core/trackIdentity.js'
@@ -26,8 +29,11 @@ const SEARCH_CATEGORIES = [
 export function SearchOverlay({
   onClose,
   onOpenArtist,
+  onOpenAlbum,
+  onOpenPlaylist,
   query, onQueryChange, liked = [], onLike,
   onPlay,
+  onRadio,
   onQueue,
   onPrefetch,
   onAddToPlaylist,
@@ -59,26 +65,45 @@ export function SearchOverlay({
   const [anchor, setAnchor] = useState({})
   const [results, setResults] = useState([])
   const [status, setStatus] = useState('idle')
-
+  const [filter, setFilter] = useState('All')
   const [retry,setRetry]=useState(0)
+  const [liveSuggestions, setLiveSuggestions] = useState([])
+  const [entities, setEntities] = useState({artists:[],albums:[],playlists:[]})
+  useEffect(()=>{
+    if(filter==='All'||query.trim().length<2)return
+    const controller=new AbortController();let cancelled=false
+    const timer=setTimeout(()=>{
+      setStatus('loading')
+      fetchSearchCatalog(query.trim(),{signal:controller.signal,filter:filter.toLowerCase()}).then(data=>{if(!cancelled){setEntities(data);if(filter==='Songs')setResults(data.songs);setStatus('ready')}}).catch(()=>{if(!cancelled)setStatus('error')})
+    },180)
+    return()=>{cancelled=true;controller.abort();clearTimeout(timer)}
+  },[filter,query,retry])
+  useEffect(() => {
+    const controller = new AbortController()
+    setLiveSuggestions([])
+    if (query.trim().length < 2) return () => controller.abort()
+    const timer = setTimeout(() => fetchSearchSuggestions(query.trim(),controller.signal).then(setLiveSuggestions).catch(()=>{}),180)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [query])
+
   const callbacks=useRef({onSearch,onSearchCommit});callbacks.current={onSearch,onSearchCommit}
   useEffect(()=>{const key=e=>{if(e.key==='Escape')onClose()};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[onClose])
   useEffect(()=>{
     const trimmed=query.trim();let cancelled=false,deadline
     if(trimmed.length<2){setStatus('idle');setResults([]);return}
-    setStatus('loading');setResults([])
+    if(filter!=='All')return
+    setStatus('loading');setResults([]);setEntities({artists:[],albums:[],playlists:[]})
     const controller=new AbortController()
-    // Official Saavn has a 3.5s deadline before mirror failover, so a healthy
-    // high-recall response can legitimately take longer than five seconds.
+    // Catalog and autocomplete have independent cancellation and deadlines.
     const timeout=new Promise((_,reject)=>{deadline=setTimeout(()=>{controller.abort();reject(new Error('Search timed out'))},12000)})
     const timer=setTimeout(async()=>{
       callbacks.current.onSearchCommit?.(trimmed)
-      try{const found=await Promise.race([callbacks.current.onSearch(trimmed,{signal:controller.signal,retry:retry>0}),timeout]);if(!cancelled){setResults(found);setStatus('ready')}}
+      try{const found=await Promise.race([callbacks.current.onSearch(trimmed,{signal:controller.signal,retry:retry>0}).then(tracks=>{fetchSearchCatalog(trimmed,{signal:controller.signal}).then(catalog=>{if(!cancelled)setEntities(catalog)}).catch(()=>{});return tracks}),timeout]);if(!cancelled){setResults(found);setStatus('ready')}}
       catch{if(!cancelled)setStatus('error')}
       finally{clearTimeout(deadline)}
     },150)
     return()=>{cancelled=true;clearTimeout(timer);clearTimeout(deadline);controller.abort()}
-  },[query,retry])
+  },[query,retry,filter])
   const instant=useMemo(()=>{
     const _words=query.toLowerCase().trim().split(/\s+/).filter(Boolean)
     if(query.trim().length<2)return[]
@@ -106,6 +131,7 @@ export function SearchOverlay({
   // artists with a browseId, so no extra search is needed to show them.
   const artistCards = useMemo(() => {
     const map = new Map()
+    for (const artist of entities.artists) { if (artist?.browseId) map.set(artist.browseId,{...artist,avatar:artist.avatar || artist.thumbnail || artist.cover,count:100}) }
     for (const track of visibleResults) {
       const artists = Array.isArray(track.artists) && track.artists.length
         ? track.artists
@@ -128,7 +154,7 @@ export function SearchOverlay({
       .filter((artist) => artist.browseId)
       .sort((a, b) => b.count - a.count)
       .slice(0, 6)
-  }, [visibleResults])
+  }, [visibleResults,entities.artists])
 
   const openArtist = (artist) => {
     if (!artist?.name && !artist?.browseId) return
@@ -136,7 +162,7 @@ export function SearchOverlay({
   }
 
   // Warm the first visible rows so a click starts from an already resolved
-  // preview URL instead of a cold provider lookup.
+  // full-length source instead of a cold provider lookup.
   useEffect(() => {
     if (!onPrefetch || !visibleResults.length) return undefined
     const timers = visibleResults.slice(0, 3).map((track, index) => setTimeout(() => onPrefetch(track), 180 * index))
@@ -173,7 +199,14 @@ export function SearchOverlay({
       <section id="search-command-surface" className="search-modal search-command-surface" aria-label="Search results">
         <button className="icon-btn search-compact-close" onClick={onClose} aria-label="Close search"><X /></button>
         {context.mode === 'room' && <div className="search-room-context" data-testid="search-context"><Radio size={14} /> {context.roomName}{!canAddToRoom && ' · Admin/DJ only'}</div>}
-        <div className="search-results">
+        <div className={`search-results ${query.trim().length>=2?'searching':''}`}>
+          {query.trim().length >= 2 && <>
+            <div className="search-filter-tabs" role="tablist" aria-label="Search categories">{['All','Songs','Artists','Albums','Playlists'].map(value=><UniversalButton key={value} role="tab" aria-selected={filter===value} variant={filter===value?'glass':'ghost'} size="sm" onClick={()=>setFilter(value)}>{value}</UniversalButton>)}</div>
+            {liveSuggestions.length>0 && <div className="search-live-suggestions" aria-label="Search suggestions">{liveSuggestions.map(value=><button key={value} className="text-btn" onClick={()=>runQuery(value)}>{value}</button>)}</div>}
+            {(filter==='All'||filter==='Albums') && entities.albums.length>0 && <section className="search-entity-section" aria-label="Matching albums"><h3>Albums</h3><div className="search-artist-row">{entities.albums.map(album=><button className="search-artist-card" key={album.browseId} onClick={()=>onOpenAlbum?.(album)}><img src={album.thumbnail || album.cover} alt="" loading="lazy"/><strong>{album.name || album.title}</strong><small>{album.artist || 'Album'}</small></button>)}</div></section>}
+            {(filter==='All'||filter==='Playlists') && entities.playlists.length>0 && <section className="search-entity-section" aria-label="Matching playlists"><h3>Playlists</h3><div className="search-artist-row">{entities.playlists.map(item=><button key={item.browseId} className="search-artist-card" onClick={()=>onOpenPlaylist?.(item.browseId.replace(/^VL/,''))}><img src={item.cover} alt=""/><strong>{item.name}</strong></button>)}</div></section>}
+            {filter!=='All' && filter!=='Songs' && status==='ready' && !(filter==='Artists'?artistCards.length:filter==='Albums'?entities.albums.length:entities.playlists.length) && <p>No {filter.toLowerCase()} returned for this search.</p>}
+          </>}
           {status === 'idle' && (
             <div className="search-idle">
               {(
@@ -242,7 +275,7 @@ export function SearchOverlay({
           )}
 
           {instant.length>0 && status!=='ready' && <h3 className="instant-label">Instant matches</h3>}
-          {status === 'ready' && artistCards.length > 0 && (
+          {status === 'ready' && (filter==='All'||filter==='Artists') && artistCards.length > 0 && (
             <section className="search-artist-section" aria-label="Matching artists">
               <div className="search-caption"><span>Artists</span></div>
               <div className="search-artist-row">
@@ -264,13 +297,13 @@ export function SearchOverlay({
               </div>
             </section>
           )}
-          {visibleResults.length > 0 && (
+          {(filter==='All'||filter==='Songs') && visibleResults.length > 0 && (
             <>
-              <div className="search-caption"><span>Top result</span><b>{results.length} streams</b></div>
+              <div className="search-caption"><span>{filter==='All'?'Top result':'Songs'}</span></div>
               {visibleResults.map((track, index) => (
-                <Fragment key={track.id}>{index === 1 && <h3 className="search-song-heading">Songs</h3>}<div
+                <Fragment key={track.id}>{index === 1 && <h3 className="search-song-heading">Songs</h3>}{index>0 || filter==='Songs' ? <UniversalTrackRow className="search-result" data-provider={track.provider} data-track-id={track.id} track={track} tracks={visibleResults} onPlay={onPlay} onLike={onLike} onQueue={onQueue} onOpenArtist={onOpenArtist} liked={liked.includes(track.id)} onPrefetch={onPrefetch}/> : <div
                   key={track.id}
-                  className={`search-result ${index === 0 ? 'search-top-result' : ''}`}
+                  className={`search-result ${index === 0 && filter==='All' ? 'search-top-result' : ''}`}
                   role="button"
                   tabIndex={0}
                   data-provider={track.provider}
@@ -289,6 +322,7 @@ export function SearchOverlay({
                     {pendingTrackId === track.id && <span className="search-pending-copy">Loading stream...</span>}
                   </div>
                   <div className="search-result-actions">
+                    {index===0 && filter==='All' && <UniversalButton size="sm" variant="glass" onClick={event=>{event.stopPropagation();onRadio?.(track,visibleResults)}}><Radio size={14}/> Radio</UniversalButton>}
                     <button
                       className="search-play"
                       disabled={context.mode === 'room' && !canControlRoom}
@@ -326,7 +360,7 @@ export function SearchOverlay({
                       <span>{context.mode === 'room' ? 'Room Queue' : 'Solo Queue'}</span>
                     </button>
                   </div>
-                </div></Fragment>
+                </div>}</Fragment>
               ))}
             </>
           )}
