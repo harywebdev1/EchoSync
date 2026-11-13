@@ -22,7 +22,7 @@ export function warmYouTubeApi() {
 // reliable native background/lock-screen playback belongs to Expo phase 4.
 export async function createYouTubeBridge({ host, videoId, state, onDuration, onProgress, onPlaying, onEnded, onError, onBlocked }) {
   const YT = await warmYouTubeApi()
-  let disposed = false, verified = false, apiReady = false, ended = false, player
+  let disposed = false, verified = false, apiReady = false, ended = false, awaitingMedia = false, player
   let lastTime = 0, lastAdvanceAt = Date.now(), loadedVideoId = videoId
   let watchdog
   const mount = document.createElement('div')
@@ -49,7 +49,7 @@ export async function createYouTubeBridge({ host, videoId, state, onDuration, on
     else { player.pauseVideo(); clearTimeout(watchdog) }
   }
   const validate = () => {
-    if (!apiReady || disposed) return false
+    if (!apiReady || disposed || awaitingMedia) return false
     const total = Number(player.getDuration())
     if (!Number.isFinite(total) || total <= 0) return false
     if (total < 60) { fail('short'); return false }
@@ -83,7 +83,11 @@ export async function createYouTubeBridge({ host, videoId, state, onDuration, on
     events: {
       onReady: () => { if (disposed) return; apiReady = true; arm(); player.mute(); sync() },
       onStateChange: event => {
-        if (disposed || !validate()) return
+        if (disposed) return
+        // A reused player can still report the previous video's duration while
+        // loading. Wait for the new muted media to play before validating it.
+        if(awaitingMedia){if(event.data!==1)return;awaitingMedia=false}
+        if (!validate()) return
         if (event.data === 1 && state().playing) { ended = false; onPlaying() }
         if (event.data === 0 && !ended && state().playing) { ended = true; onEnded() }
       },
@@ -96,7 +100,7 @@ export async function createYouTubeBridge({ host, videoId, state, onDuration, on
     get videoId() { return loadedVideoId },
     loadVideoById: id => {
       if (disposed || !apiReady || id === loadedVideoId) return false
-      loadedVideoId=id;verified=false;ended=false;lastTime=0;lastAdvanceAt=Date.now()
+      loadedVideoId=id;verified=false;ended=false;awaitingMedia=true;lastTime=0;lastAdvanceAt=Date.now()
       player.mute();player.loadVideoById(id);arm()
       return true
     },
