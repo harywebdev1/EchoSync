@@ -2,12 +2,12 @@ const assert = require('node:assert/strict')
 const { fixtureState, installFixtures } = require('./integrity-fixtures.cjs')
 
 // Controlled API-boundary tests only. These are NOT live YouTube/audio measurements.
-async function installOfficialPlayerDouble(context, { fail = false, seconds = 180, timeout = false, blockedIds = [], readyDelay = 0, shortNext = false } = {}) {
+async function installOfficialPlayerDouble(context, { fail = false, seconds = 180, timeout = false, blockedIds = [], readyDelay = 0, shortNext = false, stallFirst = false, stall = false } = {}) {
   await context.route('**/api/youtube-audio?*', async route => {
     if (timeout) await new Promise(resolve => setTimeout(resolve, 6000))
     await route.fulfill({status:502,contentType:'application/json',body:'{"error":"controlled direct-path failure"}'}).catch(()=>{})
   })
-  await context.addInitScript(({fail,seconds,blockedIds,readyDelay,shortNext}) => {
+  await context.addInitScript(({fail,seconds,blockedIds,readyDelay,shortNext,stallFirst,stall}) => {
     const library=JSON.parse(localStorage.getItem('echosync.library.v1'))
     for(const [id,entry] of Object.entries(library)) entry.track={...entry.track,streamUrl:null,previewUrl:null,preview:false,status:'pending',youtubeVideoId:(id.replace(/[^A-Za-z0-9_-]/g,'')+'XXXXXXXXXXX').slice(0,11)}
     if(blockedIds.length)library.chaleya.track.altVideoIds=['goodXXXXXXX']
@@ -19,13 +19,13 @@ async function installOfficialPlayerDouble(context, { fail = false, seconds = 18
     navigator.mediaSession.setActionHandler=(action,handler)=>{window.__sessionActions[action]=handler;return set(action,handler)}
     window.YT={Player:class {
       constructor(host,options){
-        this.options=options;this.time=0;this.total=seconds;this.status=-1;this.muted=true;this.volume=100
+        this.first=window.__playerDouble.length===0;this.options=options;this.time=0;this.total=seconds;this.status=-1;this.muted=true;this.volume=100
         this.frame=document.createElement('iframe');this.frame.src='about:blank';host.replaceWith(this.frame)
         window.__playerDouble.push(this)
         this.timer=setInterval(()=>{if(this.status===1){this.time+=.05;if(this.time>=this.total){this.status=0;window.__inEnded=true;this.options.events.onStateChange({data:0});window.__inEnded=false}}},50)
         setTimeout(()=>fail||blockedIds.includes(options.videoId)?options.events.onError({data:150}):options.events.onReady({target:this}),readyDelay)
       }
-      playVideo(){if(this.status===1)return;if(this.time>=this.total)this.time=0;this.status=1;this.options.events.onStateChange({data:1})}
+      playVideo(){if(stall || (stallFirst&&this.first)){this.status=3;return}if(this.status===1)return;if(this.time>=this.total)this.time=0;this.status=1;this.options.events.onStateChange({data:1})}
       // Mirror the official API's reusable-player load boundary; every existing
       // assertion still checks the selected video and advancing unmuted clock.
       loadVideoById(id){this.synchronousEndedLoad ||= Boolean(window.__inEnded);this.options.videoId=id;this.time=0;this.status=3;if(shortNext){this.options.events.onStateChange({data:3});setTimeout(()=>{this.total=30;this.playVideo()},350);return}setTimeout(()=>{if(fail||blockedIds.includes(id))this.options.events.onError({data:150});else this.playVideo()},0)}
@@ -40,7 +40,7 @@ async function installOfficialPlayerDouble(context, { fail = false, seconds = 18
       getPlaybackRate(){return 1}
       destroy(){clearInterval(this.timer);this.frame.remove()}
     }}
-  },{fail,seconds,blockedIds,readyDelay,shortNext})
+  },{fail,seconds,blockedIds,readyDelay,shortNext,stallFirst,stall})
 }
 const playing = page => page.waitForFunction(()=>{const p=window.__playerDouble.at(-1);const id=document.querySelector('[data-testid=audio-root]').dataset.trackId;const videoId=id.startsWith('yt-')?id.slice(3):(id.replace(/[^A-Za-z0-9_-]/g,'')+'XXXXXXXXXXX').slice(0,11);return p?.options.videoId===videoId&&p.status===1&&!p.muted&&p.time>.1})
 
@@ -243,6 +243,21 @@ module.exports=async function verifyIframeFallback({browser,check,open}){
     await open(page);await page.getByRole('button',{name:'Play Chaleya',exact:true}).first().click()
     await page.waitForFunction(()=>{const player=window.__playerDouble.at(-1);return player?.options.videoId==='topic000001' && !player.muted && player.time>.1})
     assert.equal(await page.evaluate(()=>window.__playerDouble.some(player=>player.options.videoId==='goodXXXXXXX')),false)
+  })
+
+  await check('ATV recovery: transient startup stall retries the same permitted ID once',{},async page=>{
+    await installOfficialPlayerDouble(page.context(),{stallFirst:true});await open(page)
+    await page.getByRole('button',{name:'Play Chaleya',exact:true}).first().click();await playing(page)
+    assert.equal(await page.evaluate(()=>window.__playerDouble.length),2)
+    assert.equal(await page.evaluate(()=>window.__playerDouble[0].options.videoId===window.__playerDouble[1].options.videoId),true)
+    assert.equal(await page.locator('.es-toast-message').filter({hasText:/error|failed|unavailable/i}).count(),0)
+  })
+  await check('ATV recovery: permanent startup stall stops after one same-ID retry',{},async page=>{
+    await installOfficialPlayerDouble(page.context(),{stall:true})
+    await page.addInitScript(()=>{const rooms=JSON.parse(localStorage.getItem('echosync_rooms_v3'));rooms[0].trackIds=['chaleya'];localStorage.setItem('echosync_rooms_v3',JSON.stringify(rooms))})
+    await open(page);await page.getByRole('button',{name:/Integrity Room/}).first().click();await page.locator('.room-head').waitFor();await page.locator('.player-dock .dock-play').click()
+    await page.waitForFunction(()=>window.__playerDouble.length===2 && navigator.mediaSession.playbackState==='paused')
+    assert.equal(await page.locator('.es-toast-message').filter({hasText:/error|failed|unavailable/i}).count(),0)
   })
 
 }

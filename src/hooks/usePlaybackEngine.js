@@ -230,7 +230,7 @@ export function usePlaybackEngine({
     audioRef.current?.pause()
     const fail = async (reason, code, detail = {}) => {
       if (cancelled || activeBackendRef.current !== 'iframe' || queueIdsRef.current[currentIndexRef.current] !== id) return
-      blockedVideoIdsRef.current.add(track.youtubeVideoId)
+      if(code!=null || reason==='short')blockedVideoIdsRef.current.add(track.youtubeVideoId)
       const resumePosition=roomPlaybackActive?roomClockTime():Math.max(0,Number(detail.position)||progressRef.current||0)
       pendingSeekRef.current=resumePosition;updatePlaybackProgress(resumePosition)
       const cached=getPreloadedTrack(id)
@@ -240,12 +240,13 @@ export function usePlaybackEngine({
         setBuffering(false);setStreamRecovering(false);return
       }
       if (code == null || [2,5,100,101,150].includes(code)) {
-        if (retryRef.current.id !== id) retryRef.current = { id, count:0, busy:false }
+        if (retryRef.current.id !== id) retryRef.current = { id, count:0, busy:false, retried:false, attempted:new Set() }
         const retry = retryRef.current
         if (retry.busy) return
+        retry.attempted.add(track.youtubeVideoId)
         retry.busy = true
         const result=retry.count<5?await recordingAlternatives(track):{matches:[],verified:false}
-        const ids=alternateVideoIds(result.verified?{...track,altVideoIds:[]}:track,result.matches,blockedVideoIdsRef.current,5)
+        const ids=alternateVideoIds(result.verified?{...track,altVideoIds:[]}:track,result.matches,new Set([...blockedVideoIdsRef.current,...retry.attempted]),5)
         retry.busy = false
         if (cancelled || queueIdsRef.current[currentIndexRef.current] !== id) return
         if (ids.length && retry.count < 5) {
@@ -255,6 +256,7 @@ export function usePlaybackEngine({
           setLibrary(previous => ({ ...previous, [id]:next }))
           return
         }
+        if(code==null && reason!=='short' && !retry.retried){retry.retried=true;setRecoverySignal(value=>value+1);return}
       }
       setBuffering(false); setStreamRecovering(false)
       setLibrary(previous => ({ ...previous, [id]: { ...previous[id], status:'error' } }))
@@ -292,7 +294,7 @@ export function usePlaybackEngine({
     }).then(instance=>{if(cancelled)instance?.destroy();else youtubeRef.current=instance}).catch(()=>fail('unavailable'))
     }
     return () => { cancelled = true }
-  }, [frameActive, track?.id, track?.youtubeVideoId])
+  }, [frameActive, track?.id, track?.youtubeVideoId, recoverySignal])
   useEffect(() => {
     if (!frameActive) return
     if (isPlaying && !sleepPausedRef.current) youtubeRef.current?.playVideo()

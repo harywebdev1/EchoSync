@@ -39,7 +39,7 @@ export async function createYouTubeBridge({ host, videoId, state, onDuration, on
   const arm = (timeout = 4000) => {
     lastAdvanceAt=Date.now();lastTime=Number(player?.getCurrentTime?.()) || 0
     clearTimeout(watchdog)
-    watchdog = setTimeout(() => fail('unavailable'), timeout)
+    watchdog = setTimeout(() => fail('stalled'), timeout)
   }
   const sync = () => {
     if (!apiReady || disposed) return
@@ -70,7 +70,7 @@ export async function createYouTubeBridge({ host, videoId, state, onDuration, on
     if (desired.playing) {
       const time = Number(player.getCurrentTime()) || 0
       if (time > lastTime + .01) { lastTime=time; lastAdvanceAt=Date.now(); clearTimeout(watchdog); if(status===1) onPlaying() }
-      else if (Date.now()-lastAdvanceAt>=4000) { fail('unavailable'); return }
+      else if (Date.now()-lastAdvanceAt>=4000) { fail('stalled'); return }
     } else { lastAdvanceAt=Date.now(); lastTime=Number(player.getCurrentTime()) || 0 }
     if (!desired.playing && status === 1) player.pauseVideo()
     onProgress(Number(player.getCurrentTime()) || 0, Number(player.getDuration()))

@@ -15,10 +15,12 @@ async function sample(page,track,oldSource){
  const {sameRecording}=await import('./src/core/playbackCandidates.js'),tracks=[],rows=[]
  for(const [title,artist] of targets){
   const data=await catalog({action:'search',q:title+' '+artist,limit:'50'})
-  const selected=(data.songs||[]).filter(t=>sameRecording({title,artist},t)&&! /sped|slowed|reverb|remix|lofi|lo-fi|live |jhankar|acoustic|8D|16D|trending|dance mix/i.test(t.title)).sort((a,b)=>Number(Boolean(b.isAtv))-Number(Boolean(a.isAtv)))[0]
-  if(!selected){rows.push({song:title,sustained:false,errors:['No matching catalog recording']});continue}
+  const original=t=>t.isAtv && sameRecording({title,artist},t) && ! /sped|slowed|reverb|remix|lofi|lo-fi|live |jhankar|acoustic|8D|16D|trending|dance mix/i.test(t.title)
+  let selected=(data.songs||[]).find(original)
+  if(!selected){const official=await catalog({action:'alternatives',title,artist,duration:'0'});selected=(official.songs||[]).find(original)}
+  if(!selected){rows.push({song:title,sustained:false,errors:['No matching official ATV catalog recording']});continue}
   const alternatives=await catalog({action:'alternatives',title:selected.title,artist:selected.artist,duration:String(selected.duration||0)})
-  tracks.push({...selected,requestedTitle:title,allowedIds:[...new Set([selected.videoId,...(alternatives.songs||[]).map(t=>t.videoId)])],id:'yt-'+selected.videoId,youtubeVideoId:selected.videoId,album:selected.album?.name||selected.album||'Single',streamUrl:null,previewUrl:null,status:'pending',needsHydration:true})
+  tracks.push({...selected,requestedTitle:title,atvIds:[selected.videoId,...(alternatives.songs||[]).filter(t=>t.isAtv).map(t=>t.videoId)],allowedIds:[...new Set([selected.videoId,...(alternatives.songs||[]).map(t=>t.videoId)])],id:'yt-'+selected.videoId,youtubeVideoId:selected.videoId,album:selected.album?.name||selected.album||'Single',streamUrl:null,previewUrl:null,status:'pending',needsHydration:true})
   console.log('CATALOG',JSON.stringify({requested:title,recording:selected.title,artist:selected.artist,videoId:selected.videoId,isAtv:selected.isAtv,candidates:alternatives.songs?.map(({videoId,isAtv,duration})=>({videoId,isAtv,duration}))}))
  }
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'C:/Users/haryw/AppData/Local/ms-playwright/chromium-1234/chrome-win64/chrome.exe',args:['--mute-audio']})
@@ -36,7 +38,7 @@ async function sample(page,track,oldSource){
     let selected=false,runAt=0,previous=null,runPosition=0,lastAdvanceAt=0
     while(Date.now()-start<45000){const current=await page.getByTestId('audio-root').getAttribute('data-track-id');if(current===track.id)selected=true;else if(selected){row.errors.push('Auto-skipped requested recording');break}
      const media=await sample(page,track,oldSource),now=Date.now()
-     if(media){if(row.startMs===null&&media.time>.1)row.startMs=now-start;const advanced=previous&&media.time>previous.time+.001&&now-previous.at<1500;if(advanced)lastAdvanceAt=now;if(!runAt||(previous&&(media.time<previous.time-.25||now-previous.at>=1500))||now-lastAdvanceAt>1000){runAt=now;runPosition=media.time;lastAdvanceAt=now}if(advanced&&media.time>=5.1&&now-runAt>=5000&&media.time-runPosition>=4.5){row.sustained=true;row.path=media.path;row.seconds=media.time;row.sustainedMs=now-runAt;break}previous={time:media.time,at:now};row.seconds=Math.max(row.seconds,media.time);row.path=media.path}else{runAt=0;previous=null}
+     if(media){if(row.startMs===null&&media.time>.1)row.startMs=now-start;const advanced=previous&&media.time>previous.time+.001&&now-previous.at<1500;if(advanced)lastAdvanceAt=now;if(!runAt||(previous&&(media.time<previous.time-.25||now-previous.at>=1500))||now-lastAdvanceAt>1000){runAt=now;runPosition=media.time;lastAdvanceAt=now}if(advanced&&media.time>=5.1&&now-runAt>=5000&&media.time-runPosition>=4.5){row.sustained=true;row.path=media.path;row.playedVideoId=media.videoId||track.videoId;row.playedIsAtv=track.atvIds.includes(row.playedVideoId);row.seconds=media.time;row.sustainedMs=now-runAt;break}previous={time:media.time,at:now};row.seconds=Math.max(row.seconds,media.time);row.path=media.path}else{runAt=0;previous=null}
      await new Promise(resolve=>setTimeout(resolve,100))
     }
     if(!row.sustained&&!row.errors.length)row.errors.push('No sustained >=5.1s playback within 45s')
