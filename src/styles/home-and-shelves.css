@@ -2729,3 +2729,32 @@
     height: 52px;
   }
 }
+
+.search-command-surface .search-results.searching > * {
+  flex-shrink: 0;
+}
+.search-command-surface .search-filter-tabs {
+  order: -1;
+  margin-top: 8px;
+  min-height: 46px;
+  padding: 8px 16px;
+  overflow-x: auto;
+  align-items: center;
+}
+.search-command-surface .search-filter-tabs button {
+  min-height: 30px;
+  flex-shrink: 0;
+}
+.search-command-surface .search-top-result .search-result-actions :is(.universal-button, .search-play) {
+  width: auto !important;
+  min-width: 84px;
+  height: 38px;
+  padding: 0 16px !important;
+  border-radius: 999px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}

@@ -105,7 +105,7 @@ export function SearchOverlay({
         setResults(tracks);setStatus('ready')
       }
       const data=await fetchSearchCatalog(submittedQuery,{signal:controller.signal,filter:filter==='All'?undefined:filter.toLowerCase()})
-      if(!cancelled){setEntities(data);if(filter!=='All')setResults(data.songs);setStatus('ready')}
+      if(!cancelled){setEntities(data);if(data.songs.length || filter!=='All')setResults(data.songs);setStatus('ready')}
     })().catch(()=>{if(!cancelled)setStatus('error')})
     return()=>{cancelled=true;controller.abort()}
   },[submittedQuery,editing,filter,retry])
@@ -282,7 +282,7 @@ export function SearchOverlay({
                       aria-label={context.mode === 'room' ? 'Play in Room' : 'Play in Solo Mode'}
                       title={context.mode === 'room' ? 'Play in Room' : 'Play in Solo Mode'}
                     >
-                      {pendingTrackId === track.id ? <span className="spinner" /> : <Play />}
+                      {pendingTrackId === track.id ? <span className="spinner" /> : <Play />} Play
                     </button>
                     <button
                       className="search-save"

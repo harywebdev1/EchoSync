@@ -752,7 +752,12 @@ export default function App() {
         )}
 
         {fullPlayer && (
-          <FullPlayer onPlayIndex={playIndex}
+          <FullPlayer recentIds={recent} onShare={async item=>{
+              try {
+                await navigator.clipboard.writeText(location.origin+'/watch?v='+encodeURIComponent(item.videoId))
+                showToast('Track link copied')
+              } catch { showToast('Could not copy the track link') }
+            }} onPlayIndex={playIndex} currentIndex={currentIndex} onMove={reorderSoloQueue} onRemove={removeSoloQueueTrack} onPlay={playSearchTrack} onQueue={queueSearchTrack} onOpenAlbum={openCatalogAlbum}
             room={displayRoom}
             inRoom={roomPlaybackActive}
             track={track}

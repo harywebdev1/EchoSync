@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { fetchYtRadio, fetchYtArtist } from '../../lib/appServices.js'
+import { UniversalTrackRow } from '../ui/UniversalTrackRow.jsx'
+import { useEffect, useState } from 'react'
 import {
   Heart,
   Play,
@@ -105,6 +107,7 @@ export function FullScreenPlayer({
   onToggleShuffle,
   repeatMode = 'off',
   shuffleEnabled = false,
+  recentIds, currentIndex, onMove, onRemove, onShare, onPlay, onQueue, onOpenAlbum,
   queueCount = 0,
   inRoom,
   translateOn,
@@ -113,6 +116,17 @@ export function FullScreenPlayer({
 }) {
   const total = duration || track?.duration || 0
   const [mobileTab, setMobileTab] = useState('player')
+  const [filter,setFilter] = useState('All')
+  const [related,setRelated] = useState(null)
+  useEffect(() => {
+    if (mobileTab !== 'related') return
+    let active = true
+    setRelated(null)
+    Promise.all([fetchYtRadio(track?.videoId),fetchYtArtist({name:track?.artist})]).then(([songs,artist])=>{
+      if(active)setRelated({songs:songs.filter(item=>item.videoId!==track?.videoId),artists:artist?.relatedArtists || []})
+    })
+    return ()=>{active=false}
+  },[mobileTab,track?.videoId,track?.artist])
   return (
     <div className="full-player">
       {track?.cover && <div className="fp-bg" style={{ backgroundImage: `url(${track.cover})` }} />}
@@ -128,25 +142,7 @@ export function FullScreenPlayer({
         </header>
 
         <div className="fp-mobile-tabs" role="tablist" aria-label="Player panels">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mobileTab === 'player'}
-            className={mobileTab === 'player' ? 'active' : ''}
-            onClick={() => setMobileTab('player')}
-          >
-            Player
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mobileTab === 'lyrics'}
-            className={mobileTab === 'lyrics' ? 'active' : ''}
-            onClick={() => setMobileTab('lyrics')}
-          >
-            Lyrics
-          </button>
-          <button type="button" role="tab" aria-selected={mobileTab === 'queue'} className={mobileTab === 'queue' ? 'active' : ''} onClick={() => setMobileTab('queue')}>Up Next</button>
+          {Object.entries({player:'Player',queue:'Up Next',lyrics:'Lyrics',related:'Related'}).map(([key,label])=><button key={key} role="tab" aria-selected={mobileTab===key || (key==='queue' && mobileTab==='player' && window.innerWidth>768)} className={mobileTab===key?'active':''} onClick={()=>setMobileTab(key)}>{label}</button>)}
         </div>
 
         <div className="fp-body" data-mobile-tab={mobileTab}>
@@ -160,7 +156,7 @@ export function FullScreenPlayer({
                 <span>{isPlaying ? 'Playing now' : inRoom ? 'Paused in room' : 'Paused'}{track?.quality ? ' · ' + track.quality : ''}</span>
               </div>
               <h2 className="fp-title">{track?.title}</h2>
-              <p className="fp-artist"><ArtistLinks track={track} onOpenArtist={onOpenArtist} /></p>
+              <p className="fp-artist"><ArtistLinks track={track} onOpenArtist={onOpenArtist} /> {track?.album?.name && <button className="text-btn" onClick={()=>onOpenAlbum(track.album)}>{track.album.name}</button>}</p>
 
               <div className="fp-timeline">
                 <FullPlayerTimeline
@@ -210,6 +206,7 @@ export function FullScreenPlayer({
                 </button>
                 <button className={`like-btn ${liked.includes(track?.id) ? 'liked' : ''}`} onClick={() => onLike(track)} aria-label="Like track"><Heart /></button>
                 <button className="icon-btn" onClick={() => onAddToPlaylist(track)} aria-label="Add to playlist" title="Add to playlist"><ListPlus /></button>
+                {track?.videoId && <button className="text-btn" onClick={()=>onShare(track)}>Share</button>}
                 <div className="volume-box">
                   <button className="icon-btn" onClick={onToggleMute} aria-label="Mute">
                     {muted || volume === 0 ? <VolumeX /> : volume < 0.5 ? <Volume1 /> : <Volume2 />}
@@ -230,7 +227,7 @@ export function FullScreenPlayer({
             </div>
           </div>
 
-          <div className="fp-right">
+          {mobileTab==='lyrics' && <div className="fp-right">
             <div className="social-head">
               <div className="social-head-copy">
                 <h3>Lyrics</h3>
@@ -257,8 +254,21 @@ export function FullScreenPlayer({
               translating={translating}
               onToggleTranslate={onToggleTranslate}
             />
-          </div>
-          {mobileTab === 'queue' && <div className="fp-queue" role="tabpanel" aria-label="Up Next">{queue?.slice(Math.max(0,queue.findIndex(item=>item.id===track?.id)+1)).map(item => <button className="fp-queue-row" key={item.id} onClick={() => onPlayIndex?.(queue.indexOf(item))}><Cover track={item} size="cover-size-sm"/><span><strong>{item.title}</strong><ArtistLinks track={item} onOpenArtist={onOpenArtist}/></span></button>)}{queue?.findIndex(item => item.id === track?.id) === queue.length - 1 && <p>Nothing up next.</p>}</div>}
+          </div>}
+          {(mobileTab==='queue' || mobileTab==='player') && <div className="fp-queue" role="tabpanel" aria-label="Up Next">
+            <h3>Playing from {inRoom?room.name:'your queue'}</h3>
+            {['All','Familiar','Discover'].map(value=><button className="text-btn" key={value} aria-pressed={filter===value} onClick={()=>setFilter(value)}>{value}</button>)}
+            {queue.map((item,index)=>{
+              const current=index===currentIndex
+              if(index<currentIndex || (!current && filter!=='All' && (liked.includes(item.id) || recentIds.includes(item.id))!==(filter==='Familiar')))return null
+              return <UniversalTrackRow key={index+'-'+item.id} className="fp-queue-row" aria-current={current?'true':undefined} track={item} onOpenArtist={onOpenArtist} onPlay={()=>onPlayIndex(index)} actions={current?<span>{isPlaying?'Now playing':'Paused'}</span>:!inRoom && <><button aria-label="Move up" disabled={index<=currentIndex+1} onClick={()=>onMove(index,-1)}>↑</button><button aria-label="Move down" disabled={index===queue.length-1} onClick={()=>onMove(index,1)}>↓</button><button aria-label="Remove" onClick={()=>onRemove(index)}>×</button></>}/>
+            })}
+            {currentIndex===queue.length-1 && <p>Nothing up next.</p>}
+          </div>}
+          {mobileTab==='related' && <section className="fp-related" role="tabpanel"><h3>Similar songs</h3>{!related ? <p role="status">Loading recommendations…</p> : !related.songs.length && <p>No similar songs available.</p>}
+            {related?.songs.map(item=><UniversalTrackRow key={item.id} track={item} tracks={related.songs} onPlay={onPlay} onLike={onLike} liked={liked.includes(item.id)} onQueue={onQueue} onOpenArtist={onOpenArtist}/>)}
+            <h3>Related artists</h3>{related?.artists.map(artist=><button key={artist.browseId || artist.name} onClick={()=>onOpenArtist(artist)}>{artist.avatar && <img src={artist.avatar} alt=""/>}{artist.name}</button>)}
+          </section>}
         </div>
       </div>
     </div>

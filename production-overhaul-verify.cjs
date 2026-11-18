@@ -38,7 +38,8 @@ module.exports = async function verifyProductionOverhaul({ check, open }) {
       await page.getByRole('button',{name:'Open full player',exact:true}).filter({visible:true}).click()
       if(width<=768) {
         await page.getByRole('tab',{name:'Up Next',exact:true}).click()
-        assert.equal(await page.locator('.fp-queue-row').count(),26)
+        assert.equal(await page.locator('.fp-queue-row[aria-current=true]').count(),1)
+        assert.equal(await page.locator('.fp-queue-row:not([aria-current=true])').count(),26)
         const scroll=await page.locator('.fp-body').evaluate(el=>{el.scrollTop=el.scrollHeight;return {top:el.scrollTop,last:el.querySelector('.fp-queue-row:last-child').getBoundingClientRect().bottom,bottom:el.getBoundingClientRect().bottom}})
         assert.ok(scroll.top>0,JSON.stringify(scroll));assert.ok(scroll.last<=scroll.bottom+1,JSON.stringify(scroll))
         if(process.env.ECHOSYNC_SCREENSHOTS) await page.screenshot({animations:'disabled',path:`performance-results.local/production-upnext-${width}.png`})

@@ -1,5 +1,4 @@
 import { isMusicRecommendation } from '../src/core/musicEligibility.js'
-import { rankBySearchSimilarity } from '../src/core/searchRanking.js'
 import { sameRecording } from '../src/core/playbackCandidates.js'
 // Pure YouTube Music InnerTube client (WEB_REMIX), the same public protocol
 // used by music.youtube.com and sigma67/ytmusicapi. No API key, no third-party
@@ -341,7 +340,7 @@ function parseSearch(payload, limit = 50) {
   }
 }
 
-function mergeSearchResults(primary, secondary, limit, query = '') {
+function mergeSearchResults(primary, secondary, limit) {
   const songs = new Map()
   for (const song of primary.songs || []) songs.set(song.videoId, song)
   for (const raw of secondary.songs || []) {
@@ -364,7 +363,7 @@ function mergeSearchResults(primary, secondary, limit, query = '') {
   return {
     topResult:primary.topResult || secondary.topResult || null,
     playlists:dedupe([...(primary.playlists || []),...(secondary.playlists || [])],item=>item.browseId).slice(0,12),
-    songs: (query ? rankBySearchSimilarity([...songs.values()],query) : [...songs.values()]).sort((a,b)=>Number(Boolean(b.isAtv))-Number(Boolean(a.isAtv))).slice(0, limit),
+    songs: [...songs.values()].slice(0, limit),
     artists: dedupe([...(primary.artists || []), ...(secondary.artists || [])], artist => artist.browseId || artist.name.toLowerCase()).slice(0, 12),
     albums: dedupe([...(primary.albums || []), ...(secondary.albums || [])], album => album.browseId || album.name.toLowerCase()).slice(0, 12),
   }
@@ -652,7 +651,7 @@ export function createYtmusicHandler({ fetchImpl = globalThis.fetch, timeoutMs =
         ])
         const top = parseSearch(unfiltered, limit)
         const songsOnly = filtered ? parseSearch(filtered, limit) : { songs: [], artists: [], albums: [] }
-        const data = mergeSearchResults(top, songsOnly, limit, query)
+        const data = mergeSearchResults(top, songsOnly, limit)
         remember(key, SEARCH_TTL, data)
         if (!res.destroyed) {
           res.setHeader('X-EchoSync-Catalog', 'ytmusic-web-remix')

@@ -18,6 +18,7 @@ function streamRoutes() {
 }
 
 export default defineConfig({
+  build: { rollupOptions: { output: { manualChunks: id => id.includes('/node_modules/react-dom/') ? 'react-runtime' : undefined } } },
   plugins: [react(), tailwindcss(), streamRoutes()],
   server: {
     host: true,
