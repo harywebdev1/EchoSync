@@ -114,7 +114,7 @@ function innertubeFixture(url) {
 }
 
 ;(async () => {
-  const [{ createMediaHandler }, { createYoutubeAudioHandler }, { createYtmusicHandler }, mediaRoute, youtubeRoute, ytmusicRoute, saavnRoute] = await Promise.all([
+  const [{ createMediaHandler }, { createYoutubeAudioHandler, verifyAudioRanges, extractYouTubeAudio }, { createYtmusicHandler }, mediaRoute, youtubeRoute, ytmusicRoute, saavnRoute] = await Promise.all([
     import('./server/media.js'),
     import('./server/youtubeAudio.js'),
     import('./server/ytmusicHandler.js'),
@@ -333,6 +333,41 @@ function innertubeFixture(url) {
         const response = await fetch(base + '/api/youtube/audio/dQw4w9WgXcQ')
         assert.equal(response.status, 502); assert.deepEqual(await response.json(), { error: 'Unable to resolve audio' })
       }
+    })
+
+    await check('native range health rejects a later 403, full-body 200, redirects and disallowed URLs',async()=>{
+      for(const second of [403,200,302]){
+        const ranges=[]
+        assert.equal(await verifyAudioRanges(target,{fetchImpl:async(url,options)=>{ranges.push(options.headers.range);const [start,end]=options.headers.range.slice(6).split('-').map(Number);return new Response(new Uint8Array(end-start+1),{status:ranges.length===1?206:second,headers:{'content-range':'bytes '+start+'-'+end+'/500000'}})}}),false)
+        assert.deepEqual(ranges,['bytes=0-1023','bytes=65536-131071'])
+      }
+      let calls=0;assert.equal(await verifyAudioRanges('https://googlevideo.com.attacker.test/audio',{fetchImpl:()=>{calls++}}),false);assert.equal(calls,0)
+      assert.equal(await verifyAudioRanges(target,{timeoutMs:20,fetchImpl:async(url,{signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason)))}),false)
+    })
+    await check('native resolver races supported clients and only caches a second-range-verified source',async()=>{
+      const seen=[]
+      const clientFactory=async()=>({getBasicInfo:async(id,{client})=>({basic_info:{duration:180,title:'Recording'},chooseFormat:()=>({url:target+'?client='+client})})})
+      const fetchImpl=async(url,options)=>{const name=new URL(url).searchParams.get('client'),[start,end]=options.headers.range.slice(6).split('-').map(Number);seen.push([name,start]);return new Response(new Uint8Array(1024),{status:start>0&&name!=='ANDROID_VR'?403:206,headers:{'content-range':'bytes '+start+'-'+end+'/500000'}})}
+      const result=await extractYouTubeAudio('vrhealth001',{clientFactory,fetchImpl})
+      assert.equal(new URL(result.url).searchParams.get('client'),'ANDROID_VR')
+      assert.ok(seen.some(([name,start])=>name==='ANDROID_VR'&&start===65536))
+      let retried=0;const denied={clientFactory,fetchImpl:async()=>{retried++;return new Response('denied',{status:403})}}
+      await assert.rejects(extractYouTubeAudio('badhealth01',denied));await assert.rejects(extractYouTubeAudio('badhealth01',denied));assert.equal(retried,6)
+    })
+    await check('alternatives preserve ATV metadata, match artist and duration, rank six IDs and cache input safely',async()=>{
+      const calls=[]
+      const rows=[
+        ...Array.from({length:7},(_,index)=>({id:'atvtrack00'+index,length:index===6?'3:13':'3:00',artist:'Singer',type:'MUSIC_VIDEO_TYPE_ATV'})),
+        {id:'omvtrack001',length:'3:00',artist:'Singer',type:'MUSIC_VIDEO_TYPE_OMV'},
+        {id:'other000001',length:'3:00',artist:'Other Singer',type:'MUSIC_VIDEO_TYPE_ATV'},
+      ].map(item=>{const row=songRow({videoId:item.id,title:'Real Recording',artist:item.artist,artistId:'UCsinger',length:item.length});row.navigationEndpoint={watchEndpoint:{videoId:item.id,watchEndpointMusicSupportedConfigs:{watchEndpointMusicConfig:{musicVideoType:item.type}}}};return {musicResponsiveListItemRenderer:row}})
+      const base=await endpoint(createYtmusicHandler({fetchImpl:async(url,options)=>{calls.push(JSON.parse(options.body));return Response.json({contents:rows})}}))
+      for(const query of ['title=&artist=Singer','title=Real%20Recording&artist=&duration=180','title=Real%20Recording&artist=Singer&duration=30'])assert.equal((await fetch(base+'/api/ytmusic?action=alternatives&'+query)).status,400)
+      assert.equal(calls.length,0)
+      const path='/api/ytmusic?action=alternatives&title=Real%20Recording&artist=Singer&duration=180'
+      const response=await fetch(base+path),data=await response.json();assert.equal(response.status,200);assert.equal(data.songs.length,6);assert.ok(data.songs.every(song=>song.isAtv&&song.artist==='Singer'&&Math.abs(song.duration-180)<=12));assert.equal(new Set(data.songs.map(song=>song.videoId)).size,6)
+      assert.ok(calls.some(call=>call.params==='EgWKAQIIAWoKEAkQBRAKEAMQBA=='));assert.ok(calls.some(call=>call.query.includes('"Provided to YouTube"')))
+      const before=calls.length;await fetch(base+path);assert.equal(calls.length,before)
     })
 
     await check('Vercel rewrites preserve API routes, serve SPA deep links and never expose legacy providers', () => {

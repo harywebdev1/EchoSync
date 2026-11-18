@@ -1121,6 +1121,24 @@ const artistPayload = {
         [{isPlaying:true,track:{id:'x',title:'Song',artist:'Singer'},view:'room',room:{name:'Room'}},'▶ Song • Singer - EchoSync']
       ];for(const [input,title] of cases)assert.equal(documentTitle(input),title)
     })
+    await check('explicit ATV metadata wins matching OMV IDs and alternate order retains other recordings',async()=>{
+      const {parseSongItem,mergeSearchResults,parseSearch}=await import('./server/ytmusicHandler.js')
+      const metadata=type=>({playlistItemData:{videoId:'atvtrack001'},navigationEndpoint:{watchEndpoint:{videoId:'atvtrack001',watchEndpointMusicSupportedConfigs:{watchEndpointMusicConfig:{musicVideoType:type}}}}})
+      assert.equal(parseSongItem(metadata('MUSIC_VIDEO_TYPE_ATV')).isAtv,true);assert.equal(parseSongItem(metadata('MUSIC_VIDEO_TYPE_OMV')).isAtv,false)
+      const track={title:'Real Recording',artist:'Singer',duration:180}
+      const primary={songs:[{...track,videoId:'omvtrack001',isAtv:false,musicVideoType:'MUSIC_VIDEO_TYPE_OMV'}]}
+      const secondary={songs:[{...track,videoId:'atvtrack001',isAtv:true},{...track,videoId:'atvtrack002',isAtv:true}]}
+      const merged=mergeSearchResults(primary,secondary,20,'Real Recording').songs[0]
+      assert.equal(merged.isAtv,true);assert.equal(merged.videoId,'atvtrack002');assert.deepEqual(merged.altVideoIds,['atvtrack001','omvtrack001'])
+      const kept=mergeSearchResults({songs:[{...track,videoId:'atvtrack001',isAtv:true}]},{songs:[{...track,videoId:'omvtrack001',musicVideoType:'MUSIC_VIDEO_TYPE_OMV'}]},20).songs[0]
+      assert.equal(kept.videoId,'atvtrack001')
+      const card={title:{runs:[{text:'Real Recording'}]},subtitle:{runs:[{text:'Singer'}]},onTap:{watchEndpoint:{videoId:'atvtrack001'}}}
+      const row={playlistItemData:{videoId:'atvtrack001'},flexColumns:[{musicResponsiveListItemFlexColumnRenderer:{text:{runs:[{text:'Real Recording'}]}}},{musicResponsiveListItemFlexColumnRenderer:{text:{runs:[{text:'Singer'},{text:' • '},{text:'4:59'}]}}}]}
+      assert.equal(parseSearch({musicCardShelfRenderer:card,contents:[{musicResponsiveListItemRenderer:row}]}).songs[0].duration,299)
+      const {alternateVideoIds}=await import('./src/core/playbackCandidates.js')
+      assert.equal(alternateVideoIds({...track,altVideoIds:['omvtrack001']},[{...track,videoId:'atvtrack001',isAtv:true}],new Set(),5)[0],'atvtrack001')
+
+    })
     console.log(`Application integrity: ${passed} checks passed`)
   } finally {
     for (const server of servers) {

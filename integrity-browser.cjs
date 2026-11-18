@@ -240,6 +240,8 @@ let passed = 0
       await page.evaluate(() => window.__peer.postMessage({ type: 'state', sender: 'peer', roomId: 'integrity-room', index: 0, time: 15, isPlaying: true, ts: Date.now() }))
       await page.waitForFunction(() => { const audio = document.querySelector('[data-testid=root-audio]'); return !audio.paused && audio.currentTime >= 14 })
       await page.locator('.sidebar').getByRole('button', { name: 'Home', exact: true }).click()
+      await page.getByRole('button', { name: 'Keep Room in Background', exact: true }).click()
+      await page.locator('.modal-scrim').waitFor({ state: 'hidden' })
       await page.getByRole('button', { name: /Integrity Room/ }).first().click()
       await page.locator('.room-head').waitFor()
       assert.equal(await page.evaluate(() => window.__channelRecords.filter(record => !record.closed && record.name === 'echosync-room-sync').length), 1)

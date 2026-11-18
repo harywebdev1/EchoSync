@@ -15,7 +15,7 @@ export function sameRecording(a, b) {
   if(durationA>0&&durationB>0&&Math.abs(durationA-durationB)>Math.max(45,durationA*.25))return false
   return title===other || other.startsWith(title+' ') || title.startsWith(other+' ')
 }
-export function alternateVideoIds(track, results = [], blocked = new Set()) {
-  const matching = results.filter(candidate => sameRecording(track, candidate) && !/cover|karaoke|slowed|reverb|remix/i.test(candidate.title)).sort((a,b)=>Number(Boolean(b.audioTrack||/topic|official audio/i.test(b.artist || '')))-Number(Boolean(a.audioTrack||/topic|official audio/i.test(a.artist || ''))))
-  return [...new Set([...(track.altVideoIds || []), ...matching.flatMap(candidate => [candidate.youtubeVideoId || candidate.videoId, ...(candidate.altVideoIds || [])])])].filter(id => /^[\w-]{11}$/.test(id || '') && !blocked.has(id)).slice(0, 3)
+export function alternateVideoIds(track, results = [], blocked = new Set(), limit = 3) {
+  const matching = results.filter(candidate => sameRecording(track, candidate) && !/cover|karaoke|slowed|reverb|remix/i.test(candidate.title)).sort((a,b)=>Number(Boolean(b.isAtv||b.audioTrack||/topic|official audio/i.test(b.artist || '')))-Number(Boolean(a.isAtv||a.audioTrack||/topic|official audio/i.test(a.artist || ''))))
+  return [...new Set([...matching.filter(candidate=>candidate.isAtv).map(candidate=>candidate.youtubeVideoId || candidate.videoId), ...(track.altVideoIds || []), ...matching.flatMap(candidate => [candidate.youtubeVideoId || candidate.videoId, ...(candidate.altVideoIds || [])])])].filter(id => /^[\w-]{11}$/.test(id || '') && !blocked.has(id)).slice(0, limit)
 }

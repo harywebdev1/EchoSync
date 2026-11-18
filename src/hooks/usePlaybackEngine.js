@@ -17,6 +17,7 @@ import {
   resolveByMetadata,
   resolveVideoId,
   fetchYtSearch,
+  fetchYtAlternatives,
   primeInstantPreview,
   loadRoomStateSnapshot,
   preResolvedStream,
@@ -194,6 +195,17 @@ export function usePlaybackEngine({
     setIsPlaying(false);isPlayingRef.current=false
     if(roomId && owner){setRoomClock({isPlaying:false});announce({isPlaying:false})}
   }
+  const alternateCacheRef=useRef(new Map())
+  async function recordingAlternatives(candidate){
+    const key=JSON.stringify([candidate.title,candidate.artist,candidate.duration])
+    if(alternateCacheRef.current.has(key))return alternateCacheRef.current.get(key)
+    let matches=await fetchYtAlternatives(candidate).catch(()=>[])
+    const verified=matches.length>0
+    if(!matches.length)matches=await withTimeout(fetchYtSearch(candidate.title+' '+candidate.artist+' audio',20,{fresh:true}),4000,'Alternate lookup').catch(()=>[])
+    const result={matches,verified}
+    if(matches.length){alternateCacheRef.current.set(key,result);if(alternateCacheRef.current.size>32)alternateCacheRef.current.delete(alternateCacheRef.current.keys().next().value)}
+    return result
+  }
   const retryRef = useRef({ id: null, count: 0, busy: false })
   const frameActive = Boolean(track?.youtubeVideoId && !track?.streamUrl && track?.status === 'ready')
   const activeBackendRef = useRef('audio')
@@ -218,6 +230,7 @@ export function usePlaybackEngine({
     audioRef.current?.pause()
     const fail = async (reason, code, detail = {}) => {
       if (cancelled || activeBackendRef.current !== 'iframe' || queueIdsRef.current[currentIndexRef.current] !== id) return
+      blockedVideoIdsRef.current.add(track.youtubeVideoId)
       const resumePosition=roomPlaybackActive?roomClockTime():Math.max(0,Number(detail.position)||progressRef.current||0)
       pendingSeekRef.current=resumePosition;updatePlaybackProgress(resumePosition)
       const cached=getPreloadedTrack(id)
@@ -227,24 +240,15 @@ export function usePlaybackEngine({
         setBuffering(false);setStreamRecovering(false);return
       }
       if (code == null || [2,5,100,101,150].includes(code)) {
-        blockedVideoIdsRef.current.add(track.youtubeVideoId)
         if (retryRef.current.id !== id) retryRef.current = { id, count:0, busy:false }
         const retry = retryRef.current
         if (retry.busy) return
         retry.busy = true
-        let ids = alternateVideoIds(track, [], blockedVideoIdsRef.current)
-        if (!ids.length && retry.count < 3) {
-          const matches = await withTimeout(fetchYtSearch(track.title + ' ' + track.artist + ' audio', 20, { fresh:true }), 4000, 'Alternate lookup').catch(() => [])
-          ids = alternateVideoIds(track, matches, blockedVideoIdsRef.current)
-          if(!ids.length) {
-            const queries=[track.title+' '+track.artist+' official video',track.title]
-            const passes=await Promise.allSettled(queries.map(query=>withTimeout(fetchYtSearch(query,40,{fresh:true}),4000,'Alternate lookup')))
-            ids=alternateVideoIds(track,passes.flatMap(result=>result.status==='fulfilled'?result.value:[]),blockedVideoIdsRef.current)
-          }
-        }
+        const result=retry.count<5?await recordingAlternatives(track):{matches:[],verified:false}
+        const ids=alternateVideoIds(result.verified?{...track,altVideoIds:[]}:track,result.matches,blockedVideoIdsRef.current,5)
         retry.busy = false
         if (cancelled || queueIdsRef.current[currentIndexRef.current] !== id) return
-        if (ids.length && retry.count < 3) {
+        if (ids.length && retry.count < 5) {
           retry.count++
           const next = { ...track, youtubeVideoId:ids[0], videoId:ids[0], streamUrl:null, playbackPath:'iframe', altVideoIds:ids.slice(1), status:'ready' }
           libraryRef.current = { ...libraryRef.current, [id]:next }
@@ -296,14 +300,14 @@ export function usePlaybackEngine({
     youtubeRef.current?.setVolume()
   }, [frameActive, isPlaying, volume, muted, crossfadeGain, duck, settings.duckLevel, settings.normalization])
 
-  async function iframeCandidate(candidate, resumeTime = 0, publish = true) {
+  async function iframeCandidate(candidate, resumeTime = 0, publish = true, preferAtv = false) {
     if (!isFullLengthTrack(candidate)) return null
     const known = candidate.youtubeVideoId || candidate.videoId || (String(candidate.id).startsWith('yt-') ? candidate.id.slice(3) : '')
     let videoId = /^[A-Za-z0-9_-]{11}$/.test(known) ? known : await withTimeout(resolveVideoId(candidate),3500,'Video lookup timed out').catch(() => '')
-    if(blockedVideoIdsRef.current.has(videoId)){
-      let ids=alternateVideoIds(candidate,[],blockedVideoIdsRef.current)
-      if(!ids.length)ids=alternateVideoIds(candidate,await withTimeout(fetchYtSearch(candidate.title+' '+candidate.artist+' audio',20),4000,'Alternate lookup').catch(()=>[]),blockedVideoIdsRef.current)
-      videoId=ids[0] || ''
+    if(preferAtv || blockedVideoIdsRef.current.has(videoId)){
+      const {matches}=await recordingAlternatives(candidate)
+      const ids=alternateVideoIds({...candidate,altVideoIds:[]},matches,blockedVideoIdsRef.current,5)
+      videoId=ids[0] || (!blockedVideoIdsRef.current.has(videoId)?videoId:'')
     }
     if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null
     const ready = sanitizeTrack({ ...candidate, streamUrl:null, previewUrl:null, youtubeVideoId:videoId, playbackPath:'iframe', preview:false, status:'ready', needsHydration:false })
@@ -877,9 +881,7 @@ export function usePlaybackEngine({
       .catch(() => {})
   }
 
-  // Resolve a full-length stream for a track that is already playing a
-  // provider preview. Fire-and-forget so the first audible frame is never
-  // blocked by a network round trip.
+  // Native resolution stays off the video-click critical path.
   async function ensurePlayable(rawCandidate, options = {}) {
     if (!rawCandidate) return null
     const forceRefresh = Boolean(options.forceRefresh)
@@ -1512,11 +1514,13 @@ export function usePlaybackEngine({
   function handleAudioError() {
     if (activeBackendRef.current !== 'audio') return
     evictPreloadedTrack(track.id)
+    clearResolvedStream(track.id)
+    if(track.youtubeVideoId)clearResolvedStream(`yt:${track.youtubeVideoId}`)
     setBuffering(false)
     if (resumeAttemptRef.current.directRetry) return
     if (!loadedUrlRef.current) return
     const resumeTime=roomPlaybackActive?roomClockTime():Math.max(getPlaybackTime(),progressRef.current)
-    iframeCandidate(libraryRef.current[track?.id] || track,resumeTime).then(fallback => { if (!fallback) advanceToNextTrack(track.id) }).catch(()=>advanceToNextTrack(track.id))
+    iframeCandidate(libraryRef.current[track?.id] || track,resumeTime,true,true).then(fallback => { if (!fallback) advanceToNextTrack(track.id) }).catch(()=>advanceToNextTrack(track.id))
   }
 
   function acceptJoin() {

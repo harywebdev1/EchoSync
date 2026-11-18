@@ -170,6 +170,14 @@ function detailParts(item) {
   return { title, type, duration, artists, artistText, album, year, extras, plays }
 }
 
+function musicTypeOf(item, videoId) {
+  return walk(item,'watchEndpoint').filter(endpoint=>!endpoint.videoId || endpoint.videoId===videoId).map(endpoint=>endpoint.watchEndpointMusicSupportedConfigs?.watchEndpointMusicConfig?.musicVideoType).find(Boolean) || ''
+}
+function songTrack(song) {
+  const inferred=!song.musicVideoType && Boolean(song.album?.browseId) && song.duration>=60
+  return {...song,audioTrack:true,isAtv:song.isAtv || inferred}
+}
+
 function parseSongItem(item, fallbackArtist = null) {
   const videoId = String(item?.playlistItemData?.videoId || item?.navigationEndpoint?.watchEndpoint?.videoId || flexColumns(item)?.[0]?.runs?.find(run => run?.navigationEndpoint?.watchEndpoint?.videoId)?.navigationEndpoint?.watchEndpoint?.videoId || '')
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null
@@ -188,6 +196,8 @@ function parseSongItem(item, fallbackArtist = null) {
     videoId,
     provider: 'youtube',
     providerLabel: 'YouTube Music',
+    musicVideoType:musicTypeOf(item,videoId),
+    isAtv:musicTypeOf(item,videoId)==='MUSIC_VIDEO_TYPE_ATV',
     title: parts.title || 'Unknown track',
     artist,
     artists,
@@ -252,6 +262,7 @@ function parseCardSong(card) {
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null
   return parseSongItem({
     playlistItemData: { videoId },
+    navigationEndpoint:card.onTap || (card.buttons || []).map(button=>button?.buttonRenderer?.navigationEndpoint).find(endpoint=>endpoint?.watchEndpoint?.videoId===videoId),
     flexColumns: [
       { musicResponsiveListItemFlexColumnRenderer: { text: card.title } },
       { musicResponsiveListItemFlexColumnRenderer: { text: card.subtitle } },
@@ -304,7 +315,12 @@ function parseSearch(payload, limit = 50) {
     if (song) songs.push(song)
   }
   if (cardArtist?.browseId) artists.unshift(cardArtist)
-  const allSongs = dedupe([...cardSongs, ...songs], song => song.videoId)
+  const byVideo=new Map()
+  for(const song of [...cardSongs,...songs]){
+    const previous=byVideo.get(song.videoId)
+    byVideo.set(song.videoId,previous?{...song,...previous,duration:previous.duration || song.duration,album:previous.album?.browseId?previous.album:song.album,isAtv:previous.isAtv || song.isAtv,musicVideoType:previous.musicVideoType || song.musicVideoType}:song)
+  }
+  const allSongs=[...byVideo.values()]
   // The top result is what the listener asked for, so its credited artists must
   // be clickable cards even when the search response returned no artist row.
   const lead = new Set((allSongs[0]?.artists || []).map(entry => entry.name.toLowerCase()))
@@ -329,22 +345,26 @@ function mergeSearchResults(primary, secondary, limit, query = '') {
   const songs = new Map()
   for (const song of primary.songs || []) songs.set(song.videoId, song)
   for (const raw of secondary.songs || []) {
-    const song={...raw,audioTrack:true}
+    const song=songTrack(raw)
     const pair = [...songs.entries()].find(([id, existing]) => id === song.videoId || sameRecording(song, existing))
     if (!pair) { songs.set(song.videoId, song); continue }
     const [oldId, existing] = pair
-    const merged = { ...existing, ...song, id: 'yt-' + song.videoId, videoId: song.videoId,
-      duration: song.duration || existing.duration,
-      album: song.album?.name && song.album.name !== 'Single' ? song.album : existing.album,
-      altVideoIds: [...new Set([oldId, ...(existing.altVideoIds || []), ...(song.altVideoIds || [])])].filter(id => id !== song.videoId) }
-    // Keep primary ranking, but make the songs-filter recording authoritative.
-    const entries = [...songs.entries()].map(([id, value]) => id === oldId ? [song.videoId, merged] : [id, value])
+    const preferred=existing.isAtv && !song.isAtv?existing:song
+    const other=preferred===song?existing:song
+    const sourceCandidates=[...(primary.songs || []),...(secondary.songs || []).map(songTrack)]
+    const atvId=new Set(sourceCandidates.filter(item=>item.isAtv).map(item=>item.videoId))
+    const merged = { ...other, ...preferred, id: 'yt-' + preferred.videoId, videoId: preferred.videoId,
+      duration: preferred.duration || other.duration,
+      album: preferred.album?.name && preferred.album.name !== 'Single' ? preferred.album : other.album,
+      altVideoIds: [...new Set([oldId,song.videoId, ...(existing.altVideoIds || []), ...(song.altVideoIds || [])])].filter(id => id !== preferred.videoId).sort((a,b)=>Number(atvId.has(b))-Number(atvId.has(a))) }
+    // Prefer an explicitly identified ATV; use song-pass metadata for missing fields.
+    const entries = [...songs.entries()].map(([id, value]) => id === oldId ? [preferred.videoId, merged] : [id, value])
     songs.clear(); for (const [id, value] of entries) songs.set(id, value)
   }
   return {
     topResult:primary.topResult || secondary.topResult || null,
     playlists:dedupe([...(primary.playlists || []),...(secondary.playlists || [])],item=>item.browseId).slice(0,12),
-    songs: (query ? rankBySearchSimilarity([...songs.values()],query) : [...songs.values()]).slice(0, limit),
+    songs: (query ? rankBySearchSimilarity([...songs.values()],query) : [...songs.values()]).sort((a,b)=>Number(Boolean(b.isAtv))-Number(Boolean(a.isAtv))).slice(0, limit),
     artists: dedupe([...(primary.artists || []), ...(secondary.artists || [])], artist => artist.browseId || artist.name.toLowerCase()).slice(0, 12),
     albums: dedupe([...(primary.albums || []), ...(secondary.albums || [])], album => album.browseId || album.name.toLowerCase()).slice(0, 12),
   }
@@ -371,6 +391,8 @@ function parseRadio(payload, seedVideoId, limit = 25) {
       videoId,
       provider: 'youtube',
       providerLabel: 'YouTube Music',
+      musicVideoType:musicTypeOf(entry,videoId),
+      isAtv:musicTypeOf(entry,videoId)==='MUSIC_VIDEO_TYPE_ATV',
       title: textOf(entry.title).trim() || 'Unknown track',
       artist: artist || 'YouTube Music',
       artists: artists.length ? artists : [{ name: artist || 'YouTube Music', browseId: '' }],
@@ -583,6 +605,26 @@ export function createYtmusicHandler({ fetchImpl = globalThis.fetch, timeoutMs =
         if (!res.destroyed) res.end(JSON.stringify(data))
         return
       }
+      if(action==='alternatives'){
+        const title=param('title').trim().slice(0,160),artist=param('artist').trim().slice(0,160),duration=Number(param('duration')) || 0
+        if(!title || !artist || duration<0 || (duration>0 && duration<60)){fail(400,'Invalid recording');return}
+        const key='alternatives:'+JSON.stringify([title.toLowerCase(),artist.toLowerCase(),duration])
+        const cached=cache.get(key)
+        if(cached && cached.expiresAt>Date.now()){res.end(JSON.stringify(cached.data));return}
+        const query=title+' '+artist,topic=query+' "Provided to YouTube"'
+        const passes=await Promise.allSettled([
+          innertube('search',{query,params:SONGS_FILTER}),
+          innertube('search',{query:topic,params:SONGS_FILTER}),
+          innertube('search',{query:topic}),
+          innertube('search',{query}),
+        ])
+        if(passes.every(pass=>pass.status==='rejected'))throw new Error('Alternatives unavailable')
+        const songs=passes.flatMap((pass,index)=>pass.status==='fulfilled'?parseSearch(pass.value,60).songs.map(song=>index<2?songTrack(song):song):[])
+        const matches=songs.filter(song=>song.duration>=60 && sameRecording({title,artist,duration},song))
+        const reference=duration || matches.find(song=>song.isAtv)?.duration || matches[0]?.duration
+        const data={songs:dedupe(matches.filter(song=>Math.abs(song.duration-reference)<=12).sort((a,b)=>Number(Boolean(b.isAtv))-Number(Boolean(a.isAtv))),song=>song.videoId).slice(0,6)}
+        remember(key,SEARCH_TTL,data);if(!res.destroyed)res.end(JSON.stringify(data));return
+      }
       if (action === 'search') {
         const query = (param('q') || param('query')).trim().slice(0, 200)
         if (!query) { fail(400, 'Missing search query'); return }
@@ -599,7 +641,7 @@ export function createYtmusicHandler({ fetchImpl = globalThis.fetch, timeoutMs =
         if(filter){
           const payload=await innertube('search',{query,params:filters[filter]})
           const data=parseSearch(payload,limit)
-          if(filter==='songs')data.songs=data.songs.map(song=>({...song,audioTrack:true}))
+          if(filter==='songs')data.songs=data.songs.map(songTrack).sort((a,b)=>Number(Boolean(b.isAtv))-Number(Boolean(a.isAtv)))
           remember(key,SEARCH_TTL,data)
           if(!res.destroyed)res.end(JSON.stringify(data))
           return

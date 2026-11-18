@@ -1437,6 +1437,12 @@ export async function fetchSearchSuggestions(query, signal) {
 }
 
 const ytSearchInflight = new Map()
+async function fetchYtAlternatives(track) {
+  const query=new URLSearchParams({action:'alternatives',title:track.title || '',artist:track.artist || '',duration:String(Number(track.duration)||0)})
+  const payload=await fetchJson('/api/ytmusic?'+query,{timeout:6500})
+  return normalizeYtTracks(payload.songs)
+}
+
 async function fetchYtSearch(query, limit = 40, options = {}) {
   const trimmed = safeText(query).slice(0, 200)
   if (!trimmed) return []
@@ -2203,6 +2209,7 @@ export {
   normalizeYtTracks,
   preResolvedStream,
   fetchYtSearch,
+  fetchYtAlternatives,
   fetchYtRadio,
   fetchYtArtist,
   fetchJioSearch,

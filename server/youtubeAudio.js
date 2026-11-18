@@ -2,6 +2,27 @@ let youtubeClientPromise
 const cache = new Map()
 const inflight = new Map()
 
+// A resolved URL is not proof of playable media. Sample the initial bytes and
+// a later range before caching it; this does not guarantee future availability.
+export async function verifyAudioRanges(streamUrl, {fetchImpl=globalThis.fetch,timeoutMs=1200} = {}) {
+  try {
+    const url=new URL(streamUrl)
+    if(url.protocol!=='https:' || url.username || url.password || (url.port && url.port!=='443') || !(url.hostname==='googlevideo.com' || url.hostname.endsWith('.googlevideo.com')))return false
+    const signal=AbortSignal.timeout(timeoutMs)
+    for(const [start,end] of [[0,1023],[65536,131071]]){
+      const response=await fetchImpl(url,{method:'GET',headers:{range:`bytes=${start}-${end}`,accept:'*/*','accept-encoding':'identity','user-agent':'Mozilla/5.0',referer:'https://www.youtube.com/',origin:'https://www.youtube.com'},redirect:'error',signal})
+      const valid=response.status===206 && new RegExp(`^bytes ${start}-${end}/[0-9]+$`,'i').test(response.headers.get('content-range') || '')
+      if(!valid){await response.body?.cancel();return false}
+      const reader=response.body?.getReader()
+      if(!reader)return false
+      const first=await reader.read()
+      await reader.cancel()
+      if(first.done || !first.value?.byteLength)return false
+    }
+    return true
+  }catch{return false}
+}
+
 async function youtubeClient() {
   if (!youtubeClientPromise) {
     youtubeClientPromise = import('youtubei.js')
@@ -19,18 +40,19 @@ async function youtubeClient() {
   return youtubeClientPromise
 }
 
-export async function extractYouTubeAudio(videoId) {
+export async function extractYouTubeAudio(videoId, {clientFactory=youtubeClient,fetchImpl=globalThis.fetch} = {}) {
   const now = Date.now()
   for (const [key, entry] of cache) if (entry.expiresAt <= now) cache.delete(key)
   if (cache.has(videoId)) return cache.get(videoId).data
   if (inflight.has(videoId)) return inflight.get(videoId)
   const task = (async () => {
-    const client = await youtubeClient()
+    const client = await clientFactory()
     return Promise.any(['ANDROID', 'IOS', 'ANDROID_VR'].map(async clientType => {
         const info = await client.getBasicInfo(videoId, { client: clientType })
         const format = info.chooseFormat({ type: 'audio', quality: 'best', format:'mp4' })
         const streamUrl = format.url
         if (!streamUrl) throw new Error('No direct audio URL')
+        if(!await verifyAudioRanges(streamUrl,{fetchImpl}))throw new Error('Audio range verification failed')
         const data = { url: streamUrl, mimeType: format.mime_type || 'audio/mp4',
           bitrate: Number(format.bitrate || format.average_bitrate) || 0,
           duration: Number(info.basic_info?.duration) || Math.round(Number(format.approx_duration_ms || 0) / 1000) || 0,
