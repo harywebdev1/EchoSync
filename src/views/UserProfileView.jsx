@@ -1,6 +1,6 @@
 import { UniversalTrackRow } from '../components/ui/UniversalTrackRow.jsx'
 import { distinctAlbum } from '../core/songDisplay.js'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import {
   ArrowLeft,
   Globe2,
@@ -77,6 +77,7 @@ function MusicPlaceholder() {
 }
 
 export function UserProfileView({
+  onTitle,
   profile,
   currentUser,
   members = {},
@@ -112,6 +113,7 @@ export function UserProfileView({
   }, [userId, profileFor])
 
   const name = member?.name || displayNameFromHandle(handle)
+  useEffect(()=>{onTitle?.(name)},[name,onTitle])
   const avatar = member || { name, handle, initials: name.slice(0, 2).toUpperCase(), av1: '#7c5cff', av2: '#31d7c6' }
   const bio = member?.bio || (isOwn ? 'Your music, your rotation, your listening community.' : 'EchoSync listener.')
 

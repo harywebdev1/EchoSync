@@ -29,11 +29,12 @@ export async function createYouTubeBridge({ host, videoId, state, onDuration, on
   host.appendChild(mount)
   const fail = (reason, code) => {
     if (disposed) return
+    const position=verified?Number(player?.getCurrentTime?.())||0:0
     disposed = true
     clearTimeout(watchdog)
     clearInterval(poll)
     player?.pauseVideo?.()
-    onError(reason, code)
+    onError(reason, code, {position,videoId:loadedVideoId})
   }
   const arm = (timeout = 4000) => {
     lastAdvanceAt=Date.now();lastTime=Number(player?.getCurrentTime?.()) || 0

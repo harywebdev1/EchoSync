@@ -1,0 +1,174 @@
+{
+  "base": "http://127.0.0.1:4173",
+  "method": "Real catalog originals loaded into a local playlist; media/player/resolver unmocked. First advancing unmuted >=60s media; OS output muted.",
+  "rows": [
+    {
+      "width": 390,
+      "song": "Pehli Dafa",
+      "recording": "Pehli Dafa",
+      "artist": "Atif Aslam",
+      "videoId": "gOSM2dEqwsE",
+      "path": "none",
+      "ms": null,
+      "errors": [
+        "No verified playback within 30s"
+      ],
+      "iframeFailures": [
+        {
+          "videoId": "gOSM2dEqwsE",
+          "code": 150
+        },
+        {
+          "videoId": "swcCuuQKGJ4",
+          "code": 150
+        },
+        {
+          "videoId": "WgtuiKg8_bw",
+          "code": 150
+        },
+        {
+          "videoId": "B4oIcNdaVFY",
+          "code": 150
+        },
+        {
+          "videoId": "bYJ96T52Tb4",
+          "code": 150
+        },
+        {
+          "videoId": "3M3o3Ak1qBY",
+          "code": 150
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "song": "Pehli Nazar Mein",
+      "recording": "Pehli Nazar Mein",
+      "artist": "Pritam, Atif Aslam",
+      "videoId": "swcCuuQKGJ4",
+      "path": "audio",
+      "ms": 374,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 390,
+      "song": "Jeene Laga Hoon",
+      "recording": "Jeene Laga Hoon",
+      "artist": "Atif Aslam, Shreya Ghoshal",
+      "videoId": "3M3o3Ak1qBY",
+      "path": "audio",
+      "ms": 414,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 390,
+      "song": "Woh Lamhe Woh Baatein",
+      "recording": "Woh Lamhe Woh Baatein",
+      "artist": "Roop Kumar Rathod, Mithoon, Naresh Sharma, Atif Aslam",
+      "videoId": "-xjhuuVXcF0",
+      "path": "audio",
+      "ms": 766,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 390,
+      "song": "Mahi Ve",
+      "recording": "Mahi Ve (Eternal Mix)",
+      "artist": "Atif Aslam, Sachin Gupta",
+      "videoId": "vlGNBtZtGpE",
+      "path": "audio",
+      "ms": 899,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 1440,
+      "song": "Pehli Dafa",
+      "recording": "Pehli Dafa",
+      "artist": "Atif Aslam",
+      "videoId": "gOSM2dEqwsE",
+      "path": "none",
+      "ms": null,
+      "errors": [
+        "No verified playback within 30s"
+      ],
+      "iframeFailures": [
+        {
+          "videoId": "gOSM2dEqwsE",
+          "code": 150
+        },
+        {
+          "videoId": "IB3rdxYqUUw",
+          "code": 150
+        },
+        {
+          "videoId": "swcCuuQKGJ4",
+          "code": 150
+        },
+        {
+          "videoId": "WgtuiKg8_bw",
+          "code": 150
+        },
+        {
+          "videoId": "B4oIcNdaVFY",
+          "code": 150
+        },
+        {
+          "videoId": "bYJ96T52Tb4",
+          "code": 150
+        },
+        {
+          "videoId": "3M3o3Ak1qBY",
+          "code": 150
+        }
+      ]
+    },
+    {
+      "width": 1440,
+      "song": "Pehli Nazar Mein",
+      "recording": "Pehli Nazar Mein",
+      "artist": "Pritam, Atif Aslam",
+      "videoId": "swcCuuQKGJ4",
+      "path": "audio",
+      "ms": 735,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 1440,
+      "song": "Jeene Laga Hoon",
+      "recording": "Jeene Laga Hoon",
+      "artist": "Atif Aslam, Shreya Ghoshal",
+      "videoId": "3M3o3Ak1qBY",
+      "path": "audio",
+      "ms": 733,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 1440,
+      "song": "Woh Lamhe Woh Baatein",
+      "recording": "Woh Lamhe Woh Baatein",
+      "artist": "Roop Kumar Rathod, Mithoon, Naresh Sharma, Atif Aslam",
+      "videoId": "-xjhuuVXcF0",
+      "path": "audio",
+      "ms": 983,
+      "errors": [],
+      "iframeFailures": []
+    },
+    {
+      "width": 1440,
+      "song": "Mahi Ve",
+      "recording": "Mahi Ve (Eternal Mix)",
+      "artist": "Atif Aslam, Sachin Gupta",
+      "videoId": "vlGNBtZtGpE",
+      "path": "audio",
+      "ms": 1340,
+      "errors": [],
+      "iframeFailures": []
+    }
+  ]
+}

@@ -442,13 +442,13 @@ const artistPayload = {
     })
 
     await check('native playback rejects short media, waits for metadata, and permits verified 60s streams', async () => {
-      let plays=0, notices=0
-      const scope=vm.createContext({setTimeout,clearTimeout,sleepPausedRef:{current:false},playAttemptIdRef:{current:1},setIsPlaying(){},showToast(){notices++}})
+      let plays=0, notices=0, recoveries=0
+      const scope=vm.createContext({setTimeout,clearTimeout,sleepPausedRef:{current:false},playAttemptIdRef:{current:1},setIsPlaying(){},showToast(){notices++},handleAudioError(){recoveries++}})
       vm.runInContext(section(app, '  async function safeAudioPlay(', '  function clearAdvanceCheck('), scope)
       const audio=new EventTarget()
       Object.assign(audio,{readyState:1,duration:30,getAttribute:()=> 'fixture',pause(){},play:async()=>plays++})
       assert.equal(await scope.safeAudioPlay(audio,1),false)
-      assert.equal(plays,0);assert.equal(notices,1)
+      assert.equal(plays,0);assert.equal(notices,0);assert.equal(recoveries,1)
       audio.duration=60
       assert.equal(await scope.safeAudioPlay(audio,1),true)
       audio.readyState=0
@@ -1108,6 +1108,18 @@ const artistPayload = {
     await check('preload windows never resolve the currently playing single-track repeat loop',async()=>{
       const {preloadQueueWindow}=await import('./src/services/preloadManager.js')
       let calls=0;assert.deepEqual(preloadQueueWindow({queue:[{id:'current'}],currentIndex:0,repeatMode:'all',resolve:()=>{calls++}}),[]);assert.equal(calls,0)
+    })
+    await check('document titles prioritize playback then route metadata without a DOM',async()=>{
+      const {documentTitle}=await import('./src/hooks/useDocumentTitle.js')
+      const cases=[
+        [{view:'home'},'EchoSync'],[{view:'library'},'Library - EchoSync'],
+        [{view:'room',room:{name:'Night Room'}},'Night Room (Live Room) - EchoSync'],
+        [{view:'artist',artist:{name:'Artist'}},'Artist - EchoSync'],
+        [{view:'playlist',playlist:{name:'Collection'}},'Collection - EchoSync'],
+        [{view:'user',profile:{displayName:'Listener',handle:'listener'}},'Listener (@listener) - EchoSync'],
+        [{searchOpen:true,searchQuery:' Chaleya '},'Chaleya - Search - EchoSync'],
+        [{isPlaying:true,track:{id:'x',title:'Song',artist:'Singer'},view:'room',room:{name:'Room'}},'▶ Song • Singer - EchoSync']
+      ];for(const [input,title] of cases)assert.equal(documentTitle(input),title)
     })
     console.log(`Application integrity: ${passed} checks passed`)
   } finally {

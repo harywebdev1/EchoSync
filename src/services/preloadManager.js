@@ -8,6 +8,13 @@ export function getPreloadedTrack(id) {
 }
 const MAX_WARM_TRACKS = 5
 
+export function evictPreloadedTrack(id) {
+  const url=readyTracks.get(id)?.track?.streamUrl
+  readyTracks.delete(id)
+  resolvedTracks.delete(id)
+  if(url)warmAudio.delete(url)
+}
+
 function trimWarmAudio() {
   while (warmAudio.size > MAX_WARM_TRACKS) {
     const [key, audio] = warmAudio.entries().next().value || []

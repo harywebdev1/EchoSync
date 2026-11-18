@@ -4,7 +4,7 @@ import { getSupabaseClient } from '../lib/supabaseClient.js'
 import { useSocial } from '../components/social/SocialContext.jsx'
 import { UniversalTrackRow } from '../components/ui/UniversalTrackRow.jsx'
 
-export function PublicPlaylistView({ id, localPlaylist, library, onPlay, onSignIn, onLike, onQueue, onOpenArtist, liked=[] }) {
+export function PublicPlaylistView({ onTitle, id, localPlaylist, library, onPlay, onSignIn, onLike, onQueue, onOpenArtist, liked=[] }) {
   const social=useSocial()
   const [state,setState]=useState({status:'loading',playlist:null})
   useEffect(()=>{
@@ -21,6 +21,7 @@ export function PublicPlaylistView({ id, localPlaylist, library, onPlay, onSignI
     })().catch(()=>{if(!cancelled)setState({status:'error',playlist:null})})
     return()=>{cancelled=true}
   },[id,localPlaylist?.id,localPlaylist?.visibility])
+  useEffect(()=>{if(state.playlist?.name)onTitle?.(state.playlist.name)},[state.playlist?.name,onTitle])
   if(state.status!=='ready')return <section className="library-page"><h2>{state.status==='loading'?'Loading playlist…':state.status==='error'?'Playlist could not load':'Playlist is private or unavailable'}</h2></section>
   const playlist=state.playlist,tracks=playlist.tracks || []
   return <section className="library-page public-playlist"><span className="eyebrow">PUBLIC PLAYLIST</span><h1>{playlist.name}</h1><p>{playlist.description}</p><div className="playlist-detail-actions"><button className="primary-btn" disabled={!tracks.length} onClick={()=>onPlay(tracks[0],tracks)}>▶ Play Playlist</button><button className="text-btn" onClick={()=>social.currentUser?social.savePublicPlaylist(playlist):onSignIn()}>+ Save to Library</button></div>{tracks.map(track=><UniversalTrackRow key={track.id} track={track} tracks={tracks} onPlay={onPlay} onLike={onLike} onQueue={onQueue} onOpenArtist={onOpenArtist} liked={liked.includes(track.id)}/>)}</section>

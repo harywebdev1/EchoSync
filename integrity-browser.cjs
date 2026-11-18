@@ -39,7 +39,8 @@ let passed = 0
     await check('short provider media is rejected despite catalog claiming 180s', { duration:180, streamSeconds:30 }, async page => {
       await open(page)
       await page.getByRole('button', {name:'Play Chaleya', exact:true}).first().click()
-      await page.locator('.es-toast-message').filter({hasText:/Track blocked/}).waitFor()
+      await page.waitForFunction(()=>{const a=document.querySelector('[data-testid=root-audio]');return a.duration===30 && a.paused})
+      assert.equal(await page.locator('.es-toast-message').filter({hasText:/Track blocked|unavailable|playback failed/i}).count(),0)
       assert.equal(await page.locator('[data-testid=root-audio]').evaluate(audio => audio.paused), true)
     })
     await check('unknown catalog duration remains selectable and confirmed 60-second media plays', { duration: 0, streamSeconds: 60 }, async page => {

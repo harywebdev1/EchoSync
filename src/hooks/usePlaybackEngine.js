@@ -23,7 +23,7 @@ import {
   fetchYtRadio,
 } from '../lib/appServices.js'
 import { playbackProgressStore, setLiveTelemetry } from '../state/playbackStore'
-import { preloadQueueWindow, preloadCandidateAt, getPreloadedTrack } from '../services/preloadManager'
+import { preloadQueueWindow, preloadCandidateAt, getPreloadedTrack, evictPreloadedTrack } from '../services/preloadManager'
 import { useEffect, useRef } from 'react'
 import { useMediaSession, publishMediaSessionPosition } from './useMediaSession.js'
 
@@ -163,13 +163,12 @@ export function usePlaybackEngine({
   const previewGateRef = useRef(false)
   const previewUpgradeRef = useRef(false)
   const prefetchInFlightRef = useRef(new Set())
-  const upgradeInFlightRef = useRef(new Set())
   const radioPrimedRef = useRef(new Set())
   const openPreviewGateRef = useRef(() => {})
-  const pendingNativeRef = useRef(new Map())
+  const preloadedNextTrackRef = useRef(null)
+  const resumeOnVisibleRef = useRef(false)
   const blockedVideoIdsRef = useRef(new Set())
   const failedTrackIdsRef = useRef(new Set())
-  const nativeFailedTrackIdsRef = useRef(new Set())
   const skippingTrackRef = useRef(null)
   useEffect(()=>{skippingTrackRef.current=null},[track?.id])
   function advanceToNextTrack(failedId) {
@@ -217,9 +216,17 @@ export function usePlaybackEngine({
     let cancelled = false
     const id = track.id
     audioRef.current?.pause()
-    const fail = async (reason, code) => {
+    const fail = async (reason, code, detail = {}) => {
       if (cancelled || activeBackendRef.current !== 'iframe' || queueIdsRef.current[currentIndexRef.current] !== id) return
-      if (reason !== 'short' && (code == null || [2,5,100,101,150].includes(code))) {
+      const resumePosition=roomPlaybackActive?roomClockTime():Math.max(0,Number(detail.position)||progressRef.current||0)
+      pendingSeekRef.current=resumePosition;updatePlaybackProgress(resumePosition)
+      const cached=getPreloadedTrack(id)
+      if(cached?.streamUrl && cached.duration>=60){
+        const ready=sanitizeTrack({...track,...cached,id,playbackPath:'audio',status:'ready'})
+        libraryRef.current={...libraryRef.current,[id]:ready};setLibrary(previous=>({...previous,[id]:ready}))
+        setBuffering(false);setStreamRecovering(false);return
+      }
+      if (code == null || [2,5,100,101,150].includes(code)) {
         blockedVideoIdsRef.current.add(track.youtubeVideoId)
         if (retryRef.current.id !== id) retryRef.current = { id, count:0, busy:false }
         const retry = retryRef.current
@@ -245,19 +252,9 @@ export function usePlaybackEngine({
           return
         }
       }
-      const nativeTask=pendingNativeRef.current.get(id)
-      if(nativeTask && reason!=='short' && !nativeFailedTrackIdsRef.current.has(id)) {
-        const native=await withTimeout(nativeTask,14000,'Native completion').catch(()=>null)
-        if(cancelled) return
-        if(native?.streamUrl && isFullLengthTrack(native)) {
-          const ready=sanitizeTrack({...track,...native,id,status:'ready',playbackPath:'audio'})
-          libraryRef.current={...libraryRef.current,[id]:ready};setLibrary(previous=>({...previous,[id]:ready}));return
-        }
-      }
       setBuffering(false); setStreamRecovering(false)
       setLibrary(previous => ({ ...previous, [id]: { ...previous[id], status:'error' } }))
-      if(reason==='short'){setIsPlaying(false);isPlayingRef.current=false;showToast('Track blocked: full-length audio must be at least 60 seconds','lock')}
-      else advanceToNextTrack(id)
+      advanceToNextTrack(id)
     }
     frameCallbacksRef.current = {
         onDuration:total => {
@@ -278,7 +275,7 @@ export function usePlaybackEngine({
           learnListening(time); updatePlaybackProgress(time); publishMediaSessionPosition(time,total)
         },
         onEnded:() => { if (!cancelled && activeBackendRef.current === 'iframe') handleEndedRef.current?.() }, onError:fail,
-        onBlocked:() => { if (!cancelled && activeBackendRef.current === 'iframe' && Date.now() >= userToggleLockUntilRef.current) { setIsPlaying(false); setBuffering(false) } },
+        onBlocked:() => { if (!cancelled && activeBackendRef.current === 'iframe') { resumeOnVisibleRef.current=isPlayingRef.current;setIsPlaying(false);isPlayingRef.current=false;setBuffering(false);setStreamRecovering(false) } },
     }
     const events=Object.fromEntries(Object.keys(frameCallbacksRef.current).map(name=>[name,(...args)=>frameCallbacksRef.current?.[name]?.(...args)]))
     if (youtubeRef.current?.active) {
@@ -431,8 +428,7 @@ export function usePlaybackEngine({
     if (attemptId !== playAttemptIdRef.current || source !== audio.getAttribute('src')) return false
     if (audio.readyState >= 1 && Number.isFinite(audio.duration) && audio.duration < 60) {
       audio.pause?.()
-      setIsPlaying(false)
-      showToast('Track blocked: full-length audio must be at least 60 seconds', 'lock')
+      handleAudioError()
       return false
     }
     if (audio.error || audio.readyState < 1 || !Number.isFinite(audio.duration)) {
@@ -884,57 +880,6 @@ export function usePlaybackEngine({
   // Resolve a full-length stream for a track that is already playing a
   // provider preview. Fire-and-forget so the first audible frame is never
   // blocked by a network round trip.
-  function upgradeToFullStream(candidate) {
-    const id = candidate?.id
-    if (!id || upgradeInFlightRef.current.has(id)) return
-    upgradeInFlightRef.current.add(id)
-    ;(async () => {
-      let resolved = null
-      try {
-        resolved = await withTimeout(
-          resolveFullTrack({ ...candidate, streamUrl: null, preview: false }, { forceRefresh: true }),
-          8000,
-          'Full stream lookup timed out',
-        )
-      } catch {
-        resolved = null
-      }
-      if (!resolved?.streamUrl) {
-        try {
-          resolved = await withTimeout(resolveByMetadata(candidate, { forceRefresh: true }), 9000, 'Fallback lookup timed out')
-        } catch {
-          resolved = null
-        }
-      }
-      if (!resolved?.streamUrl) return
-      const ready = sanitizeTrack({
-        ...candidate,
-        ...resolved,
-        id,
-        c1: candidate.c1 || resolved.c1,
-        c2: candidate.c2 || resolved.c2,
-        cover: candidate.cover || resolved.cover || null,
-        preview: false,
-        needsHydration: false,
-        status: 'ready',
-      })
-      if (queueIdsRef.current[currentIndexRef.current] === id) {
-        const audio = audioRef.current
-        const resume = Math.max(0, Number(audio?.currentTime) || 0)
-        if (ready.streamUrl && !ready.youtubeVideoId && resume > 1) {
-          pendingSeekRef.current = resume
-          setSeekSignal((value) => value + 1)
-        }
-      }
-      setLibrary((previous) => {
-        const entry = previous[id]
-        if (entry?.streamUrl && !entry.preview && entry.streamUrl !== candidate.previewUrl) return previous
-        return { ...previous, [id]: ready }
-      })
-      saveLibraryEntry(id, ready)
-    })().finally(() => upgradeInFlightRef.current.delete(id))
-  }
-
   async function ensurePlayable(rawCandidate, options = {}) {
     if (!rawCandidate) return null
     const forceRefresh = Boolean(options.forceRefresh)
@@ -970,6 +915,11 @@ export function usePlaybackEngine({
       preview: false,
       status: direct ? 'ready' : 'resolving',
     })
+    if(candidate.youtubeVideoId && !direct && !options.preload){
+      // Native resolution only warms the cache; never await it on a video click.
+      preloadCandidateAt([candidate],0,item=>ensurePlayable(item,{preload:true}))
+      return iframeCandidate(candidate)
+    }
     if (!options.preload) setLibrary((previous) => {
       const existing = previous[candidate.id]
       return {
@@ -992,14 +942,6 @@ export function usePlaybackEngine({
     try {
       let resolved = null
       const nativeTask=resolveFullTrack(candidate,{forceRefresh,budget:14000})
-      pendingNativeRef.current.set(candidate.id,nativeTask)
-      if(pendingNativeRef.current.size>100)pendingNativeRef.current.delete(pendingNativeRef.current.keys().next().value)
-      nativeTask.then(native=>{
-        const current=libraryRef.current[candidate.id]
-        if(nativeFailedTrackIdsRef.current.has(candidate.id) || !native?.streamUrl || !isFullLengthTrack(native) || !isPlayingRef.current || queueIdsRef.current[currentIndexRef.current]!==candidate.id || current?.playbackPath!=='iframe' || youtubeRef.current?.ready)return
-        const ready=sanitizeTrack({...candidate,...native,id:candidate.id,status:'ready',playbackPath:'audio'})
-        libraryRef.current={...libraryRef.current,[candidate.id]:ready};setLibrary(previous=>({...previous,[candidate.id]:ready}))
-      }).catch(()=>{})
       try {
         resolved = await withTimeout(
           nativeTask,
@@ -1048,7 +990,7 @@ export function usePlaybackEngine({
       }))
       return null
     } finally {
-      setLibrary((previous) => {
+      if(!options.preload)setLibrary((previous) => {
         const entry = previous[candidate.id]
         if (!entry || entry.status !== 'resolving') return previous
         return { ...previous, [candidate.id]: { ...entry, status: 'error' } }
@@ -1153,6 +1095,7 @@ export function usePlaybackEngine({
   }
 
   async function togglePlay() {
+    resumeOnVisibleRef.current=false
     if (!currentUser && guestPreviewRef.current && Number(progressRef.current) >= GUEST_PREVIEW_SECONDS - 0.1) {
       openPreviewGate()
       return
@@ -1312,7 +1255,8 @@ export function usePlaybackEngine({
     }
     if(track?.id && track.id!=='empty' && !listeningRef.current.completed) {recordTasteSignal('complete',{track,affinityAwarded:listeningRef.current.awarded});listeningRef.current.completed=true}
     const nativeNextIndex = currentIndex + 1 < queueIds.length ? currentIndex + 1 : repeatMode === 'all' ? 0 : -1
-    const warmedNext = nativeNextIndex >= 0 ? getPreloadedTrack(queueIds[nativeNextIndex]) : null
+    const prepared=preloadedNextTrackRef.current
+    const warmedNext = nativeNextIndex >= 0 ? (getPreloadedTrack(queueIds[nativeNextIndex]) || (prepared?.id===queueIds[nativeNextIndex]?prepared:null)) : null
     const iframeNext=nativeNextIndex>=0 ? (warmedNext || libraryRef.current[queueIds[nativeNextIndex]] || queue[nativeNextIndex]) : null
     if(frameActive && repeatMode!=='one' && !warmedNext?.streamUrl && iframeNext?.youtubeVideoId && (!roomPlaybackActive || (canControlRoom && roomClockRef.current.lastActorId===currentUser?.id))) {
       frameCallbacksRef.current=null
@@ -1326,7 +1270,7 @@ export function usePlaybackEngine({
       if (audio) {
         loadedUrlRef.current = warmedNext.streamUrl
         audio.src = warmedNext.streamUrl
-        audio.play()?.catch(() => { setIsPlaying(false); showToast('Tap Play to continue playback') })
+        audio.play()?.catch(() => { resumeOnVisibleRef.current=true;setIsPlaying(false);isPlayingRef.current=false;setBuffering(false) })
         startPlaybackAt(nativeNextIndex, warmedNext)
         return
       }
@@ -1435,7 +1379,12 @@ export function usePlaybackEngine({
 
   useEffect(() => {
     if (!track?.id || !isPlaying) return
-    preloadQueueWindow({ queue, currentIndex, repeatMode, resolve: candidate=>ensurePlayable(candidate,{preload:true}) })
+    const next=queue[currentIndex+1] || (repeatMode==='all'?queue[0]:null)
+    preloadedNextTrackRef.current=next?.id!==track.id?{...next,streamUrl:null}:null
+    const tasks=preloadQueueWindow({ queue, currentIndex, repeatMode, resolve: candidate=>ensurePlayable(candidate,{preload:true}) })
+    let cancelled=false
+    tasks[0]?.then(ready=>{if(!cancelled && ready?.id===next?.id)preloadedNextTrackRef.current=ready})
+    return()=>{cancelled=true}
 
   }, [track?.id, queueIds.join('|'), currentIndex, repeatMode, isPlaying])
 
@@ -1514,8 +1463,7 @@ export function usePlaybackEngine({
     // A slow link buffers for seconds before the first frame. Give the initial
     // load a generous grace period and only swap sources when a stream that
     // was already playing stops making progress.
-    const started = Number(audio?.currentTime) > 0.35
-    const grace = started ? 5000 : 12000
+    const grace = 4000
     const mark = Number(audio?.currentTime) || 0
     stallTimerRef.current = setTimeout(() => {
       stallTimerRef.current = null
@@ -1534,7 +1482,6 @@ export function usePlaybackEngine({
     if (activeBackendRef.current !== 'audio') return
     const audio = audioRef.current
     if (Number(audio?.duration) >= 60 && !audio.error) {
-      nativeFailedTrackIdsRef.current.delete(track.id)
       preloadQueueWindow({ queue, currentIndex, repeatMode: radioActive.current ? 'all' : repeatMode, resolve: candidate=>ensurePlayable(candidate,{preload:true}) })
     }
     clearStallTimer()
@@ -1543,142 +1490,33 @@ export function usePlaybackEngine({
     recoveryRef.current.active = false
   }
 
-  // Recover only through native audio URLs; unavailable providers stay unavailable.
-  function streamAlternatives(current) {
-    const list = []
-    const direct = String(current?.streamUrl || '')
-    if (direct) list.push(direct)
-    const pre = preResolvedStream(current)
-    if (pre?.streamUrl && pre.streamUrl !== direct) list.push(pre.streamUrl)
-    return list
-  }
-
-  async function trySwapStream(audio, url, resumeTime, attemptId) {
-    if (!audio || !url || attemptId !== playAttemptIdRef.current) return false
-    try {
-      audio.pause()
-      loadedUrlRef.current = url
-      audio.src = url
-      audio.load()
-      const ready = await waitForMediaReady(audio, 2500)
-      if (!ready || attemptId !== playAttemptIdRef.current) return false
-      try {
-        audio.currentTime = Math.max(0, Number(resumeTime) || 0)
-      } catch {
-        /* previews may start at zero */
-      }
-      const played = await safeAudioPlay(audio, attemptId)
-      return Boolean(played && !audio.paused)
-    } catch {
-      return false
-    }
-  }
-
   async function recoverCurrentStream(reason = 'error', options = {}) {
-    const current = library[track?.id] || track
-    if (!current?.id || current.id === 'empty') return false
-    if (!current.streamUrl && !current.youtubeVideoId && !current.previewUrl) return false
-    if (recoveryRef.current.active) return false
-    if (reason === 'initial' && recoveryRef.current.id === current.id && Date.now() - recoveryRef.current.at < 10000) return false
-    if (!options.force && recoveryRef.current.id === current.id && Date.now() - recoveryRef.current.at < 10000) return false
-    const resumeTime = Math.max(0, Number(options.resumeTime) || getPlaybackTime() || progressRef.current || 0)
-    const wasPlaying = options.wasPlaying === undefined ? isPlayingRef.current : Boolean(options.wasPlaying)
-    const fallback = await iframeCandidate(current, resumeTime)
-    if (fallback) { setIsPlaying(wasPlaying); setBuffering(false); setStreamRecovering(false); return true }
-    recoveryRef.current = { id: current.id, at: Date.now(), active: true }
-    clearStallTimer()
-    clearAdvanceCheck()
-    setBuffering(true)
-    setStreamRecovering(true)
-    if (!wasPlaying) setIsPlaying(false)
-
-    // First choice: an alternate stream that is already known.
-    if (wasPlaying) {
-      const audio = audioRef.current
-      const attemptId = ++playAttemptIdRef.current
-      for (const nextUrl of streamAlternatives(current)) {
-        const played = await trySwapStream(audio, nextUrl, resumeTime, attemptId)
-        if (!played || queueIdsRef.current[currentIndexRef.current] !== current.id) continue
-        const isPreview = nextUrl === current.previewUrl
-        const next = sanitizeTrack({
-          ...current,
-          streamUrl: nextUrl,
-          youtubeVideoId: undefined,
-          preview: isPreview,
-          needsHydration: false,
-          status: 'ready',
-        })
-        setLibrary((previous) => ({ ...previous, [current.id]: next }))
-        if (!isPreview) saveLibraryEntry(current.id, next)
-        pendingSeekRef.current = resumeTime
-        playbackProgressStore.set(resumeTime)
-        updatePlaybackProgress(resumeTime)
-        if (isPreview) upgradeToFullStream(current)
-        recoveryRef.current.active = false
-        setStreamRecovering(false)
-        setBuffering(false)
-        return true
-      }
-    }
-
-    evictLibraryEntry(current.id)
-    clearResolvedStream(current.id)
-    if (current.youtubeVideoId) clearResolvedStream(`yt:${current.youtubeVideoId}`)
-    if (current.providerId) clearResolvedStream(`jio:${current.providerId}`)
-    setLibrary((previous) => ({
-      ...previous,
-      [current.id]: {
-        ...(previous[current.id] || current),
-        streamUrl: null,
-        status: 'resolving',
-        preview: false,
-      },
-    }))
-    try {
-      const resolved = await ensurePlayable({
-        ...current,
-        streamUrl: null,
-        previewUrl: null,
-        youtubeVideoId: null,
-        preview: false,
-        needsHydration: true,
-        status: 'pending',
-      }, { forceRefresh: true, fast: options.fast !== false })
-      if (sleepPausedRef.current || queueIdsRef.current[currentIndexRef.current] !== current.id) return false
-      if (!resolved?.streamUrl && !resolved?.youtubeVideoId) {
-        setIsPlaying(false)
-        setBuffering(false)
-        setStreamRecovering(false)
-        return false
-      }
-      pendingSeekRef.current = resumeTime
-      playbackProgressStore.set(resumeTime)
-      updatePlaybackProgress(resumeTime)
-      setSeekSignal((value) => value + 1)
-      setDuration(resolved.duration || current.duration || 0)
-      if (wasPlaying) {
-        setIsPlaying(true)
-        setRecoverySignal((value) => value + 1)
-      }
+    const current=libraryRef.current[track?.id] || track
+    if(!current?.id || current.id==='empty' || recoveryRef.current.active)return false
+    const resumeTime=roomPlaybackActive?roomClockTime():Math.max(0,Number(options.resumeTime)||getPlaybackTime()||progressRef.current||0)
+    const wasPlaying=options.wasPlaying===undefined?isPlayingRef.current:Boolean(options.wasPlaying)
+    recoveryRef.current={id:current.id,at:Date.now(),active:true}
+    clearStallTimer();clearAdvanceCheck()
+    try{
+      const resolved=await iframeCandidate(current,resumeTime) || await ensurePlayable({...current,streamUrl:null,status:'pending'},{forceRefresh:true,fast:true})
+      if(queueIdsRef.current[currentIndexRef.current]!==current.id || sleepPausedRef.current)return false
+      if(!resolved){advanceToNextTrack(current.id);return false}
+      pendingSeekRef.current=resumeTime;updatePlaybackProgress(resumeTime)
+      setSeekSignal(value=>value+1);setDuration(resolved.duration||current.duration||0)
+      isPlayingRef.current=wasPlaying;setIsPlaying(wasPlaying)
       return true
-    } catch {
-      setIsPlaying(false)
-      setBuffering(false)
-      setStreamRecovering(false)
-      return false
-    } finally {
-      recoveryRef.current.active = false
-      recoveryRef.current.at = Date.now()
-    }
+    }catch{advanceToNextTrack(current.id);return false}
+    finally{recoveryRef.current.active=false;setBuffering(false);setStreamRecovering(false)}
   }
 
   function handleAudioError() {
     if (activeBackendRef.current !== 'audio') return
-    nativeFailedTrackIdsRef.current.add(track.id)
+    evictPreloadedTrack(track.id)
     setBuffering(false)
     if (resumeAttemptRef.current.directRetry) return
     if (!loadedUrlRef.current) return
-    iframeCandidate(library[track?.id] || track, getPlaybackTime()).then(fallback => { if (!fallback) advanceToNextTrack(track.id) })
+    const resumeTime=roomPlaybackActive?roomClockTime():Math.max(getPlaybackTime(),progressRef.current)
+    iframeCandidate(libraryRef.current[track?.id] || track,resumeTime).then(fallback => { if (!fallback) advanceToNextTrack(track.id) }).catch(()=>advanceToNextTrack(track.id))
   }
 
   function acceptJoin() {
@@ -2085,13 +1923,8 @@ export function usePlaybackEngine({
             if (Number.isFinite(audio.duration) && audio.duration > 0 && audio.duration < 60) {
               audio.pause()
               playAttemptIdRef.current += 1
-              setIsPlaying(false)
-              isPlayingRef.current = false
-              setBuffering(false)
-              setLibrary(previous => ({ ...previous, [track.id]: { ...previous[track.id], streamUrl:null, status:'error' } }))
               clearResolvedStream(track.id)
-              if (track.youtubeVideoId) clearResolvedStream(`yt:${track.youtubeVideoId}`)
-              showToast('Track blocked: full-length audio must be at least 60 seconds', 'lock')
+              handleAudioError()
               return
             }
             if (!currentUser && guestPreviewRef.current) {
@@ -2318,6 +2151,21 @@ export function usePlaybackEngine({
     addRecent(track.id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUserId, isPlaying, track?.id])
+
+  useEffect(()=>{
+    const resume=()=>{
+      if(document.hidden)return
+      if(!resumeOnVisibleRef.current && !isPlayingRef.current){setBuffering(false);setStreamRecovering(false);return}
+      resumeOnVisibleRef.current=false
+      if(sleepPausedRef.current || (roomPlaybackActive && !roomClockRef.current.isPlaying))return
+      isPlayingRef.current=true;setIsPlaying(true);setBuffering(false);setStreamRecovering(false)
+      if(activeBackendRef.current==='iframe')youtubeRef.current?.playVideo()
+      else if(audioRef.current?.ended)handleEndedRef.current?.()
+      else if(audioRef.current?.paused)audioRef.current.play()?.catch(()=>{setIsPlaying(false);isPlayingRef.current=false;setBuffering(false)})
+    }
+    document.addEventListener('visibilitychange',resume)
+    return()=>document.removeEventListener('visibilitychange',resume)
+  },[roomPlaybackActive])
 
   useEffect(() => {
     handleEndedRef.current = handleEnded

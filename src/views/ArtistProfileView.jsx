@@ -55,6 +55,7 @@ function ArtistHeroSkeleton({ onBack }) {
 }
 
 export function ArtistProfileView({
+  onTitle,
   profile,
   liked = [],
   onBack,
@@ -94,6 +95,7 @@ export function ArtistProfileView({
   }, [key])
 
   const name = artist?.name || profile?.name || 'Artist'
+  useEffect(()=>{if(artist?.name)onTitle?.(artist.name)},[artist?.name,onTitle])
   const songs = artist?.songs || []
   const albums = artist?.albums || []
   const related = artist?.relatedArtists || []

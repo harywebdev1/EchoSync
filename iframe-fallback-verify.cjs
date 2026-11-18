@@ -138,16 +138,16 @@ module.exports=async function verifyIframeFallback({browser,check,open}){
     await open(page);await page.getByRole('button',{name:/Integrity Room/}).first().click();await page.locator('.room-head').waitFor()
     await page.locator('.player-dock .dock-play').click();await playing(page)
     await page.evaluate(()=>{const player=window.__playerDouble.at(-1);player.time=player.total-.01})
-    await page.locator('.es-toast-message').filter({hasText:'Track blocked'}).waitFor().catch(async error=>{console.log('NEXT_DURATION',await page.evaluate(()=>({players:window.__playerDouble.map(p=>({id:p.options.videoId,total:p.total,time:p.time,status:p.status,muted:p.muted})),track:document.querySelector('[data-testid=audio-root]').dataset.trackId})));throw error})
-    assert.equal(await page.evaluate(()=>window.__playerDouble.length),1)
-    assert.equal(await page.evaluate(()=>window.__playerDouble[0].muted),true)
+    await page.waitForFunction(()=>window.__playerDouble.some(p=>p.total===30))
+    assert.equal(await page.evaluate(()=>window.__playerDouble.filter(p=>p.total===30).every(p=>p.muted)),true)
+    assert.equal(await page.locator('.es-toast-message').filter({hasText:/blocked|unavailable/i}).count(),0)
   })
-  await check('IFrame boundary: actual 30s duration is blocked before unmuting',{},async page=>{
+  await check('IFrame boundary: actual 30s duration is silently rejected before unmuting',{},async page=>{
     await installOfficialPlayerDouble(page.context(),{seconds:30})
-    await open(page)
-    await page.getByRole('button',{name:'Play Chaleya',exact:true}).first().click()
-    await page.locator('.es-toast-message').filter({hasText:'Track blocked'}).waitFor()
+    await open(page);await page.getByRole('button',{name:'Play Chaleya',exact:true}).first().click()
+    await page.waitForFunction(()=>window.__playerDouble.length>0 && window.__playerDouble[0].status===2)
     assert.equal(await page.evaluate(()=>window.__playerDouble.every(player=>player.muted)),true)
+    assert.equal(await page.locator('.es-toast-message').filter({hasText:/blocked|unavailable/i}).count(),0)
   })
   await check('IFrame boundary: Room pause, play, seek, next and previous converge in two contexts',{roomPeer:true},async admin=>{
     const context=await browser.newContext({viewport:{width:1440,height:900},storageState:fixtureState({roomPeer:true,activeUser:'peer'})})
@@ -187,4 +187,43 @@ module.exports=async function verifyIframeFallback({browser,check,open}){
       for(const page of pages){await page.waitForFunction(id=>document.querySelector('[data-testid=audio-root]').dataset.trackId!==id,first);await playing(page)}
     }finally{await context.close()}
   })
+  await check('Phase 1: mid-song error 150 preserves position through alternate failover',{},async page=>{
+    await installOfficialPlayerDouble(page.context(),{blockedIds:['unusedXXXX1']})
+    await open(page);await page.getByRole('button',{name:'Play Chaleya',exact:true}).first().click();await playing(page)
+    await page.evaluate(()=>{const p=window.__playerDouble.at(-1);p.time=105;p.options.events.onError({data:150})})
+    await page.waitForFunction(()=>{const p=window.__playerDouble.at(-1);return p.options.videoId==='goodXXXXXXX' && p.status===1 && !p.muted && p.time>=105 && p.time<108})
+    assert.equal(await page.locator('.es-toast-message').filter({hasText:/blocked|unavailable|error|failed/i}).count(),0)
+  })
+  for(const width of [390,1440])await check('Phase 1: '+width+' five fast controlled starts, titles and pause state',{},async page=>{
+    await page.setViewportSize({width,height:width===390?844:900});await installOfficialPlayerDouble(page.context())
+    await page.addInitScript(()=>{const ids=Object.keys(JSON.parse(localStorage.getItem('echosync.library.v1'))).slice(0,5);localStorage.setItem('echosync_playlists_v1',JSON.stringify({integrity:[{id:'phase1',name:'Phase One Collection',visibility:'public',trackIds:ids}]}))})
+    const base=process.env.ECHOSYNC_URL||'http://127.0.0.1:5173'
+    await page.goto(base+'/playlist/phase1',{waitUntil:'domcontentloaded'});await page.locator('.public-playlist').waitFor();await page.waitForFunction(()=>document.title==='Phase One Collection - EchoSync')
+    const names=await page.locator('.public-playlist button[aria-label^="Play "]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')))
+    assert.equal(names.length,5)
+    for(const name of names){const at=Date.now();await page.getByRole('button',{name,exact:true}).click();await playing(page);const ms=Date.now()-at;assert.ok(ms<2500,'Controlled start exceeded 2.5s: '+ms);console.log('PHASE1_CONTROLLED',JSON.stringify({width,song:name,path:'iframe-double',ms}));await page.waitForFunction(title=>document.title.startsWith('▶ '+title+' • '),name.slice(5))}
+    if(process.env.ECHOSYNC_PHASE1_SCREENSHOTS)await page.screenshot({path:'tmp-phase1-playing-'+width+'.png'})
+    await page.evaluate(()=>window.__sessionActions.pause());await page.waitForFunction(()=>document.title==='Phase One Collection - EchoSync')
+    assert.equal(await page.locator('.es-toast-message').filter({hasText:/unavailable|blocked|error|failed/i}).count(),0)
+    await page.goto(base+'/room/ES-TEST',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.title==='Integrity Room (Live Room) - EchoSync')
+    await page.goto(base+'/artist/fixture?id=UCfixture001',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.title==='Fixture - EchoSync')
+    await page.goto(base+'/@integrity',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.title==='Integrity Tester (@integrity) - EchoSync')
+    await page.goto(base+'/library',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.title==='Library - EchoSync')
+    await page.goto(base+'/',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.title==='EchoSync')
+    await page.locator('.canonical-search input').fill('Phase title');await page.waitForFunction(()=>document.title==='Phase title - Search - EchoSync')
+  })
+
+  await check('Phase 1: mid-song stall retries after four seconds and visibility resumes blocked autoplay',{},async page=>{
+    await installOfficialPlayerDouble(page.context(),{blockedIds:['unusedXXXX1']});await open(page)
+    await page.getByRole('button',{name:'Play Chaleya',exact:true}).first().click();await playing(page)
+    const at=Date.now();await page.evaluate(()=>{const p=window.__playerDouble.at(-1);p.time=105;p.status=3})
+    await page.waitForFunction(()=>{const p=window.__playerDouble.at(-1);return p.options.videoId==='goodXXXXXXX' && !p.muted && p.status===1 && p.time>=105},{timeout:10000})
+    assert.ok(Date.now()-at>=3900);assert.ok(Date.now()-at<7000)
+    await page.evaluate(()=>{const p=window.__playerDouble.at(-1);p.pauseVideo();p.options.events.onAutoplayBlocked()})
+    await page.waitForFunction(()=>navigator.mediaSession.playbackState==='paused')
+    await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
+    await page.waitForFunction(()=>window.__playerDouble.at(-1).status===1 && navigator.mediaSession.playbackState==='playing')
+    assert.equal(await page.locator('.es-toast-message').filter({hasText:/unavailable|blocked|error|failed/i}).count(),0)
+  })
+
 }

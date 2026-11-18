@@ -1,0 +1,70 @@
+{
+  "base": "http://127.0.0.1:4173",
+  "method": "Real catalog originals loaded into a local playlist; media/player/resolver unmocked. First advancing unmuted >=60s media; OS output muted.",
+  "rows": [
+    {
+      "width": 390,
+      "song": "Husn",
+      "recording": "Husn",
+      "artist": "Anuv Jain",
+      "videoId": "_deqdZmKzyg",
+      "path": "none",
+      "ms": null,
+      "errors": [
+        "No verified playback within 30s"
+      ],
+      "iframeFailures": [
+        {
+          "videoId": "_deqdZmKzyg",
+          "code": 150
+        }
+      ]
+    },
+    {
+      "width": 1440,
+      "song": "Husn",
+      "recording": "Husn",
+      "artist": "Anuv Jain",
+      "videoId": "_deqdZmKzyg",
+      "path": "none",
+      "ms": null,
+      "errors": [
+        "No verified playback within 30s"
+      ],
+      "iframeFailures": [
+        {
+          "videoId": "_deqdZmKzyg",
+          "code": 150
+        },
+        {
+          "videoId": "_deqdZmKzyg",
+          "code": 150
+        },
+        {
+          "videoId": "X6kIaczQTME",
+          "code": 150
+        },
+        {
+          "videoId": "0IIJxkDtkHY",
+          "code": 150
+        },
+        {
+          "videoId": "aFy3tn1R3WI",
+          "code": 150
+        },
+        {
+          "videoId": "-3KT1f7WZIo",
+          "code": 150
+        },
+        {
+          "videoId": "e_CC-F9sEWE",
+          "code": 150
+        },
+        {
+          "videoId": "KR2F083acVw",
+          "code": 150
+        }
+      ]
+    }
+  ]
+}

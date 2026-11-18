@@ -1,3 +1,4 @@
+import { useDocumentTitle } from './hooks/useDocumentTitle.js'
 import { makeLazySurface } from './components/shell/LazySurface.jsx'
 import { useCallback, useState, useEffect } from 'react'
 import { useEchoSyncController } from './hooks/useEchoSyncController.js'
@@ -297,6 +298,7 @@ export default function App() {
     notifications, markNotificationsRead, clearNotifications,
   } = useEchoSyncController()
 
+  const onRouteTitle=useDocumentTitle({track,isPlaying,view,room:displayRoom || activeRoom,artist:artistProfile,profile:userProfile,playlist:playlists.find(item=>item.id===(sharedPlaylistId || activePlaylistId)),searchQuery,searchOpen},view+':'+(artistProfile?.browseId || artistProfile?.slug || userProfile?.handle || sharedPlaylistId || activePlaylistId || ''))
   useEffect(() => { if (searchOpen) document.getElementById('canonical-search-input')?.focus() }, [searchOpen])
   const createPlaylist = useCallback(() => openCreatePlaylist(), [openCreatePlaylist])
   const openFullPlayer = useCallback(() => setFullPlayer(true), [setFullPlayer])
@@ -388,7 +390,7 @@ export default function App() {
             <ErrorBoundary resetKey={`${view}:${activeRoom?.id || ''}:${activePlaylistId || ''}`}>
               <div className="stage-scroll">
                 {view === 'artist' && artistProfile && (
-                  <ArtistProfileView
+                  <ArtistProfileView onTitle={onRouteTitle}
                     profile={artistProfile}
                     onOpenAlbum={openCatalogAlbum}
                     liked={likedSet}
@@ -402,7 +404,7 @@ export default function App() {
                 )}
 
                 {view === 'user' && userProfile && (
-                  <UserProfileView
+                  <UserProfileView onTitle={onRouteTitle}
                     profile={userProfile}
                     currentUser={currentUser}
                     members={memberIndex}
@@ -466,7 +468,7 @@ export default function App() {
               )}
 
               {(view === 'album' || view === 'watch') && <CatalogRouteView route={catalogRoute} onPlay={playSoloTrack} onLike={toggleLike} onQueue={queueSoloTrack} liked={likedSet} onOpenArtist={openArtistProfile}/>}
-              {view === 'playlist' && <PublicPlaylistView id={sharedPlaylistId} localPlaylist={playlists.find(item=>item.id===sharedPlaylistId)} library={library} onPlay={playSoloTrack} onLike={toggleLike} onQueue={queueSoloTrack} onOpenArtist={openArtistProfile} liked={likedSet} onSignIn={openProfile}/>}
+              {view === 'playlist' && <PublicPlaylistView onTitle={onRouteTitle} id={sharedPlaylistId} localPlaylist={playlists.find(item=>item.id===sharedPlaylistId)} library={library} onPlay={playSoloTrack} onLike={toggleLike} onQueue={queueSoloTrack} onOpenArtist={openArtistProfile} liked={likedSet} onSignIn={openProfile}/>}
               {view === 'library' && (
                 <LibraryView
                   searchTracks={searchEverything}
