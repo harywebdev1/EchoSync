@@ -1426,9 +1426,14 @@ export async function fetchWatchTrack(videoId) {
   return normalizeYtTracks(payload.songs)[0] || null
 }
 
+let lastCatalog
 export async function fetchSearchCatalog(query, { signal, filter } = {}) {
   const payload = await fetchYtmusic({ action:'search', q:query, limit:50, filter }, {signal})
-  return { songs:normalizeYtTracks(payload?.songs).filter(track => !track.duration || track.duration >= 60), artists:payload.artists || [], albums:payload.albums || [], playlists:payload.playlists || [], topResult:payload.topResult || null }
+  const songs = normalizeYtTracks(payload?.songs).filter(track => !track.duration || track.duration >= 60)
+  if (!filter && !signal?.aborted) {
+    lastCatalog = { query: query.trim().toLowerCase(), songs, at: Date.now() }
+  }
+  return { songs, artists:payload.artists || [], albums:payload.albums || [], playlists:payload.playlists || [], topResult:payload.topResult || null }
 }
 
 export async function fetchSearchSuggestions(query, signal) {
@@ -1446,6 +1451,9 @@ async function fetchYtAlternatives(track) {
 async function fetchYtSearch(query, limit = 40, options = {}) {
   const trimmed = safeText(query).slice(0, 200)
   if (!trimmed) return []
+  if (!options.fresh && limit <= 50 && lastCatalog?.query === trimmed.toLowerCase() && Date.now()-lastCatalog.at < 60000) {
+    return lastCatalog.songs.slice(0,limit)
+  }
   const cached = !options.fresh && cachedSearchEntry('ytmusic', trimmed, limit)
   if (cached) return cached
   try {

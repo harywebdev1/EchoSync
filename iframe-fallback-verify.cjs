@@ -226,6 +226,29 @@ module.exports=async function verifyIframeFallback({browser,check,open}){
     assert.equal(await page.locator('.es-toast-message').filter({hasText:/unavailable|blocked|error|failed/i}).count(),0)
   })
 
+  await check('Phase A: pause wins over pending native recovery', {}, async page => {
+    await installOfficialPlayerDouble(page.context())
+    await page.addInitScript(()=>{const library=JSON.parse(localStorage.getItem('echosync.library.v1'));library.chaleya.track={...library.chaleya.track,streamUrl:'https://aac.saavncdn.com/integrity/chaleya.wav?seconds=180',status:'ready'};localStorage.setItem('echosync.library.v1',JSON.stringify(library));localStorage.setItem('echosync_playlists_v1',JSON.stringify({integrity:[{id:'native403',name:'Native Recovery',visibility:'public',trackIds:['chaleya']}]}))})
+    let release
+    const pending = new Promise(resolve => { release = resolve })
+    await page.route('**/api/ytmusic?*', async route => {
+      if (new URL(route.request().url()).searchParams.get('action') !== 'alternatives') return route.fallback()
+      await pending
+      return route.fulfill({json:{songs:[{videoId:'topic000001',title:'Chaleya',artist:'Arijit Singh',duration:180,isAtv:true}]}})
+    })
+    await page.goto((process.env.ECHOSYNC_URL||'http://127.0.0.1:5173')+'/playlist/native403',{waitUntil:'domcontentloaded'});await page.locator('.public-playlist').waitFor();await page.getByRole('button',{name:'Play Chaleya',exact:true}).first().click()
+    await page.waitForFunction(()=>!document.querySelector('[data-testid=root-audio]').paused)
+    const lookup = page.waitForRequest(request=>request.url().includes('action=alternatives'))
+    await page.getByTestId('root-audio').evaluate(audio=>audio.dispatchEvent(new Event('error')))
+    await lookup
+    await page.locator('.dock-play').click()
+    const response = page.waitForResponse(result=>result.url().includes('action=alternatives'))
+    release()
+    await response
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+    assert.equal(await page.locator('.dock-play').getAttribute('aria-label'),'Play')
+    assert.equal(await page.evaluate(()=>window.__playerDouble.some(player=>player.status===1)),false)
+  })
   await check('ATV recovery: native failure at 1.5 seconds switches to a matched Topic ID at the same position',{},async page=>{
     await installOfficialPlayerDouble(page.context())
     await page.addInitScript(()=>{const library=JSON.parse(localStorage.getItem('echosync.library.v1'));library.chaleya.track={...library.chaleya.track,streamUrl:'https://aac.saavncdn.com/integrity/chaleya.wav?seconds=180',status:'ready'};localStorage.setItem('echosync.library.v1',JSON.stringify(library));localStorage.setItem('echosync_playlists_v1',JSON.stringify({integrity:[{id:'native403',name:'Native Recovery',visibility:'public',trackIds:['chaleya']}]}))})

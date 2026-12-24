@@ -29,6 +29,7 @@ function QueueBadge({ count }) {
 export const PlayerDock = memo(function PlayerDock({
   track,
   isPlaying,
+  playbackStopped,
   buffering,
   duration,
   liked,
@@ -74,7 +75,7 @@ export const PlayerDock = memo(function PlayerDock({
           <button type="button" className="dock-copy-title" onClick={onOpenFull}>
             <strong title={track?.title || 'Nothing playing'}>{track?.title || 'Nothing playing'}</strong>
           </button>
-          <ArtistLinks track={track} onOpenArtist={onOpenArtist} fallback="EchoSync" />
+          {playbackStopped ? <button className="text-btn" onClick={onTogglePlay}>Retry playback</button> : <ArtistLinks track={track} onOpenArtist={onOpenArtist} fallback="EchoSync" />}
         </div>
         <div className="dock-quick-actions">
           <button
@@ -108,7 +109,7 @@ export const PlayerDock = memo(function PlayerDock({
             <Shuffle />
           </button>
           <button className="icon-btn dock-skip" onClick={onPrev} aria-label="Previous track"><SkipBack /></button>
-          <button className="dock-play" onClick={onTogglePlay} aria-label={buffering ? 'Buffering' : isPlaying ? 'Pause' : 'Play'}>
+          <button className="dock-play" onClick={onTogglePlay} aria-label={playbackStopped ? 'Retry playback' : buffering ? 'Buffering' : isPlaying ? 'Pause' : 'Play'}>
             {buffering ? <RefreshCw className="spin" /> : isPlaying ? <Pause /> : <Play />}
           </button>
           <button className="icon-btn dock-skip" onClick={onNext} aria-label="Next track"><SkipForward /></button>

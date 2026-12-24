@@ -256,9 +256,18 @@ create or replace function public.echosync_directory_changed() returns trigger l
  perform realtime.send(jsonb_build_object('_server',true,'type','directory-changed'),'event','echosync:directory',true);return null;end$$;
 do $$declare t text;begin foreach t in array array['profiles','playlists','rooms'] loop execute format('drop trigger if exists echosync_directory on public.%I',t);execute format('create trigger echosync_directory after insert or update or delete on public.%I for each statement execute function public.echosync_directory_changed()',t);end loop;end$$;
 
-insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('voice-notes','voice-notes',true,10485760,array['audio/webm','audio/ogg','audio/mp4','audio/wav','audio/mpeg']) on conflict(id) do update set public=true,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('voice-notes','voice-notes',false,10485760,array['audio/webm','audio/ogg','audio/mp4','audio/wav','audio/mpeg']) on conflict(id) do update set public=false,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
+update storage.buckets set public=false where id='voice-notes';
 drop policy if exists voice_notes_read on storage.objects;
-create policy voice_notes_read on storage.objects for select to anon,authenticated using(bucket_id='voice-notes');
+-- The messages SELECT policy also applies to this subquery.
+create policy voice_notes_read on storage.objects for select to anon, authenticated
+using (bucket_id='voice-notes' and exists (
+  select 1 from public.messages m
+  where m.kind='voice'
+    and split_part(m.voice_url,'/storage/v1/object/public/voice-notes/',2)=storage.objects.name
+    and ((m.context_type='lounge' and m.created_at >= now()-interval '24 hours')
+      or (m.context_type='room' and public.echosync_member(m.context_id)))
+));
 drop policy if exists voice_notes_insert on storage.objects;
 create policy voice_notes_insert on storage.objects for insert to authenticated with check(bucket_id='voice-notes' and (storage.foldername(name))[1]=auth.uid()::text);
 drop policy if exists voice_notes_delete on storage.objects;

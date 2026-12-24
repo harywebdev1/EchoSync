@@ -168,6 +168,7 @@ export default function App() {
     requestEditRoom,
     findFullVersion,
     lockToast,
+    playbackStopped,
     togglePlay,
     nextTrack,
     previousTrack,
@@ -553,7 +554,7 @@ export default function App() {
                 track={track}
                 inRoom={roomPlaybackActive}
                 isPlaying={isPlaying}
-                buffering={buffering || streamRecovering}
+                playbackStopped={playbackStopped} buffering={buffering || streamRecovering}
                 duration={duration}
                 liked={likedSet}
                 volume={volume}
@@ -582,7 +583,7 @@ export default function App() {
             <MobileMiniPlayer onNext={nextTrack}
               track={track}
               isPlaying={isPlaying}
-              buffering={buffering || streamRecovering}
+              playbackStopped={playbackStopped} buffering={buffering || streamRecovering}
               duration={duration}
               liked={likedSet}
               onTogglePlay={togglePlay}
@@ -736,7 +737,6 @@ export default function App() {
             onQueue={queueSearchTrack}
             onPrefetch={prefetchTrack}
             onAddToPlaylist={requestAddToPlaylist}
-            onSearch={searchEverything}
             catalog={library}
             suggestions={searchSuggestions}
             recentSearches={recentSearches}
@@ -763,7 +763,7 @@ export default function App() {
             track={track}
             queue={queue}
             isPlaying={isPlaying}
-            buffering={buffering || streamRecovering}
+            playbackStopped={playbackStopped} buffering={buffering || streamRecovering}
             duration={duration}
             volume={volume}
             muted={muted}

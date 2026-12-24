@@ -5,6 +5,7 @@ import { Avatar } from '../Avatar'
 
 export function LeaveRoomModal({ prompt, room, members = {}, onClose, onAssignLeave, onKeepBackground }) {
   const candidates = (prompt?.members || []).filter(Boolean)
+  const isAdmin = Boolean(prompt?.isAdmin)
   const [assignee, setAssignee] = useState(candidates[0] || '')
 
   return (
@@ -18,9 +19,11 @@ export function LeaveRoomModal({ prompt, room, members = {}, onClose, onAssignLe
       </div>
       <div className="modal-body">
         <p className="leave-handover-copy">
-          You are the Admin of this room. Pick someone to keep the queue moving before you leave —
-          the room stays saved and you can rejoin as Admin anytime.
+          {isAdmin
+            ? 'You are the Admin of this room. Pick someone to keep the queue moving before you leave — the room stays saved and you can rejoin as Admin anytime.'
+            : 'You will leave this room while everyone else keeps listening. Keep it in the background to come straight back.'}
         </p>
+        {isAdmin && (
         <div className="leave-handover-list">
           {candidates.map((id) => {
             const member = members[id] || {}
@@ -46,6 +49,7 @@ export function LeaveRoomModal({ prompt, room, members = {}, onClose, onAssignLe
             )
           })}
         </div>
+        )}
         <div className="leave-handover-actions"><button type="button" className="primary-btn" onClick={onKeepBackground}>Keep Room in Background</button>
           <button type="button" className="text-btn" onClick={onClose}>Stay in room</button>
           <button

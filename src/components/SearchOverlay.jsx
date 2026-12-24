@@ -28,7 +28,6 @@ export function SearchOverlay({
   onQueue,
   onPrefetch,
   onAddToPlaylist,
-  onSearch,
   catalog = {},
   suggestions = [],
   recentSearches = [],
@@ -63,12 +62,12 @@ export function SearchOverlay({
   const [activeSuggestion,setActiveSuggestion]=useState(-1)
   const [liveSuggestions,setLiveSuggestions]=useState([])
   const [entities,setEntities]=useState({artists:[],albums:[],playlists:[],topResult:null})
-  const callbacks=useRef({onSearch,onSearchCommit});callbacks.current={onSearch,onSearchCommit}
+  const callbacks=useRef({onSearchCommit});callbacks.current={onSearchCommit}
   const recent=recentSearches.filter(value=>value && (!query.trim() || value.toLowerCase().includes(query.toLowerCase().trim()))).slice(0,6)
   const choices=[...recent.map(value=>({value,recent:true})),...liveSuggestions.filter(value=>!recent.includes(value)).map(value=>({value,recent:false}))]
   const runQuery=value=>{
     const next=String(value || '').trim();if(!next)return
-    setQuery(next);setSubmittedQuery(next);setEditing(false);setActiveSuggestion(-1)
+    setFilter('All');setQuery(next);setSubmittedQuery(next);setEditing(false);setActiveSuggestion(-1)
     if(next===submittedQuery)setRetry(value=>value+1)
   }
   useEffect(()=>{if(query.trim()!==submittedQuery)setEditing(true);setActiveSuggestion(-1)},[query])
@@ -97,15 +96,13 @@ export function SearchOverlay({
     if(!submittedQuery || editing)return
     let cancelled=false;const controller=new AbortController()
     setStatus('loading');setResults([]);setEntities({artists:[],albums:[],playlists:[],topResult:null})
-    callbacks.current.onSearchCommit?.(submittedQuery)
     ;(async()=>{
-      if(filter==='All'){
-        const tracks=await callbacks.current.onSearch(submittedQuery,{signal:controller.signal,retry:retry>0})
-        if(cancelled)return
-        setResults(tracks);setStatus('ready')
-      }
       const data=await fetchSearchCatalog(submittedQuery,{signal:controller.signal,filter:filter==='All'?undefined:filter.toLowerCase()})
-      if(!cancelled){setEntities(data);if(data.songs.length || filter!=='All')setResults(data.songs);setStatus('ready')}
+      if (cancelled) return
+      setEntities(data)
+      setResults(data.songs)
+      setStatus('ready')
+      if (filter === 'All') callbacks.current.onSearchCommit?.(submittedQuery)
     })().catch(()=>{if(!cancelled)setStatus('error')})
     return()=>{cancelled=true;controller.abort()}
   },[submittedQuery,editing,filter,retry])
@@ -181,6 +178,8 @@ export function SearchOverlay({
     place(); window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
   }, [])
+  const counts = { Songs: visibleResults.length, Artists: artistCards.length, Albums: entities.albums.length, Playlists: entities.playlists.length }
+  const empty = filter === 'All' ? !entities.topResult && !Object.values(counts).some(Boolean) : !counts[filter]
   const entityHero=filter==='All' && entities.topResult?.kind!=='song' ? entities.topResult : null
   const playEntity=async radio=>{
     try{
@@ -213,7 +212,7 @@ export function SearchOverlay({
             <div className="search-loading"><span className="spinner" /> Searching the catalogue...</div>
           )}
 
-          {status === 'ready' && visibleResults.length === 0 && (
+          {status === 'ready' && empty && (
             <div className="no-results">
               <span>No results for "{query}".</span>
             </div>

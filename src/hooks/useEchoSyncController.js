@@ -1765,7 +1765,7 @@ export function useEchoSyncController() {
   function requestLeaveRoom() {
     if (!activeRoom) return
     const others = role === 'admin' ? activeRoom.members.filter(id => id !== currentUserId) : []
-    setLeavePrompt({ roomId:activeRoom.id, members:others })
+    setLeavePrompt({ roomId:activeRoom.id, members:others, isAdmin:role === 'admin' })
   }
   function keepRoomInBackground() {
     setLeavePrompt(null); setFullPlayer(false); setView('home'); viewRef.current='home'; writeRoute('/')
@@ -1852,6 +1852,10 @@ export function useEchoSyncController() {
     const sender = message.userName || member?.name || member?.handle || 'Someone'
     const rawText = message.type === 'voice' ? '🎙️ Voice note' : String(message.text || 'New message')
     const text = rawText.replace(/\s+/g, ' ').trim().slice(0, 74)
+    // The unread badge and the interactive toast belong to a closed chat only;
+    // a message that lands while the drawer is open must stay silent.
+    const readingRoom = roomId === activeRoomRef.current && chatOpenRef.current && !document.hidden
+    if (readingRoom) return
     if (roomId === activeRoomRef.current) showToast({title:'@' + (message.authorHandle || member?.handle || sender), subtitle:text, category:'chat', action:{label:'Open Chat',onClick:()=>openRoomChat()}})
     setUnreadRoomCounts((previous) => ({
       ...previous,
@@ -2452,6 +2456,7 @@ export function useEchoSyncController() {
     beginPlayback,
     ensurePlayable,
     playIndex,
+    playbackStopped,
     togglePlay,
     nextTrack,
     previousTrack,
@@ -3199,7 +3204,7 @@ export function useEchoSyncController() {
       { type: 'library' },
       'Log in to open your library and saved playlists.',
     )) return
-    if (viewRef.current === 'room' && nextView === 'home') { requestLeaveRoom(); return }
+    if (activeRoomRef.current && nextView === 'home' && viewRef.current !== 'home') { requestLeaveRoom(); return }
     if (nextView === 'room' && activeRoomRef.current) {
       if (viewRef.current !== 'room') resumeRoomOnEntry(activeRoomRef.current)
       setFullPlayer(false)
@@ -3489,6 +3494,7 @@ export function useEchoSyncController() {
     requestEditRoom,
     findFullVersion,
     lockToast,
+    playbackStopped,
     togglePlay,
     nextTrack,
     previousTrack,

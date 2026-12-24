@@ -25,7 +25,7 @@ import {
 } from '../lib/appServices.js'
 import { playbackProgressStore, setLiveTelemetry } from '../state/playbackStore'
 import { preloadQueueWindow, preloadCandidateAt, getPreloadedTrack, evictPreloadedTrack } from '../services/preloadManager'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMediaSession, publishMediaSessionPosition } from './useMediaSession.js'
 
 const GUEST_PREVIEW_SECONDS = 30
@@ -170,6 +170,16 @@ export function usePlaybackEngine({
   const resumeOnVisibleRef = useRef(false)
   const blockedVideoIdsRef = useRef(new Set())
   const failedTrackIdsRef = useRef(new Set())
+  const [stoppedId,setStoppedId] = useState(null)
+  const recoveryGeneration = useRef(0)
+  function invalidateRecovery() {
+    recoveryGeneration.current++
+    if (recoveryRef.current.active) {
+      setBuffering(false)
+      setStreamRecovering(false)
+    }
+    recoveryRef.current.active = false
+  }
   const skippingTrackRef = useRef(null)
   useEffect(()=>{skippingTrackRef.current=null},[track?.id])
   function advanceToNextTrack(failedId) {
@@ -191,6 +201,7 @@ export function usePlaybackEngine({
         return
       }
     }
+    if (isPlayingRef.current) setStoppedId(failedId)
     audioRef.current?.pause();youtubeRef.current?.pauseVideo()
     setIsPlaying(false);isPlayingRef.current=false
     if(roomId && owner){setRoomClock({isPlaying:false});announce({isPlaying:false})}
@@ -632,14 +643,19 @@ export function usePlaybackEngine({
     showToast('Queue shuffled')
   }
 
-  function reorderSoloQueue(index, direction) {
+  function reorderSoloQueue(index, direction, swap = false) {
     if (inRoom) return
     const activeIds = shuffleEnabled ? soloPlaybackIds : soloQueue
     const target = index + direction
     if (index < 0 || index >= activeIds.length || target < 0 || target >= activeIds.length) return
     const nextActive = [...activeIds]
-    const [moved] = nextActive.splice(index, 1)
-    nextActive.splice(target, 0, moved)
+    if (swap) {
+      nextActive[index] = activeIds[target]
+      nextActive[target] = activeIds[index]
+    } else {
+      const [moved] = nextActive.splice(index, 1)
+      nextActive.splice(target, 0, moved)
+    }
     if (shuffleEnabled) {
       setSoloPlayOrder(nextActive)
       soloPlayOrderRef.current = nextActive
@@ -730,6 +746,8 @@ export function usePlaybackEngine({
   }
 
   function beginPlayback(key, ids, index, candidate) {
+    invalidateRecovery()
+    setStoppedId(null)
     const previousTrack = track
     const elapsed = Number(progressRef.current) || 0
     const sameTrack = Boolean(candidate?.id && previousTrack?.id === candidate.id)
@@ -982,7 +1000,7 @@ export function usePlaybackEngine({
     } catch {
       const fallback = await iframeCandidate(candidate,0,!options.preload)
       if (fallback) return fallback
-      if (queueIdsRef.current[currentIndexRef.current] === candidate.id) advanceToNextTrack(candidate.id)
+      if (!options.preload && queueIdsRef.current[currentIndexRef.current] === candidate.id) advanceToNextTrack(candidate.id)
       if (!options.preload) setLibrary((previous) => ({
         ...previous,
         [candidate.id]: {
@@ -1114,6 +1132,18 @@ export function usePlaybackEngine({
       lockToast()
       return
     }
+    invalidateRecovery()
+    if (stoppedId && stoppedId === track?.id) {
+      retryRef.current = {id:null}
+      skippingTrackRef.current = null
+      failedTrackIdsRef.current.clear()
+      setStoppedId(null)
+      const savedPosition = getPlaybackTime() || progressRef.current
+      if (frameActive) {
+        pendingSeekRef.current = savedPosition
+        setRecoverySignal(value => value + 1)
+      }
+    }
     if (!queueIds.length) {
       showToast('Add a song to start listening.')
       return
@@ -1141,7 +1171,8 @@ export function usePlaybackEngine({
       skippingTrackRef.current=null;failedTrackIdsRef.current.delete(track.id)
       const candidateId=track.id
       const playable = await ensurePlayable(track)
-      if (!playable || queueIdsRef.current[currentIndexRef.current]!==candidateId || !isPlayingRef.current) return
+      if (queueIdsRef.current[currentIndexRef.current]!==candidateId || !isPlayingRef.current) return
+      if (!playable) return advanceToNextTrack(candidateId)
       startPlaybackAt(currentIndexRef.current, playable)
       return
     }
@@ -1203,6 +1234,7 @@ export function usePlaybackEngine({
   }
 
   function seekTo(seconds) {
+    if (canControl) invalidateRecovery()
     if (!canControl) {
       lockToast()
       return
@@ -1498,19 +1530,38 @@ export function usePlaybackEngine({
     const current=libraryRef.current[track?.id] || track
     if(!current?.id || current.id==='empty' || recoveryRef.current.active)return false
     const resumeTime=roomPlaybackActive?roomClockTime():Math.max(0,Number(options.resumeTime)||getPlaybackTime()||progressRef.current||0)
+    const generation = ++recoveryGeneration.current
+    const requestedPlaying = isPlayingRef.current
+    const currentRequest = () => generation === recoveryGeneration.current && requestedPlaying === isPlayingRef.current &&
+      queueIdsRef.current[currentIndexRef.current] === current.id && !sleepPausedRef.current
     const wasPlaying=options.wasPlaying===undefined?isPlayingRef.current:Boolean(options.wasPlaying)
     recoveryRef.current={id:current.id,at:Date.now(),active:true}
     clearStallTimer();clearAdvanceCheck()
     try{
-      const resolved=await iframeCandidate(current,resumeTime) || await ensurePlayable({...current,streamUrl:null,status:'pending'},{forceRefresh:true,fast:true})
+      let resolved = await iframeCandidate(current,resumeTime,false,reason==='native')
+      if (!currentRequest()) return false
+      if (!resolved) resolved = await ensurePlayable({...current,streamUrl:null,status:'pending'},{forceRefresh:true,fast:true,preload:true})
+      if (!currentRequest()) return false
+      if (resolved) {
+        libraryRef.current = {...libraryRef.current,[current.id]:resolved}
+        setLibrary(previous=>({...previous,[current.id]:resolved}))
+      }
       if(queueIdsRef.current[currentIndexRef.current]!==current.id || sleepPausedRef.current)return false
       if(!resolved){advanceToNextTrack(current.id);return false}
       pendingSeekRef.current=resumeTime;updatePlaybackProgress(resumeTime)
       setSeekSignal(value=>value+1);setDuration(resolved.duration||current.duration||0)
       isPlayingRef.current=wasPlaying;setIsPlaying(wasPlaying)
       return true
-    }catch{advanceToNextTrack(current.id);return false}
-    finally{recoveryRef.current.active=false;setBuffering(false);setStreamRecovering(false)}
+    } catch {
+      if (currentRequest()) advanceToNextTrack(current.id)
+      return false
+    } finally {
+      if (generation === recoveryGeneration.current) {
+        recoveryRef.current.active = false
+        setBuffering(false)
+        setStreamRecovering(false)
+      }
+    }
   }
 
   function handleAudioError() {
@@ -1522,7 +1573,7 @@ export function usePlaybackEngine({
     if (resumeAttemptRef.current.directRetry) return
     if (!loadedUrlRef.current) return
     const resumeTime=roomPlaybackActive?roomClockTime():Math.max(getPlaybackTime(),progressRef.current)
-    iframeCandidate(libraryRef.current[track?.id] || track,resumeTime,true,true).then(fallback => { if (!fallback) advanceToNextTrack(track.id) }).catch(()=>advanceToNextTrack(track.id))
+    void recoverCurrentStream('native', {resumeTime})
   }
 
   function acceptJoin() {
@@ -2073,7 +2124,7 @@ export function usePlaybackEngine({
             fast: true,
             force: true,
           })
-          if (!recovered) setIsPlaying(false)
+          if (!recovered && attemptId === playAttemptIdRef.current) setIsPlaying(false)
           return
         }
         const played = await safeAudioPlay(audio, attemptId)
@@ -2229,6 +2280,7 @@ export function usePlaybackEngine({
     ensurePlayable,
     playIndex,
     startPlaybackAt,
+    playbackStopped: Boolean(stoppedId && stoppedId === track?.id && !isPlaying),
     togglePlay,
     nextTrack,
     previousTrack,

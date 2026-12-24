@@ -99,6 +99,18 @@ export function ChatDrawer({
   const finishingRef = useRef(false)
   const recordFailedRef = useRef(false)
   const typingMember = typingMemberId ? members[typingMemberId] : null
+  // A second grey tick means a peer is actually around (cloud presence or a
+  // local tab), not just named on the member list. Blue ticks still require a
+  // real CHAT_READ watermark from that peer.
+  const peerOnline = room.members.some((id) => (
+    id !== currentUser?.id && Boolean(members[id]) && (members[id].online || !members[id].cloud)
+  ))
+  const deliveredIds = useRef(new Set())
+  useEffect(() => {
+    if (peerOnline) {
+      for (const message of messages) deliveredIds.current.add(message.id)
+    }
+  }, [peerOnline, messages])
   const mentionMatches = mention
     ? room.members
       .map((id) => members[id])
@@ -451,7 +463,7 @@ export function ChatDrawer({
                       )}
                       <span className="bubble-meta">
                         {message.time}
-                        {mine && (()=>{ const seen=Math.max(0,...Object.entries(social.readReceipts?.[room.id] || {}).filter(([id])=>id!==currentUser?.id).map(([,at])=>at)); const read=Number(message.createdAt)>0 && Number(message.createdAt)<=seen;return <span aria-label={read?'Seen':room.members.length>1?'Delivered':'Sent'} style={{color:read?'#38bdf8':'#94a3b8'}}>{room.members.length>1 || read ? <CheckCheck style={{color:'inherit'}}/> : <Check style={{color:'inherit'}}/>}</span> })()}
+                        {mine && (()=>{ const seen=Math.max(0,...Object.entries(social.readReceipts?.[room.id] || {}).filter(([id])=>id!==currentUser?.id).map(([,at])=>at)); const read=Number(message.createdAt)>0 && Number(message.createdAt)<=seen;const delivered=peerOnline||read||deliveredIds.current.has(message.id);return <span aria-label={read?'Seen':delivered?'Delivered':'Sent'} style={{color:read?'#38bdf8':'#94a3b8'}}>{delivered ? <CheckCheck style={{color:'inherit'}}/> : <Check style={{color:'inherit'}}/>}</span> })()}
                       </span>
                           <button className="message-chevron" aria-label="Message options" aria-haspopup="menu" aria-expanded={menuFor?.id === message.id} onClick={event=>setMenuFor(menuFor?.id===message.id?null:{id:message.id,anchor:event.currentTarget})}>⌄</button>
                       {menuFor?.id === message.id && <MessageContextMenu anchor={menuFor.anchor} onClose={()=>setMenuFor(null)} onReply={()=>onReply(message)} onProfile={()=>social.openProfile(author.id)} onPlay={message.track ? ()=>social.play(message.track) : undefined} onDelete={canDelete ? ()=>onDeleteMessage(message.id) : undefined} onReact={emoji=>onReact(message.id,emoji)} />}

@@ -14,6 +14,7 @@ import { usePlaybackProgress } from '../state/playbackStore'
 export function MobileMiniPlayer({
   track,
   isPlaying,
+  playbackStopped,
   buffering,
   duration,
   liked,
@@ -32,13 +33,13 @@ export function MobileMiniPlayer({
       </button>
       <button type="button" className="mini-copy" aria-label={`Open full player for ${track.title || 'current track'}`} onClick={onOpenFull}>
         <strong>{track.title || 'Nothing playing'}</strong>
-        <span>{track.artist || 'EchoSync'}</span>
+        <span>{playbackStopped ? 'Playback paused · Retry' : track.artist || 'EchoSync'}</span>
       </button>
       <button
         type="button"
         className="mini-play"
         onClick={onTogglePlay}
-        aria-label={buffering ? 'Buffering' : isPlaying ? 'Pause' : 'Play'}
+        aria-label={playbackStopped ? 'Retry playback' : buffering ? 'Buffering' : isPlaying ? 'Pause' : 'Play'}
       >
         {buffering ? <RefreshCw className="spin" /> : isPlaying ? <Pause /> : <Play />}
       </button>
