@@ -1,6 +1,8 @@
+import {LazyMotion,MotionConfig} from 'framer-motion'
+import {StageScroll} from './components/shell/StageScroll'
 import { useDocumentTitle } from './hooks/useDocumentTitle.js'
 import { makeLazySurface } from './components/shell/LazySurface.jsx'
-import { useCallback, useState, useEffect } from 'react'
+import { useRef, useCallback, useState, useEffect } from 'react'
 import { useEchoSyncController } from './hooks/useEchoSyncController.js'
 import { SocialContext } from './components/social/SocialContext.jsx'
 import { ArtworkContext } from './components/Cover'
@@ -67,6 +69,7 @@ async function requestStartupPermissions() {
   }
 }
 
+const motionFeatures=()=>import('./components/shell/motionFeatures').then(module=>module.default)
 export default function App() {
   useEffect(()=>{
     const preload=()=>{import('./services/youtubePlayer.js').then(module=>module.warmYouTubeApi()).catch(()=>{});SearchOverlay.preload();AuthModal.preload();RoomsView.preload();PublicLoungeDrawer.preload()}
@@ -302,6 +305,56 @@ export default function App() {
   const onRouteTitle=useDocumentTitle({track,isPlaying,view,room:displayRoom || activeRoom,artist:artistProfile,profile:userProfile,playlist:playlists.find(item=>item.id===(sharedPlaylistId || activePlaylistId)),searchQuery,searchOpen},view+':'+(artistProfile?.browseId || artistProfile?.slug || userProfile?.handle || sharedPlaylistId || activePlaylistId || ''))
   useEffect(() => { if (searchOpen) document.getElementById('canonical-search-input')?.focus() }, [searchOpen])
   const createPlaylist = useCallback(() => openCreatePlaylist(), [openCreatePlaylist])
+  useEffect(()=>{
+    const viewport=window.visualViewport
+    if(!viewport)return
+    const resize=()=>{
+      const style=document.documentElement.style
+      style.setProperty('--visible-height',viewport.height+'px')
+      style.setProperty('--visible-top',viewport.offsetTop+'px')
+    }
+    resize()
+    viewport.addEventListener('resize',resize)
+    viewport.addEventListener('scroll',resize)
+    return ()=>{
+      viewport.removeEventListener('resize',resize)
+      viewport.removeEventListener('scroll',resize)
+    }
+  },[])
+  const [pinned, setPinned] = useState(false)
+  const [preview, setPreview] = useState(false)
+  const menuTimer = useRef()
+  const previewMenu = (event) => {
+    if (event.pointerType !== 'mouse' || !matchMedia('(min-width:961px)').matches) return
+    clearTimeout(menuTimer.current)
+    setPreview(true)
+  }
+  const hideMenu = () => {
+    clearTimeout(menuTimer.current)
+    menuTimer.current = setTimeout(() => setPreview(false), 160)
+  }
+  const minimizeMenu = () => {
+    clearTimeout(menuTimer.current)
+    setPinned(false)
+    setPreview(false)
+    setSidebarOpen(false)
+  }
+  useEffect(() => {
+    const desktop = matchMedia('(min-width:961px)')
+    const reset = () => { setPreview(false); setPinned(false); setSidebarOpen(false) }
+    desktop.addEventListener('change', reset)
+    return () => { clearTimeout(menuTimer.current); desktop.removeEventListener('change', reset) }
+  }, [setSidebarOpen])
+  const presentTrack = (play) => (item, ...args) => {
+    const result = play(item, ...args)
+    if (item?.id && !inRoom) {
+      if (searchOpen) closeSearchExperience()
+      if (matchMedia('(max-width:960px)').matches) setFullPlayer(true)
+      else FullPlayer.preload()
+    }
+    return result
+  }
+  const playSelection = presentTrack(playSoloTrack)
   const openFullPlayer = useCallback(() => setFullPlayer(true), [setFullPlayer])
   const toggleMute = useCallback(() => setMuted(value => !value), [setMuted])
   const closeQueue = useCallback(() => setQueueOpen(false), [setQueueOpen])
@@ -309,7 +362,7 @@ export default function App() {
   return (
     <ArtworkContext.Provider value={artworkContextValue}>
     <MembersContext.Provider value={memberIndex}>
-    <SocialContext.Provider value={social}>
+    <SocialContext.Provider value={social}><MotionConfig reducedMotion="user"><LazyMotion features={motionFeatures}>
       <div className="app" style={rootStyle}>
         <div className="ambient" />
         <AudioRootContainer
@@ -325,7 +378,7 @@ export default function App() {
           onError={handleAudioError}
         />
 
-        <div className={`shell ${shellDrawerOpen ? '' : 'chat-collapsed'}`}>
+        <div data-pinned={pinned} className={`shell ${shellDrawerOpen ? '' : 'chat-collapsed'}`}>
           <Sidebar
             room={displayRoom}
             rooms={rooms}
@@ -352,7 +405,10 @@ export default function App() {
             unreadLoungeCount={loungeUnreadCount}
             latestLoungePreview={latestLoungePreview}
             onOpenLounge={openLounge}
-            mobileOpen={sidebarOpen}
+            mobileOpen={sidebarOpen || pinned || preview}
+            onMinimize={minimizeMenu}
+            onPreview={previewMenu}
+            onPreviewEnd={hideMenu}
             onMobileClose={() => setSidebarOpen(false)}
           />
 
@@ -368,7 +424,7 @@ export default function App() {
                 <AudioLines size={16} />
               </button>
             )}
-            <StageBar notifications={notifications} onReadNotifications={markNotificationsRead} onClearNotifications={clearNotifications} searchQuery={searchQuery} onSearchQuery={setSearchQuery} searchOpen={searchOpen}
+            <StageBar onNavigate={navigateView} notifications={notifications} onReadNotifications={markNotificationsRead} onClearNotifications={clearNotifications} searchQuery={searchQuery} onSearchQuery={setSearchQuery} searchOpen={searchOpen}
               room={displayRoom}
               view={view}
               inRoom={roomPlaybackActive}
@@ -382,14 +438,15 @@ export default function App() {
               onHome={() => navigateView('home')}
               onLogin={() => openAuth('signin')}
               onSignUp={() => openAuth('signup')}
-              onOpenSidebar={() => setSidebarOpen(true)}
+              onPreview={previewMenu} onPreviewEnd={hideMenu} pinned={pinned}
+              onOpenSidebar={() => matchMedia('(min-width:961px)').matches ? (pinned ? minimizeMenu() : setPinned(true)) : setSidebarOpen(true)}
               loungeOpen={loungeOpen}
               unreadLoungeCount={loungeUnreadCount}
               onToggleLounge={() => (loungeOpen ? closeLounge() : openLounge())}
             />
 
             <ErrorBoundary resetKey={`${view}:${activeRoom?.id || ''}:${activePlaylistId || ''}`}>
-              <div className="stage-scroll">
+              <StageScroll view={view}>
                 {view === 'artist' && artistProfile && (
                   <ArtistProfileView onTitle={onRouteTitle}
                     profile={artistProfile}
@@ -397,7 +454,7 @@ export default function App() {
                     liked={likedSet}
                     onBack={profileBack}
                     onOpenArtist={openArtistProfile}
-                    onPlay={playSoloTrack}
+                    onPlay={playSelection}
                     onQueue={queueSoloTrack}
                     onLike={toggleLike}
                     showToast={showToast}
@@ -417,7 +474,7 @@ export default function App() {
                     track={track}
                     profileFor={social.profileFor}
                     onBack={profileBack}
-                    onPlay={playSoloTrack}
+                    onPlay={playSelection}
                     onQueue={queueSoloTrack}
                     onLike={toggleLike}
                     onJoinRoom={joinRoom}
@@ -429,7 +486,7 @@ export default function App() {
                 )}
 
                 {view === 'home' && (
-                <HomeView dynamicCatalogTracks={dynamicCatalogTracks} onQueue={queueSoloTrack} onStartRadio={startTasteRadio}
+                <HomeView onNavigate={navigateView} onBrowse={openSearchExperience} dynamicCatalogTracks={dynamicCatalogTracks} onQueue={queueSoloTrack} onStartRadio={presentTrack(startTasteRadio)}
                   currentUser={currentUser}
                   library={library}
                   liked={likedSet}
@@ -440,7 +497,7 @@ export default function App() {
                   tasteProfile={tasteProfile}
                   onRefreshDaily={refreshDailyFeed}
                   roomCount={rooms.length}
-                  onPlayTrack={playSoloTrack}
+                  onPlayTrack={playSelection}
                   onOpenArtist={openArtistProfile}
                   onPrefetch={prefetchTrack}
                   onPlayPlaylist={playPlaylist}
@@ -455,7 +512,7 @@ export default function App() {
               )}
 
               {view === 'rooms' && (
-                <RoomsView
+                <RoomsView onOpenLounge={openLounge}
                   rooms={rooms}
                   library={library}
                   currentUser={currentUser}
@@ -468,8 +525,8 @@ export default function App() {
                 />
               )}
 
-              {(view === 'album' || view === 'watch') && <CatalogRouteView route={catalogRoute} onPlay={playSoloTrack} onLike={toggleLike} onQueue={queueSoloTrack} liked={likedSet} onOpenArtist={openArtistProfile}/>}
-              {view === 'playlist' && <PublicPlaylistView onTitle={onRouteTitle} id={sharedPlaylistId} localPlaylist={playlists.find(item=>item.id===sharedPlaylistId)} library={library} onPlay={playSoloTrack} onLike={toggleLike} onQueue={queueSoloTrack} onOpenArtist={openArtistProfile} liked={likedSet} onSignIn={openProfile}/>}
+              {(view === 'album' || view === 'watch') && <CatalogRouteView route={catalogRoute} onPlay={playSelection} onLike={toggleLike} onQueue={queueSoloTrack} liked={likedSet} onOpenArtist={openArtistProfile}/>}
+              {view === 'playlist' && <PublicPlaylistView onTitle={onRouteTitle} id={sharedPlaylistId} localPlaylist={playlists.find(item=>item.id===sharedPlaylistId)} library={library} onPlay={playSelection} onLike={toggleLike} onQueue={queueSoloTrack} onOpenArtist={openArtistProfile} liked={likedSet} onSignIn={openProfile}/>}
               {view === 'library' && (
                 <LibraryView
                   searchTracks={searchEverything}
@@ -480,7 +537,7 @@ export default function App() {
                   currentUser={currentUser}
                   activePlaylistId={activePlaylistId}
                   onSelectPlaylist={setActivePlaylistId}
-                  onPlay={playSoloTrack}
+                  onPlay={playSelection}
                   onOpenArtist={openArtistProfile}
                   onLike={toggleLike}
                   onAddToPlaylist={requestAddToPlaylist}
@@ -546,7 +603,7 @@ export default function App() {
                   onImportPlaylist={importPlaylistToRoom}
                 />
               )}
-              </div>
+              </StageScroll>
             </ErrorBoundary>
 
             <ErrorBoundary resetKey="player-dock">
@@ -580,7 +637,7 @@ export default function App() {
               />
             </ErrorBoundary>
 
-            <MobileMiniPlayer onNext={nextTrack}
+            <MobileMiniPlayer onPrev={previousTrack} onNext={nextTrack}
               track={track}
               isPlaying={isPlaying}
               playbackStopped={playbackStopped} buffering={buffering || streamRecovering}
@@ -590,16 +647,14 @@ export default function App() {
               onLike={toggleLike}
               onOpenFull={openFullPlayer}
             />
-            <MobileBottomBar onAccount={() => currentUser ? openUserChannel(currentUser) : openProfile()}
+            <MobileBottomBar onMenu={()=>setSidebarOpen(true)} onAccount={() => currentUser ? openUserChannel(currentUser) : openProfile()}
               view={view}
               inRoom={roomPlaybackActive}
               chatOpen={chatOpen}
               loungeOpen={loungeOpen}
               unreadLoungeCount={loungeUnreadCount}
               unreadRoomCount={activeRoomUnread}
-              likedCount={likedSet.length}
               onNavigate={navigateView}
-              onSearch={openSearchExperience}
               onLounge={openLounge}
               onChat={()=>setChatOpen(value=>!value)}
             />
@@ -732,8 +787,8 @@ export default function App() {
             onOpenArtist={openArtistProfile}
             onOpenAlbum={openCatalogAlbum}
             onOpenPlaylist={openCatalogPlaylist}
-            onRadio={startTasteRadio}
-            onPlay={playSearchTrack}
+            onRadio={presentTrack(startTasteRadio)}
+            onPlay={presentTrack(playSearchTrack)}
             onQueue={queueSearchTrack}
             onPrefetch={prefetchTrack}
             onAddToPlaylist={requestAddToPlaylist}
@@ -933,7 +988,7 @@ export default function App() {
           />
         </ToastViewport>
       </div>
-    </SocialContext.Provider>
+    </LazyMotion></MotionConfig></SocialContext.Provider>
     </MembersContext.Provider>
     </ArtworkContext.Provider>
   )

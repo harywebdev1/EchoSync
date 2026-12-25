@@ -1,6 +1,24 @@
+import {RailButton} from './RailButton'
+import { ActivityIcon } from './ActivityIcon'
 import { useEffect, useRef, useState } from 'react'
-import { Menu, Search, Globe2, MessageCircle, UserRound, Settings, X } from 'lucide-react'
+import { AudioLines, LayoutGrid, Radio, Library, Sun, Moon, Bell, Menu, Search, Globe2, MessageCircle, UserRound, Settings, X } from 'lucide-react'
 import { Avatar } from '../Avatar'
+
+function ThemeSwitch() {
+  const [light, setLight] = useState(() => {
+    try { return localStorage.getItem('echosync.theme') === 'light' }
+    catch { return false }
+  })
+  useEffect(() => {
+    document.documentElement.dataset.theme = light ? 'light' : 'dark'
+  }, [light])
+  const label = light ? 'Switch to dark theme' : 'Switch to light theme'
+  return <button className="icon-btn theme-switch" aria-label={label} title={label} onClick={() => {
+    setLight(!light)
+    try { localStorage.setItem('echosync.theme', light ? 'dark' : 'light') }
+    catch { /* Theme stays available in this tab when storage is disabled. */ }
+  }}>{light ? <Moon /> : <Sun />}</button>
+}
 
 export function StageBar({
   notifications = [], onReadNotifications, onClearNotifications,
@@ -12,17 +30,20 @@ export function StageBar({
   onToggleChat,
   chatOpen,
   unreadCount,
-  onHome,
+  onHome, onNavigate,
   currentUser,
   onOpenProfile,
   onOpenChannel,
   onLogin,
   onSignUp,
-  onOpenSidebar,
+  onOpenSidebar, onPreview, onPreviewEnd, pinned,
   loungeOpen,
   unreadLoungeCount,
   onToggleLounge,
 }) {
+  useEffect(() => {
+    if (searchOpen) document.getElementById('canonical-search-input')?.focus()
+  }, [searchOpen, view])
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
@@ -40,28 +61,43 @@ export function StageBar({
     }
   }, [menuOpen])
   useEffect(() => { if (!currentUser) setMenuOpen(false) }, [currentUser])
+  useEffect(()=>{
+    if(!notificationsOpen)return
+    const dismiss=e=>{if(e.key==='Escape')setNotificationsOpen(false)}
+    document.addEventListener('keydown',dismiss)
+    return ()=>document.removeEventListener('keydown',dismiss)
+  },[notificationsOpen])
+  const section = loungeOpen ? 'lounge' : view === 'room' ? 'rooms' : view === 'playlist' ? 'library' : view
+  const destinations = [
+    ['home', 'Home', LayoutGrid, onHome],
+    ['rooms', 'Listening rooms', Radio, () => onNavigate('rooms')],
+    ['lounge', 'Public lounge', MessageCircle, onToggleLounge],
+    ['library', 'Your library', Library, () => onNavigate('library')],
+    ['user', currentUser ? 'Account' : 'Sign in', UserRound, currentUser ? () => onOpenChannel(currentUser) : onLogin],
+  ]
   return (
-    <header className="stage-bar">
-      <button className="icon-btn mobile-menu-btn" onClick={onOpenSidebar} aria-label="Open navigation">
-        <Menu />
-      </button>
-      <div className="mobile-brand" aria-label="EchoSync Home" onClick={onHome} role="button" tabIndex={0} onKeyDown={(event) => event.key === 'Enter' && onHome()}>
-        <div className="brand-glyph" style={{ width: 25, height: 25, borderRadius: 8 }}>
-          <span className="bars" style={{ transform: 'scale(0.78)' }}><i /><i /><i /><i /></span>
-        </div>
-        <span className="brand-name" style={{ fontSize: 15 }}>Echo<span>Sync</span></span>
-      </div>
+    <header className="stage-bar" data-search={searchOpen}>
+      <button className="studio-mark" aria-label="EchoSync Home" onClick={onHome}><AudioLines /></button>
+      <nav className="studio-links" aria-label="Music">
+        {destinations.map(([key,label,,go]) => <button key={key} aria-current={section === key ? 'page' : undefined} onClick={go}>{label}</button>)}
+      </nav>
+      <nav onPointerEnter={onPreview} onPointerLeave={onPreviewEnd} className="studio-rail" aria-label="Shortcuts">
+        <RailButton icon={Menu} data-menu aria-pressed={pinned} label={pinned?'Minimize menu':'Open menu'} onClick={onOpenSidebar}/>
+        <RailButton icon={Search} label="Search" onClick={onSearch}/>
+        {destinations.map(([key,label,Icon,go]) => <RailButton key={key} icon={Icon} label={label} active={section===key} onClick={go}/>)}
+      </nav>
 
 
       <div className="canonical-search" data-testid="canonical-search">
         <Search aria-hidden="true" />
-        <input id="canonical-search-input" type="search" aria-label="Search songs, artists, moods" aria-expanded={searchOpen} aria-controls="search-command-surface" autoComplete="off" value={searchQuery} onFocus={onSearch} onClick={onSearch} onChange={event => onSearchQuery(event.target.value)} placeholder="Search songs, artists, moods…" onKeyDown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); document.querySelector('#search-command-surface button')?.focus() } }} />
+        <input id="canonical-search-input" type="search" aria-label="Search songs, artists, moods" aria-expanded={searchOpen} aria-controls="search-command-surface" autoComplete="off" value={searchQuery} onFocus={onSearch} onClick={onSearch} onChange={event => onSearchQuery(event.target.value)} placeholder="Search music" onKeyDown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); document.querySelector('#search-command-surface button')?.focus() } }} />
         {searchQuery ? <button className="icon-btn" aria-label="Clear search" onClick={() => { onSearchQuery(''); document.getElementById('canonical-search-input')?.focus() }}><X /></button> : <kbd>Ctrl K</kbd>}
       </div>
       <div className="stage-actions">
+        <ThemeSwitch />
         <div className="notification-bell-wrap">
-          <button className="icon-btn notification-bell" aria-label="Notifications" aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen(value => !value); onReadNotifications?.() }}>🔔{notifications.some(item => item.unread) && <i className="notification-unread" />}</button>
-          {notificationsOpen && <><button className="notification-scrim" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)} /><section className="notification-popover" aria-label="Recent activity and notifications"><header><strong>Recent activity</strong><button className="text-btn" onClick={onClearNotifications}>Clear all</button><button className="icon-btn" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)}><X /></button></header>{notifications.length ? notifications.map(item => <article key={item.id}><span aria-hidden="true">{item.category === 'music' ? '🎵' : item.category === 'chat' ? '💬' : item.category === 'room' ? '🎙️' : '✅'}</span><div><strong>{item.title}</strong><p>{item.subtitle || item.message}</p></div>{item.actions?.map(action=><button key={action.label} className="text-btn" onClick={()=>{action.onClick();setNotificationsOpen(false)}}>{action.label}</button>)}{item.action && <button className="text-btn" onClick={() => { item.action.onClick(); setNotificationsOpen(false) }}>{item.action.label}</button>}</article>) : <p>No notifications yet.</p>}</section></>}
+          <button className="icon-btn notification-bell" aria-label="Notifications" aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen(value => !value); onReadNotifications?.() }}><Bell />{notifications.some(item => item.unread) && <i className="notification-unread" />}</button>
+          {notificationsOpen && <><button className="notification-scrim" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)} /><section className="notification-popover" aria-label="Recent activity and notifications"><header><strong>Recent activity</strong>{notifications.length>0 && <button className="text-btn" onClick={onClearNotifications}>Clear all</button>}<button className="icon-btn" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)}><X /></button></header>{notifications.length ? notifications.map(item => <article key={item.id}><span aria-hidden="true"><ActivityIcon category={item.category}/></span><div><strong>{item.title}</strong><p>{item.subtitle || item.message}</p></div>{item.actions?.map(action=><button key={action.label} className="text-btn" onClick={()=>{action.onClick();setNotificationsOpen(false)}}>{action.label}</button>)}{item.action && <button className="text-btn" onClick={() => { item.action.onClick(); setNotificationsOpen(false) }}>{item.action.label}</button>}</article>) : <p>No notifications yet.</p>}</section></>}
         </div>
         {!currentUser && (
           <div className="guest-actions">

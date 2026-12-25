@@ -469,11 +469,6 @@
     left: 8px;
   }
 
-  .hero-carousel-tile {
-    width: 144px;
-    height: 168px;
-  }
-
   .preview-ended-card {
     bottom: 104px;
     width: calc(100vw - 26px);
@@ -669,51 +664,6 @@
     background: var(--song-accent);
   }
 
-  .home-v81 .home-hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-    padding: 14px;
-    min-height: 0;
-  }
-
-  .home-hero h1 {
-    font-size: 28px;
-  }
-
-  .home-hero p {
-    font-size: 12px;
-    margin: 6px 0;
-  }
-
-  .hero-carousel {
-    height: 100px;
-    padding: 0;
-    min-width: 0;
-  }
-
-  .hero-carousel-tile {
-    width: 105px;
-    height: 100px;
-  }
-
-  .hero-carousel-copy strong {
-    font-size: 11px;
-  }
-
-  .hero-carousel-copy span {
-    font-size: 10px;
-  }
-
-  .hero-carousel-track {
-    gap: 8px;
-  }
-
-  .hero-carousel .cover {
-    width: 100%;
-    height: 100%;
-  }
-
   .home-view {
     min-width: 0;
   }
@@ -875,39 +825,6 @@
 }
 
 @media (max-width: 640px) {
-  .home-hero {
-    grid-template-columns: minmax(0, 1fr) 100px;
-    gap: 16px;
-    padding: 20px 0 24px;
-  }
-
-  .home-hero h1 {
-    font-size: 28px;
-  }
-
-  .home-hero-copy > p {
-    font-size: 14px;
-  }
-
-  .home-hero-actions {
-    grid-column: 1 / -1;
-  }
-
-  .home-hero-copy {
-    display: contents;
-  }
-
-  .home-hero-copy .home-kicker,
-  .home-hero-copy h1,
-  .home-hero-copy > p {
-    grid-column: 1;
-    margin: 0;
-  }
-
-  .home-hero-actions button {
-    padding: 10px 12px;
-  }
-
   .home-v81 .quick-grid {
     grid-template-columns: none;
     grid-template-rows: repeat(4, 62px);
@@ -943,12 +860,6 @@
     height: 196px;
   }
 
-  .home-v81 .track-card-art-wrap,
-  .home-v81 .track-card-art {
-    width: 144px;
-    height: 144px;
-  }
-
   .home-mix-card {
     flex-basis: 160px;
     width: 160px;
@@ -977,56 +888,12 @@
     padding: 6px 12px;
   }
 
-  .home-v81 .home-hero {
-    padding: 16px 0;
-    grid-template-columns: minmax(0, 1fr) 72px;
-    gap: 6px 10px;
-  }
-
-  .home-v81 .home-kicker {
-    display: none;
-  }
-
-  .home-v81 .home-hero h1 {
-    font-size: 22px;
-    line-height: 1.12;
-  }
-
-  .home-v81 .home-hero-copy > p {
-    font-size: 12px;
-    line-height: 1.4;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
   .home-v81 .hero-collage {
     width: 72px;
     height: 72px;
     margin: 0;
     grid-row: 1 / 3;
     border-width: 2px;
-  }
-
-  .home-v81 .home-hero-actions {
-    gap: 6px;
-    margin-top: 6px;
-    flex-wrap: nowrap;
-  }
-
-  .home-v81 .home-hero-actions button {
-    padding: 8px;
-    font-size: 12px;
-    min-height: 36px;
-    letter-spacing: 0;
-    white-space: nowrap;
-    gap: 4px;
-  }
-
-  .home-v81 .home-hero-actions svg {
-    width: 14px;
-    height: 14px;
   }
 
   .home-v81 .guest-room-caption {
@@ -1067,12 +934,6 @@
 
   .home-v81 .quick-picks-section .home-section-head {
     margin-bottom: 10px;
-  }
-
-  .home-v81 .home-hero {
-    padding-top: 8px;
-    padding-bottom: 8px;
-    row-gap: 4px;
   }
 
   .home-v81 .quick-picks-section {
@@ -1260,9 +1121,9 @@
     overflow-x: hidden;
   }
 
-  .stage-scroll > .home-view,
-  .stage-scroll > .rooms-view,
-  .stage-scroll > .library-view {
+  .stage-content > .home-view,
+  .stage-content > .rooms-view,
+  .stage-content > .library-view {
     width: 100%;
     max-width: 100%;
     margin-inline: 0;
@@ -1458,105 +1319,6 @@
     scroll-snap-align: start;
   }
 
-  .home-v81 .home-hero {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-    gap: 10px;
-    padding: 10px 0 12px;
-    min-height: 0;
-    border-bottom: 0;
-  }
-
-  .home-v81 .home-kicker {
-    display: none;
-  }
-
-  .home-hero h1 {
-    margin: 2px 0 6px;
-    font-size: 24px;
-    line-height: 1.1;
-    letter-spacing: -0.04em;
-  }
-
-  .home-hero-copy > p {
-    margin: 0 0 10px;
-    font-size: 12.5px;
-    line-height: 1.45;
-    -webkit-line-clamp: 2;
-  }
-
-  .home-hero,
-  .home-hero-copy {
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  .home-hero-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: nowrap;
-    gap: 6px;
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-    overscroll-behavior-x: contain;
-  }
-
-  .home-hero-actions::-webkit-scrollbar {
-    display: none;
-  }
-
-  .home-hero-actions > button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 8px 12px;
-    flex-shrink: 0;
-    font-size: 12px;
-    line-height: 1;
-    white-space: nowrap;
-  }
-
-  .home-hero-actions svg {
-    width: 14px;
-    height: 14px;
-  }
-
-  .hero-carousel {
-    width: 100%;
-    max-width: 100%;
-    height: 96px;
-    padding: 0;
-    justify-self: stretch;
-    overflow: hidden;
-  }
-
-  .hero-carousel-track {
-    gap: 8px;
-  }
-
-  .hero-carousel-tile {
-    width: 92px;
-    height: 96px;
-    border-radius: 12px;
-  }
-
-  .hero-carousel-copy {
-    right: 7px;
-    bottom: 7px;
-    left: 7px;
-  }
-
-  .hero-carousel-copy strong {
-    font-size: 10.5px;
-  }
-
-  .hero-carousel-copy span {
-    font-size: 9.5px;
-  }
-
   .home-v81 .quick-picks-section {
     margin-top: 6px;
   }
@@ -1642,12 +1404,6 @@
     width: 144px;
     height: 192px;
     scroll-snap-align: start;
-  }
-
-  .home-v81 .track-card-art-wrap,
-  .home-v81 .track-card-art {
-    width: 144px;
-    height: 144px;
   }
 
   .home-v81 .track-card-copy {
@@ -2451,21 +2207,6 @@
     gap: 6px;
     padding-inline: 10px;
   }
-  .home-chips {
-    height: 34px;
-    min-height: 34px;
-  }
-  .home-chip {
-    height: 34px;
-    min-height: 34px;
-  }
-  .hero-carousel-tile {
-    width: 136px;
-    height: 160px;
-  }
-  .hero-carousel {
-    height: 160px;
-  }
   .home-v81 .quick-grid {
     grid-auto-rows: 56px;
   }
@@ -2487,11 +2228,6 @@
   .mix-cover {
     flex-basis: 140px;
     width: 140px;
-  }
-  .home-mix-card > .home-collage,
-  .home-mix-card > .cover {
-    width: 140px;
-    height: 140px;
   }
   .room-meta {
     flex-wrap: nowrap;

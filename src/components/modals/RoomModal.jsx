@@ -42,6 +42,7 @@ export function RoomModal({ mode, room, onClose, onCreate, onUpdate, onDelete, s
         <button className="icon-btn" onClick={onClose} aria-label="Close room editor"><X /></button>
       </div>
       <form className="modal-body room-form" onSubmit={submit}>
+        <div className="dialog-fields">
         <div className="field-row">
           <label className="field">
             <span>Room name</span>
@@ -116,14 +117,9 @@ export function RoomModal({ mode, room, onClose, onCreate, onUpdate, onDelete, s
         )}
 
         {mode === 'create' && <label className="field"><span>Starter song (optional)</span><select aria-label="Starter song" value={form.trackIds[0] || ''} onChange={event => setForm(value => ({ ...value, trackIds: event.target.value ? [event.target.value] : [] }))}><option value="">Start with an empty stage</option>{starterTracks.slice(0,12).map(track => <option key={track.id} value={track.id}>{track.title} · {track.artist}</option>)}</select></label>}
-        <div className="settings-note room-queue-note">
-          {mode === 'create'
-            ? 'Choose a starter, or invite friends to build the queue together.'
-            : form.trackIds.length
-              ? 'This room already has a shared queue.'
-              : 'The room queue is empty. Add songs together once everyone arrives.'}
-        </div>
+        {mode === 'edit' && form.trackIds.length>0 && <p className="settings-note room-queue-note">This room already has a shared queue.</p>}
 
+        </div>
         <div className="modal-actions">
           {mode === 'edit' && (
             <button

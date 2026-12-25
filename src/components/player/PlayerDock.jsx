@@ -68,7 +68,7 @@ export const PlayerDock = memo(function PlayerDock({
       <div className="dock-track">
         <button type="button" className="dock-cover" onClick={onOpenFull} aria-label="Open full player">
           {track?.id && track.id !== 'empty'
-            ? <Cover track={track} size="cover-size-md" playing={isPlaying} />
+            ? <Cover key={track.id} track={track} size="cover-size-md" playing={isPlaying} />
             : <span className="dock-np-icon" aria-hidden="true"><AudioLines /></span>}
         </button>
         <div className="dock-copy">

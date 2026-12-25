@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react'
+import { MixBoard, MixShortcut } from '../components/shared/MixBoard'
+import { useRef, useMemo, useState } from 'react'
 import { useSocial } from '../components/social/SocialContext.jsx'
-import { Radio, Plus, Lock, Globe2, Headphones, KeyRound, UsersRound, Pencil, Trash2, RotateCcw, Search, X } from 'lucide-react'
+import { Radio, Lock, Globe2, Headphones, KeyRound, UsersRound, Pencil, Trash2, RotateCcw, Search, X } from 'lucide-react'
 import { AvatarStack } from '../components/shared/AvatarStack'
 
-export function RoomsView({ rooms, library, currentRoom, currentUser, onJoin, onCreate, onJoinCode, onEditRoom, onDeleteRoom }) {
+export function RoomsView({ onOpenLounge, rooms, library, currentRoom, currentUser, onJoin, onCreate, onJoinCode, onEditRoom, onDeleteRoom }) {
+  const searchRef = useRef(null)
   const social = useSocial()
   const [query, setQuery] = useState('')
   const viewerId = currentUser?.id || ''
@@ -27,19 +29,17 @@ export function RoomsView({ rooms, library, currentRoom, currentUser, onJoin, on
 
   return (
     <div className="rooms-view">
-      <div className="eyebrow">
-        <span className="live-pill"><Radio size={9} /> DISCOVER</span>
-        <span className="seg" />
-        <span className="rooms-saved-count">{rooms.length} {rooms.length === 1 ? 'ROOM' : 'ROOMS'} SAVED</span>
-        <span className="grow" />
-        <button className="text-btn" onClick={onJoinCode}><KeyRound size={11} /> Join with code</button>
-      </div>
-      <h1 className="page-title">Find your <em>frequency.</em></h1>
-      <p className="page-sub">Small rooms, shared speakers, and a queue that moves together. Start one, invite a friend, or join with a code.</p>
+      <header className="mix-heading"><h1>Listening rooms</h1></header>
+      <MixBoard label="Listening rooms">
+        <MixShortcut tone="super" title="Rooms" count={visibleRooms.length} unit="rooms" icon={Search} action="Find rooms" onClick={()=>searchRef.current?.focus()}/>
+        <MixShortcut tone="spotlight" title="Lounge" icon={UsersRound} action="Open chat" onClick={onOpenLounge}/>
+        <MixShortcut tone="station" title="Invitation" icon={KeyRound} action="Join with code" onClick={onJoinCode}/>
+        <MixShortcut tone="together" title="Host" icon={Radio} action="Start a room" className="create-room-card" onClick={onCreate}/>
+      </MixBoard>
 
       <div className="rooms-search" role="search">
         <Search size={15} aria-hidden="true" />
-        <input
+        <input ref={searchRef}
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -54,19 +54,11 @@ export function RoomsView({ rooms, library, currentRoom, currentUser, onJoin, on
         )}
       </div>
 
-      {!rooms.length && <div className="rooms-empty-banner" role="status">No rooms yet. Start one below, or join with a code.</div>}
+      {!rooms.length && <div className="rooms-empty-banner" role="status">No rooms yet. Start one above, or join with a code.</div>}
       {Boolean(rooms.length) && !visibleRooms.length && (
         <div className="rooms-empty-banner" role="status">No rooms match “{query.trim()}”.</div>
       )}
       <div className="rooms-grid">
-        <button className="room-card create-room-card" onClick={onCreate}>
-          <div className="rc-create-glyph"><Plus /></div>
-          <h2 className="rc-title">Start a room</h2>
-          <p className="rc-sub">Pick a vibe, invite the room, and become its Admin.</p>
-          <div className="rc-foot">
-            <span className="rc-join"><UsersRound size={11} /> Create listening room</span>
-          </div>
-        </button>
         {visibleRooms.map((room) => {
           const firstCover = room.trackIds.map((id) => library[id]?.cover).find(Boolean)
           const members = room.members || []

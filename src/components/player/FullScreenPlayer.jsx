@@ -1,3 +1,5 @@
+import {usePlayerSwipe} from './usePlayerSwipe'
+import { ArrowUp, ArrowDown, X as RemoveIcon } from 'lucide-react'
 import { fetchYtRadio, fetchYtArtist } from '../../lib/appServices.js'
 import { UniversalTrackRow } from '../ui/UniversalTrackRow.jsx'
 import { useEffect, useState } from 'react'
@@ -31,20 +33,35 @@ function SoloQueueBadge({ count }) {
 }
 
 function FullPlayerTimeline({ total, canControl, onSeek, onLock }) {
-  const progress = usePlaybackProgress()
+  const live = usePlaybackProgress()
+  const [draft,setDraft]=useState(null)
+  const progress=draft ?? live
+  const position = event => {
+    const rect=event.currentTarget.getBoundingClientRect()
+    return Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))*total
+  }
   const pct = total ? Math.min(100, Math.max(0, (progress / total) * 100)) : 0
   return (
     <>
       <div
         className={`timeline-track ${canControl ? '' : 'disabled'}`}
-        onClick={(event) => {
-          if (!canControl) {
-            onLock()
-            return
-          }
-          const rect = event.currentTarget.getBoundingClientRect()
-          onSeek(Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)) * total)
+        onPointerDown={event=>{
+          if (!event.isPrimary || event.button!==0) return
+          if (!canControl) return onLock()
+          event.currentTarget.setPointerCapture(event.pointerId)
+          setDraft(position(event))
         }}
+        onPointerMove={event=>{
+          if(event.currentTarget.hasPointerCapture(event.pointerId)) setDraft(position(event))
+        }}
+        onPointerUp={event=>{
+          if(!event.currentTarget.hasPointerCapture(event.pointerId)) return
+          setDraft(null)
+          if(canControl) onSeek(position(event))
+        }}
+        onLostPointerCapture={()=>setDraft(null)}
+        aria-disabled={!canControl}
+        aria-valuetext={formatTime(progress)}
         role="slider"
         aria-label="Playback position"
         aria-valuemin={0}
@@ -117,6 +134,17 @@ export function FullScreenPlayer({
 }) {
   const total = duration || track?.duration || 0
   const [mobileTab, setMobileTab] = useState('player')
+  const [wide, setWide] = useState(() => matchMedia('(min-width:961px)').matches)
+  useEffect(() => {
+    const media = matchMedia('(min-width:961px)')
+    const sync = () => setWide(media.matches)
+    media.addEventListener('change', sync)
+    return () => media.removeEventListener('change', sync)
+  }, [])
+  const panel = wide && mobileTab === 'player' ? 'queue' : mobileTab
+  const tabs = {queue:'Up Next',lyrics:'Lyrics',related:'Related'}
+  const swipe=usePlayerSwipe({onNext,onPrev,up:()=>setMobileTab('queue'),down:onClose})
+  const collapse=usePlayerSwipe({down:onClose})
   const [filter,setFilter] = useState('All')
   const upcoming = queue.map((item,index)=>({item,index})).filter(({item,index})=>{
     if (index <= currentIndex) return false
@@ -130,7 +158,7 @@ export function FullScreenPlayer({
     setRelated(null)
     Promise.all([fetchYtRadio(track?.videoId),fetchYtArtist({name:track?.artist})]).then(([songs,artist])=>{
       if(active)setRelated({songs:songs.filter(item=>item.videoId!==track?.videoId),artists:artist?.relatedArtists || []})
-    })
+    }).catch(()=>{if(active)setRelated({songs:[],artists:[]})})
     return ()=>{active=false}
   },[mobileTab,track?.videoId,track?.artist])
   return (
@@ -138,7 +166,7 @@ export function FullScreenPlayer({
       {track?.cover && <div className="fp-bg" style={{ backgroundImage: `url(${track.cover})` }} />}
       <div className="fp-scrim" />
       <div className="fp-inner">
-        <header className="fp-head">
+        <header {...collapse} className="fp-head">
           <button className="icon-btn" onClick={onClose} aria-label="Close full player"><ChevronDown /></button>
           <div className="fp-head-copy">
             <span>{inRoom ? 'Room' : 'Now playing'}</span>
@@ -148,24 +176,25 @@ export function FullScreenPlayer({
         </header>
 
         <div className="fp-mobile-tabs" role="tablist" aria-label="Player panels">
-          {Object.entries({player:'Player',queue:'Up Next',lyrics:'Lyrics',related:'Related'}).map(([key,label])=><button key={key} role="tab" aria-selected={mobileTab===key || (key==='queue' && mobileTab==='player' && window.innerWidth>768)} className={mobileTab===key?'active':''} onClick={()=>setMobileTab(key)}>{label}</button>)}
+          {Object.entries(wide ? tabs : {player:'Player',...tabs}).map(([key,label])=>(
+            <button key={key} role="tab" aria-selected={panel===key} className={panel===key?'active':''} onClick={()=>setMobileTab(key)}>{label}</button>
+          ))}
         </div>
 
-        <div className="fp-body" data-mobile-tab={mobileTab}>
+        <div className="fp-body" data-mobile-tab={panel}>
           <div className="fp-left">
-            <div className="fp-art-wrap">
-              <Cover track={track} size="" playing={isPlaying} />
+            <div className="fp-art-slot">
+              <div {...swipe} className="fp-art-wrap" key={track?.id}>
+                <Cover track={track} size="" playing={isPlaying} />
+              </div>
             </div>
             <div className="fp-info">
-              <div className="fp-kicker">
-                <span className="live-dot" style={{ color: room.accent }} />
-                <span>{playbackStopped ? 'Playback paused · Retry' : isPlaying ? 'Playing now' : inRoom ? 'Paused in room' : 'Paused'}{track?.quality ? ' · ' + track.quality : ''}</span>
-              </div>
+              {playbackStopped && <div className="fp-kicker" role="status">Playback paused · Retry</div>}
               <h2 className="fp-title">{track?.title}</h2>
               <p className="fp-artist"><ArtistLinks track={track} onOpenArtist={onOpenArtist} /> {track?.album?.name && <button className="text-btn" onClick={()=>onOpenAlbum(track.album)}>{track.album.name}</button>}</p>
 
               <div className="fp-timeline">
-                <FullPlayerTimeline
+                <FullPlayerTimeline key={track?.id}
                   total={total}
                   canControl={canControl}
                   onSeek={onSeek}
@@ -202,7 +231,7 @@ export function FullScreenPlayer({
               <div className="fp-bottom-row">
                 <button
                   className="icon-btn fp-queue-btn"
-                  onClick={onToggleQueue}
+                  onClick={()=>wide ? onToggleQueue() : setMobileTab('queue')}
                   aria-label={`Up Next queue, ${queueCount} tracks`}
                   title={inRoom ? 'Room queue' : 'Playback queue'}
 
@@ -233,7 +262,7 @@ export function FullScreenPlayer({
             </div>
           </div>
 
-          {mobileTab==='lyrics' && <div className="fp-right">
+          {mobileTab==='lyrics' && <div className="fp-right" role="tabpanel" aria-label="Lyrics">
             <div className="social-head">
               <div className="social-head-copy">
                 <h3>Lyrics</h3>
@@ -261,19 +290,21 @@ export function FullScreenPlayer({
               onToggleTranslate={onToggleTranslate}
             />
           </div>}
-          {(mobileTab==='queue' || mobileTab==='player') && <div className="fp-queue" role="tabpanel" aria-label="Up Next">
+          {panel==='queue' && <div className="fp-queue" role="tabpanel" aria-label="Up Next">
             <h3>Playing from {inRoom?room.name:'your queue'}</h3>
+            <div className="fp-filters" role="group" aria-label="Queue filters">
             {['All','Familiar','Discover'].map(value=><button className="text-btn" key={value} aria-pressed={filter===value} onClick={()=>setFilter(value)}>{value}</button>)}
+            </div>
             {[{item:queue[currentIndex],index:currentIndex},...upcoming].map(({item,index},position)=>{
               if (!item) return null
               const current=index===currentIndex
-              return <UniversalTrackRow key={index+'-'+item.id} className="fp-queue-row" aria-current={current?'true':undefined} track={item} onOpenArtist={onOpenArtist} onPlay={()=>onPlayIndex(index)} actions={current?<span>{isPlaying?'Now playing':'Paused'}</span>:!inRoom && <><button aria-label="Move up" disabled={position===1} onClick={()=>onMove(index,upcoming[position-2].index-index,true)}>↑</button><button aria-label="Move down" disabled={position===upcoming.length} onClick={()=>onMove(index,upcoming[position].index-index,true)}>↓</button><button aria-label="Remove" onClick={()=>onRemove(index)}>×</button></>}/>
+              return <UniversalTrackRow key={index+'-'+item.id} className="fp-queue-row" aria-current={current?'true':undefined} track={item} onOpenArtist={onOpenArtist} onPlay={()=>onPlayIndex(index)} actions={current?<span>{isPlaying?'Now playing':'Paused'}</span>:!inRoom && <><button aria-label="Move up" disabled={position===1} onClick={()=>onMove(index,upcoming[position-2].index-index,true)}><ArrowUp size={15}/></button><button aria-label="Move down" disabled={position===upcoming.length} onClick={()=>onMove(index,upcoming[position].index-index,true)}><ArrowDown size={15}/></button><button aria-label="Remove" onClick={()=>onRemove(index)}><RemoveIcon size={15}/></button></>}/>
             })}
             {!upcoming.length && <p>{filter==='All'?'Nothing up next.':'No upcoming tracks match this filter.'}</p>}
           </div>}
           {mobileTab==='related' && <section className="fp-related" role="tabpanel"><h3>Similar songs</h3>{!related ? <p role="status">Loading recommendations…</p> : !related.songs.length && <p>No similar songs available.</p>}
             {related?.songs.map(item=><UniversalTrackRow key={item.id} track={item} tracks={related.songs} onPlay={onPlay} onLike={onLike} liked={liked.includes(item.id)} onQueue={onQueue} onOpenArtist={onOpenArtist}/>)}
-            <h3>Related artists</h3>{related?.artists.map(artist=><button key={artist.browseId || artist.name} onClick={()=>onOpenArtist(artist)}>{artist.avatar && <img src={artist.avatar} alt=""/>}{artist.name}</button>)}
+            {related?.artists.length>0 && <h3>Related artists</h3>}{related?.artists.map(artist=><button key={artist.browseId || artist.name} onClick={()=>onOpenArtist(artist)}>{artist.avatar && <img src={artist.avatar} alt=""/>}{artist.name}</button>)}
           </section>}
         </div>
       </div>

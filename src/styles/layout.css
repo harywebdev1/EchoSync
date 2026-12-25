@@ -1,0 +1,1410 @@
+/* Shell geometry. Only the shortcut board carries the saturated palette. */
+.app {
+  --space: 12px;
+  --gutter: 16px;
+  --control: 42px;
+  --curve: 24px;
+  --mix-gap: var(--space);
+  --mix-radius: var(--curve);
+  --mix-pad: var(--gutter);
+  --sheet-shadow: 0 8px 30px #0002;
+  --rail-fill: var(--surface-solid);
+  --neutral: color-mix(in srgb, var(--text) 7%, var(--surface-solid));
+  --edge: 1px solid var(--line);
+  --heading: 550 17px / 1.25 var(--font-body);
+  --label: 500 14px / 1.3 var(--font-body);
+}
+@media (min-width: 961px) {
+  .app {
+    --gutter: 24px;
+    --space: 16px;
+    --control: 44px;
+    --curve: 28px;
+    --heading: 550 18px / 1.3 var(--font-body);
+  }
+}
+.app .shell,
+.app .stage .stage-scroll,
+.app .stage .stage-scroll:has(.mix-board),
+.app .shell .stage-bar,
+.app .stage .stage-content {
+  background: var(--bg);
+  box-shadow: none;
+}
+.app .stage-content > :is(.artist-page, .channel-page, .library-view, .rooms-view, .library-page, .home-view) {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.app
+  .stage-content
+  :is(
+    .home-section,
+    .rooms-grid,
+    .library-grid,
+    .playlist-grid,
+    .channel-body,
+    .artist-body,
+    .profile-section,
+    .mix-board,
+    .room-member-strip,
+    .room-queue,
+    .library-tabs,
+    .studio-tools
+  ) {
+  gap: var(--space);
+  margin-block: 0 var(--space);
+}
+.app .stage-content :is(.artist-body, .channel-body) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+}
+.app .stage-content :is(.artist-body, .channel-body) > .profile-section {
+  margin: 0;
+}
+.app .stage-content :is(.home-section-head, .profile-section-head, .section-head) {
+  margin: 0 0 var(--space);
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.app .stage-content :is(.home-section-head, .profile-section-head, .section-head) h2 {
+  font: var(--heading);
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+.app
+  .stage-content
+  :is(
+    .profile-section,
+    .playlist-detail-head,
+    .channel-header,
+    .artist-hero,
+    .room-head,
+    .now-card,
+    .room-stage-empty,
+    .room-card,
+    .library-empty,
+    .profile-empty,
+    .quick-picks-section,
+    .playlist-card,
+    .channel-live,
+    .channel-room-card,
+    .home-playlist-item,
+    .home-mix-card,
+    .channel-playlist-card
+  ),
+.app .modal .settings-layout :is(.settings-profile-top, .profile-stats > span),
+.app .social .lounge-empty,
+.app .queue-now-card,
+.app #search-command-surface .search-top-result,
+.app .full-player :is(.fp-queue, .fp-right, .fp-related) {
+  background: var(--surface-solid);
+  box-shadow: none;
+  border: var(--edge);
+  border-radius: var(--curve);
+  color: var(--text);
+  padding: var(--gutter);
+  min-width: 0;
+  max-width: 100%;
+}
+.app
+  .stage-content
+  :is(
+    .channel-header,
+    .artist-hero,
+    .room-head,
+    .now-card,
+    .room-stage-empty,
+    .room-card,
+    .library-empty,
+    .profile-empty,
+    .playlist-detail-head,
+    .channel-live
+  )
+  :is(
+    h1,
+    h2,
+    h3,
+    strong,
+    em,
+    .rc-title,
+    .channel-name,
+    .artist-name,
+    .room-title,
+    .rc-host,
+    .room-host-link,
+    .channel-stats b,
+    .channel-handle-pill,
+    .artist-bio-toggle,
+    .artist-kicker,
+    .artist-links
+  ),
+.app .social .lounge-empty :is(h3, h4, strong),
+.app .modal .settings-layout .settings-profile-top :is(strong, span, small),
+.app #search-command-surface .search-top-result :is(strong, small, button, span) {
+  color: var(--text);
+  text-shadow: none;
+}
+.app
+  .stage-content
+  :is(
+    .channel-header,
+    .artist-hero,
+    .room-head,
+    .now-card,
+    .room-card,
+    .library-empty,
+    .profile-empty,
+    .playlist-detail-head
+  )
+  :is(
+    p,
+    small,
+    .rc-foot,
+    .rc-sub,
+    .rc-listeners,
+    .channel-stats span,
+    .artist-subscribers,
+    .room-stage-attribution,
+    .channel-bio
+  ),
+.app .social .lounge-empty p {
+  color: var(--text-2);
+  text-shadow: none;
+}
+.app
+  .stage-content
+  :is(.channel-header, .artist-hero, .room-head, .now-card, .room-card, .playlist-detail-head)::before,
+.app .stage-content :is(.channel-header, .artist-hero, .room-head, .now-card, .room-card, .playlist-detail-head)::after,
+.app .artist-hero-melt,
+.app .channel-wash {
+  display: none;
+}
+.app .stage-content .artist-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space);
+  min-height: 0;
+  height: auto;
+  overflow: visible;
+  isolation: auto;
+}
+.app .stage-content .artist-hero .artist-hero-art {
+  position: static;
+  display: block;
+  width: 88px;
+  height: 88px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--artist-banner) center / cover;
+  opacity: 1;
+  filter: none;
+  transform: none;
+  mask: none;
+}
+.app .artist-hero:not([style]) .artist-hero-art {
+  display: none;
+}
+.app .artist-hero .artist-hero-content {
+  position: static;
+  display: grid;
+  width: 100%;
+  gap: 8px;
+  padding: 0;
+  max-width: 64ch;
+}
+.app .stage-content .artist-hero .profile-back {
+  position: static;
+  order: -1;
+}
+.app .stage-content :is(.artist-name, .channel-name, .room-title) {
+  font: 600 clamp(20px, 2vw, 28px) / 1.2 var(--font-body);
+  margin: 0;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.app .artist-hero .artist-actions,
+.app .channel-header .channel-actions,
+.app .stage-content .playlist-detail-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  position: static;
+}
+.app .stage-content .channel-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space);
+}
+.app .channel-header .channel-identity {
+  flex: 1 1 260px;
+  min-width: 0;
+  order: 0;
+}
+.app .channel-header .channel-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app .channel-header .channel-stats {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.app .channel-header .channel-handle-pill {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.app .stage-content .channel-live {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: var(--space);
+}
+.app .social .lounge-empty,
+.app .stage-content .profile-section {
+  border: none;
+  background: transparent;
+}
+.app .social .lounge-empty {
+  margin: auto;
+  text-align: center;
+}
+.app .social .lounge-empty .empty-icon,
+.app .library-empty .empty-icon {
+  background: var(--neutral);
+  color: var(--text);
+  box-shadow: none;
+  border: 0;
+}
+.app .social :is(.chat-body, .social-top, .lounge-body, .chat-composer) {
+  background: transparent;
+  box-shadow: none;
+}
+.app .social .social-top {
+  padding: var(--space) var(--gutter);
+  gap: 8px;
+  min-height: 64px;
+  border-bottom: var(--edge);
+}
+.app .social .chat-composer {
+  padding: var(--space);
+  border: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.app .social .composer-input {
+  border-radius: 999px;
+  min-width: 0;
+  flex: 1;
+  background: var(--neutral);
+  border: var(--edge);
+}
+.app .social .bubble {
+  border: 0;
+  box-shadow: none;
+  border-radius: 22px;
+  overflow-wrap: anywhere;
+}
+.app .social .social-tabs {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.app .social .social-tabs button {
+  flex: none;
+  white-space: nowrap;
+}
+.app .full-player .fp-scrim {
+  background: var(--bg);
+}
+.app .stage .player-dock,
+.app .stage .mobile-mini,
+.app .stage .mobile-bottom-bar,
+.app .shell .sidebar,
+.app .shell .social {
+  background: var(--surface-solid);
+  box-shadow: none;
+  border: var(--edge);
+}
+.app .stage-content :is(.artist-related-avatar, .avatar),
+.app .social .avatar {
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: none;
+  flex-shrink: 0;
+}
+
+/* Square media scales with its parent. Only people use circular artwork. */
+.app :is(.cover, .playlist-cover, .artist-album-art, .track-art, .dock-cover, .mini-art),
+.app .universal-track-row > button:first-child {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: none;
+  min-width: 0;
+}
+.app .cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.app :is(.universal-track-row > button:first-child, .dock-cover, .mini-art) {
+  padding: 0;
+  aspect-ratio: 1;
+}
+.app :is(.universal-track-row > button:first-child, .dock-cover, .mini-art, .track-card-art, .home-collage) > .cover {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  border-radius: inherit;
+}
+.app .stage-content .home-collage > .cover {
+  border-radius: 4px;
+}
+.app .stage-content :is(.home-mix-card, .home-playlist-item) .home-collage {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  flex: none;
+}
+.app .stage-content :is(.mix-scroll, .shelf-scroll) {
+  --columns: 2;
+  display: flex;
+  gap: var(--space);
+  align-items: flex-start;
+  padding: 2px 0;
+  scroll-padding-inline: 0;
+}
+@media (min-width: 530px) {
+  .app .stage-content :is(.mix-scroll, .shelf-scroll) {
+    --columns: 3;
+  }
+}
+@media (min-width: 700px) {
+  .app .stage-content :is(.mix-scroll, .shelf-scroll) {
+    --columns: 4;
+  }
+}
+@media (min-width: 880px) {
+  .app .stage-content :is(.mix-scroll, .shelf-scroll) {
+    --columns: 5;
+  }
+}
+@media (min-width: 1160px) {
+  .app .stage-content :is(.mix-scroll, .shelf-scroll) {
+    --columns: 6;
+  }
+}
+@media (min-width: 1440px) {
+  .app .stage-content :is(.mix-scroll, .shelf-scroll) {
+    --columns: 7;
+  }
+}
+.app .stage-content :is(.home-mix-card, .track-card) {
+  flex: 0 0 calc((100% + var(--space)) / var(--columns) - var(--space));
+  min-width: 0;
+  width: auto;
+  min-height: 0;
+  height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+}
+.app .stage-content :is(.track-card-art-wrap, .track-card-art) {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 16px;
+}
+.app .stage-content .track-card-copy {
+  height: auto;
+  padding: 8px 0 0;
+  min-width: 0;
+}
+.app .stage-content .home-mix-card {
+  display: block;
+  white-space: normal;
+}
+.app .stage-content .home-mix-card > strong {
+  margin: 8px 0 2px;
+}
+.app .stage-content .studio-tools .home-chips {
+  position: static;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  gap: 8px;
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+  background: transparent;
+}
+.app .stage .studio-tools .home-chips .home-chip {
+  height: 40px;
+  min-width: 0;
+  padding: 0 14px;
+  font-size: 14px;
+  position: relative;
+}
+.app .home-chip .mood-loading {
+  position: absolute;
+  inset: auto auto 2px 50%;
+  width: 6px;
+  height: 6px;
+  margin: 0;
+  transform: translateX(-50%);
+}
+@media (max-width: 639px) {
+  .app .stage-content .studio-tools .home-chips {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 8px 6px;
+  }
+  .app .stage .studio-tools .home-chips .home-chip {
+    grid-column: span 3;
+    width: 100%;
+    padding: 0 2px;
+    font-size: clamp(12px, 3.6vw, 14px);
+  }
+  .app .stage .studio-tools .home-chips .home-chip:nth-child(n + 5) {
+    grid-column: span 4;
+  }
+}
+.app .universal-track-row .utr-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+}
+.app .universal-track-row .utr-copy > button.text-btn {
+  display: block;
+  min-height: 0;
+  height: auto;
+  line-height: 1.35;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.app .universal-track-row .utr-copy > .track-artists-line {
+  display: block;
+  max-width: 100%;
+  line-height: 1.35;
+  font-size: 13px;
+  color: var(--text-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.app .universal-track-row .utr-copy .artist-link {
+  color: inherit;
+}
+.app .stage-content .quick-grid {
+  display: grid;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(4, 56px);
+  grid-auto-columns: 100%;
+  gap: 8px 14px;
+  overflow-x: auto;
+  padding: 0;
+  scroll-snap-type: x mandatory;
+}
+.app .stage-content .quick-grid .quick-card {
+  scroll-snap-align: start;
+  min-width: 0;
+}
+@media (min-width: 1051px) {
+  .app .stage-content .quick-grid {
+    grid-auto-columns: calc((100% - 16px) / 2);
+    gap: 10px 16px;
+  }
+  .app .stage-content .quick-grid .quick-card:nth-child(8n + 5) {
+    scroll-snap-align: none;
+  }
+}
+
+.app .stage-content .board-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-solid);
+  border: var(--edge);
+  margin-bottom: var(--space);
+}
+.app .board-switch button,
+.app
+  .stage-content
+  :is(
+    .artist-action,
+    .channel-action,
+    .profile-back,
+    .channel-live-play,
+    .rc-join,
+    .rc-owner-btn,
+    .profile-show-all,
+    .room-meta .text-btn,
+    .now-card .text-btn,
+    .playlist-detail-actions button,
+    .channel-room-join
+  ),
+.app
+  .modal
+  :is(.auth-google-btn, .auth-switch button, .modal-actions button, .signout-btn, .secondary-btn, .primary-btn),
+.app .social .social-tabs button,
+.app #search-command-surface .search-top-result .search-result-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: var(--control);
+  padding: 8px 14px;
+  font: var(--label);
+  letter-spacing: -0.01em;
+  border: 0;
+  border-radius: 999px;
+  background: var(--neutral);
+  color: var(--text);
+  box-shadow: none;
+  white-space: nowrap;
+}
+.app .board-switch button {
+  min-height: 36px;
+  background: transparent;
+}
+.app .board-switch button[aria-pressed="true"],
+.app
+  .stage-content
+  :is(.artist-action.primary, .channel-action.primary, .now-card .room-chat-entry, .rc-join, .primary-btn),
+.app .modal :is(.modal-actions .primary-btn, .auth-switch button.active, .primary-btn),
+.app .social .social-tabs button.active,
+.app #search-command-surface .search-top-result .search-result-actions .search-play {
+  background: var(--text);
+  color: var(--bg);
+}
+.app
+  :is(.stage-content, .social, .modal, .player-dock, .stage-bar)
+  button:not(.mix-panel, .rail-button, .mix-board button)
+  svg:not(.signal, .google-g) {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.7;
+  flex: none;
+  color: inherit;
+}
+
+.app
+  .modal.es-modal-card
+  :is(
+    .field,
+    .field-row,
+    .settings-body,
+    .settings-layout,
+    .profile-form,
+    .auth-form,
+    .modal-body,
+    .modal-head,
+    .modal-actions,
+    .dialog-fields,
+    .auth-modal-copy
+  ) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.app .es-modal-backdrop.modal-scrim {
+  position: fixed;
+  inset: var(--visible-top, 0px) 0 auto;
+  height: var(--visible-height, 100dvh);
+  width: 100%;
+  padding: var(--space);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  z-index: 11000;
+}
+.app .es-modal-backdrop .modal.es-modal-card {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  height: auto;
+  overflow: hidden;
+  background: var(--surface-solid);
+  border-radius: var(--curve);
+  border: var(--edge);
+  padding: 0;
+  box-shadow: none;
+  transform: none;
+}
+.app .es-modal-backdrop .modal .modal-head {
+  padding: var(--space) var(--gutter);
+  min-height: 0;
+  gap: 8px;
+  flex: none;
+  border-bottom: var(--edge);
+}
+.app .es-modal-backdrop .modal-head h2 {
+  font: var(--heading);
+  overflow-wrap: anywhere;
+}
+.app .es-modal-backdrop .modal :is(.modal-body, .settings-body, .auth-form) {
+  gap: var(--space);
+  padding: var(--gutter);
+  overscroll-behavior: contain;
+}
+.app .es-modal-backdrop .modal form.modal-body:has(.dialog-fields) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  overflow: hidden;
+  padding: 0;
+  gap: 0;
+  min-height: 0;
+}
+.app .es-modal-backdrop .modal form.modal-body .dialog-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+  padding: var(--gutter);
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+  overscroll-behavior: contain;
+  scroll-padding: var(--space);
+}
+.app .dialog-fields > * {
+  flex: none;
+}
+.app .es-modal-backdrop .modal form.modal-body > .modal-actions {
+  position: static;
+  flex: none;
+  padding: var(--space) var(--gutter);
+  gap: 8px;
+  border-top: var(--edge);
+  margin: 0;
+  flex-wrap: wrap;
+}
+.app
+  .es-modal-backdrop
+  .modal
+  :is(
+    .field input:not([type="checkbox"], [type="range"], [type="radio"], [type="color"]),
+    .field select,
+    .field-with-icon,
+    .auth-switch,
+    .new-playlist-row,
+    .invite-code,
+    .room-code-box
+  ) {
+  border-radius: 999px;
+  min-width: 0;
+  max-width: 100%;
+  box-shadow: none;
+}
+.app
+  .es-modal-backdrop
+  .modal
+  :is(.field textarea, .settings-profile-top, .profile-stats > span, .settings-note, .auth-invite-note) {
+  border-radius: 20px;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+.app .es-modal-backdrop .modal.modal-auth {
+  overflow-y: auto;
+  padding: var(--gutter);
+  gap: var(--space);
+}
+.app .es-modal-backdrop .modal.modal-auth > * {
+  flex: none;
+  max-width: 100%;
+  margin: 0;
+}
+.app .modal.modal-auth .auth-form {
+  padding: 0;
+}
+.app .modal .settings-layout {
+  min-height: 0;
+  overflow: hidden;
+}
+.app .modal .settings-body {
+  overflow-y: auto;
+}
+.app .modal .settings-profile-top > div {
+  overflow-wrap: anywhere;
+}
+.app .modal .settings-layout .profile-stats > span {
+  padding: 12px;
+  font-size: 13px;
+}
+.app .modal .settings-profile-top .avatar {
+  background: var(--neutral);
+  color: var(--text);
+}
+.app
+  :is(
+    .notification-popover,
+    .account-menu,
+    .playlist-more-menu,
+    .emoji-pop,
+    .mention-pop,
+    .search-command-surface,
+    .room-import-popover
+  ),
+.message-context-menu {
+  box-sizing: border-box;
+  max-width: calc(100vw - 24px);
+  max-height: calc(var(--visible-height, 100dvh) - 96px);
+  overflow-y: auto;
+  border-radius: 24px;
+  overscroll-behavior: contain;
+}
+.app .stage-actions .notification-popover,
+.app .stage-actions .account-menu,
+.app .search-command-root #search-command-surface.search-modal {
+  position: fixed;
+  inset: var(--search-top, 64px) auto auto clamp(12px, calc(var(--search-center, 50vw) - 320px), calc(100vw - 652px));
+  transform: none;
+  width: min(640px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(var(--visible-height, 100dvh) - var(--search-top, 64px) - 12px);
+  overflow: hidden;
+  margin: 0;
+  background: var(--surface-solid);
+  box-shadow: var(--sheet-shadow);
+  border: var(--edge);
+}
+.app .stage-actions .notification-popover article {
+  flex-wrap: wrap;
+}
+.app .stage-actions .notification-popover p {
+  padding: 8px;
+  line-height: 1.5;
+}
+@media (max-width: 960px) {
+  .app .stage .stage-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 68px;
+    height: auto;
+    padding: 10px var(--gutter);
+    border: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .app .stage .stage-bar .canonical-search {
+    display: flex;
+    flex: 1;
+    height: 44px;
+    width: auto;
+    margin: 0;
+    padding: 0 14px;
+    gap: 8px;
+    align-items: center;
+    border: var(--edge);
+    background: var(--surface-solid);
+    border-radius: 999px;
+  }
+  .app .stage .stage-bar .canonical-search input {
+    padding: 0;
+    background: transparent;
+    border: 0;
+    height: 100%;
+    font: 400 16px var(--font-body);
+  }
+  .app .stage .stage-bar .stage-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+  }
+  .app .stage .stage-bar .stage-actions :is(.theme-switch, .notification-bell, .account-mobile) {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    border: var(--edge);
+    background: var(--surface-solid);
+    border-radius: 50%;
+  }
+  .app
+    .stage
+    .stage-bar
+    .stage-actions
+    :is(.account-menu-wrap, .guest-actions, .lounge-header-btn, .chat-desktop-toggle) {
+    display: none !important;
+  }
+  .app .stage .stage-scroll {
+    padding: 4px var(--gutter) var(--space);
+    margin-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+  .app .stage:has(.mobile-mini) .stage-scroll {
+    margin-bottom: calc(138px + env(safe-area-inset-bottom));
+  }
+  .app .stage-content :is(.channel-header, .artist-hero, .profile-section) {
+    padding: var(--space) 0;
+    border: 0;
+    background: transparent;
+  }
+  .app .stage-content .channel-header .channel-identity {
+    order: 2;
+    flex: 1 0 100%;
+  }
+  .app .stage-content .channel-header .channel-actions {
+    margin-left: auto;
+    gap: 6px;
+  }
+  .app .stage-content :is(.profile-back, .artist-action, .channel-action, .room-meta .text-btn) {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .app .stage .stage-actions .notification-popover {
+    position: fixed;
+    inset: calc(var(--visible-top, 0px) + 64px) var(--gutter) auto auto;
+    width: min(360px, calc(100vw - 2 * var(--gutter)));
+    margin: 0;
+  }
+
+  .app .es-modal-backdrop.modal-scrim {
+    align-items: flex-end;
+    padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+  }
+  .app .es-modal-backdrop .modal.es-modal-card {
+    width: 100%;
+    max-width: 560px;
+    max-height: min(90dvh, 100%);
+  }
+  .app .es-modal-backdrop .modal .field-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space);
+  }
+  .app .shell .sidebar.mobile-open,
+  .app .shell .social.mobile-open {
+    position: fixed;
+    inset: auto 12px max(12px, env(safe-area-inset-bottom));
+    width: auto;
+    max-width: none;
+    height: auto;
+    max-height: calc(var(--visible-height, 100dvh) - 24px);
+    border-radius: var(--curve);
+    margin: 0;
+  }
+  .app .shell .social.mobile-open {
+    height: min(84dvh, calc(var(--visible-height, 100dvh) - 24px));
+    bottom: auto;
+    top: calc(
+      var(--visible-top, 0px) +
+      var(--visible-height, 100dvh) -
+      min(84dvh, calc(var(--visible-height, 100dvh) - 24px)) -
+      12px
+    );
+  }
+  .app .social .chat-composer {
+    padding: 8px;
+    gap: 4px;
+  }
+  .app .social .composer-input input {
+    font-size: 16px;
+    min-width: 0;
+  }
+  .app .stage .stage-content .mix-panel:not(.spotlight) {
+    padding: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .app {
+    --gutter: 12px;
+    --space: 10px;
+  }
+  .app .es-modal-backdrop .modal form.modal-body > .modal-actions button {
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+  .app .stage-content .channel-header .profile-back {
+    font-size: 0;
+    gap: 0;
+    width: 40px;
+  }
+  .app .stage .stage-content .mix-panel:not(.spotlight) {
+    padding: 10px;
+  }
+}
+
+.app .stage-content .mix-panel strong svg,
+.app .stage-content .spotlight .panel-action svg {
+  border-radius: 50%;
+  box-sizing: border-box;
+  background: white;
+  color: #111;
+  padding: 8px;
+  width: 34px;
+  height: 34px;
+}
+.app .stage-content .spotlight .panel-action svg {
+  padding: 7px;
+  width: 28px;
+  height: 28px;
+}
+.app .stage-content .channel-header .profile-back {
+  align-self: center;
+  margin: 0;
+}
+.app .stage-content .channel-header .channel-actions {
+  flex: 0 0 auto;
+  width: auto;
+}
+.app .stage-content .channel-header .channel-identity {
+  margin: 0;
+  justify-content: flex-start;
+}
+.app .stage-content .channel-header .channel-avatar,
+.app .stage-content .channel-avatar > * {
+  box-shadow: none;
+}
+.app .stage-content .channel-body .profile-section {
+  padding-block: var(--space);
+  border-radius: 0;
+  border-bottom: var(--edge);
+}
+.app .stage-content .channel-body .profile-section-head {
+  margin: 0;
+}
+.app .channel-body .channel-empty-note {
+  padding-top: 6px;
+}
+.app .stage-content .artist-hero .artist-actions .artist-action {
+  width: auto;
+  flex: 0 0 auto;
+}
+.app .stage-content .artist-hero .artist-actions .artist-action svg {
+  color: inherit;
+}
+.app .stage-content .artist-hero .artist-name,
+.app .stage-content .artist-hero .artist-name em {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  color: var(--text);
+  font-style: normal;
+}
+.app .stage-content .channel-live > div {
+  flex: 1;
+  min-width: 0;
+}
+.app .stage-content .channel-live strong {
+  overflow-wrap: anywhere;
+}
+.app .stage-content .channel-header .channel-stats {
+  gap: 8px;
+}
+.app .es-modal-backdrop .modal.modal-settings {
+  max-height: min(84dvh, 740px, 100%);
+}
+.app .modal .settings-profile-top > div:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app .modal .settings-profile-top > div:last-child > * {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.app .modal .settings-layout .settings-body {
+  scroll-padding: var(--gutter);
+}
+.app .modal .settings-layout .settings-body .settings-subhead {
+  margin: 0;
+}
+.app .stage-content .board-switch button {
+  cursor: pointer;
+}
+@media (max-width: 960px) {
+  .app .stage-content .channel-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .app .stage-content .channel-header .profile-back {
+    grid-area: 1 / 1;
+  }
+  .app .stage-content .channel-header .channel-actions {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .app .stage-content .channel-header .channel-identity {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .app .stage-content .channel-header .channel-avatar {
+    margin: 0;
+  }
+  .app .stage-content .channel-header .channel-stats {
+    font-size: 12px;
+  }
+  .app .es-modal-backdrop .modal.modal-settings {
+    max-height: min(90dvh, 100%);
+  }
+}
+@media (max-height: 500px) {
+  .app .es-modal-backdrop .modal.modal-settings {
+    display: block;
+    overflow-y: auto;
+  }
+  .app .modal.modal-settings .settings-layout,
+  .app .modal.modal-settings .settings-body {
+    height: auto;
+    overflow: visible;
+  }
+}
+
+.app .es-modal-backdrop .modal.modal-auth .field .field-with-icon input {
+  padding-inline-start: 40px;
+}
+.app .modal.modal-auth .auth-mark {
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: none;
+}
+.app .modal.modal-auth .auth-modal-copy .eyebrow {
+  display: none;
+}
+.app .modal.modal-auth .auth-form .forgot-password {
+  align-self: flex-end;
+  width: fit-content;
+  min-height: 40px;
+  background: transparent;
+  padding: 0 8px;
+}
+@media (max-width: 960px) {
+  .app .es-modal-backdrop .modal.modal-auth {
+    max-height: 100%;
+    scroll-padding: var(--gutter);
+  }
+}
+
+.app .stage-content .track-card-like {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  border-radius: 50%;
+}
+.app .stage-content .track-card-copy > span {
+  min-width: 0;
+  max-width: 100%;
+}
+.app .stage-content .track-card-copy .artist-links {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app .stage-content .library-head-actions {
+  margin-block: var(--space);
+}
+.app .stage-content .library-head-actions button.text-btn {
+  background: var(--neutral);
+  color: var(--text);
+  box-shadow: none;
+}
+.app .modal .modal-body :is(.add-playlist-row, .new-playlist-row) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  min-width: 0;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--neutral);
+  border: none;
+}
+.app .modal .modal-body .new-playlist-glyph {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--rail-control);
+  color: var(--text);
+}
+.app .modal .modal-body :is(.add-playlist-row, .new-playlist-row) > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.app .modal .modal-body :is(.add-playlist-row, .new-playlist-row) :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.app .modal .add-playlist-list:empty {
+  display: none;
+}
+@media (max-width: 530px) {
+  .app .stage .library-view .library-tabs {
+    display: grid;
+    grid-template-columns: 0.9fr 1fr 1.3fr;
+    gap: 6px;
+    overflow: visible;
+    padding: 0;
+    min-height: 0;
+    height: auto;
+  }
+  .app .stage .library-view .library-tabs button {
+    min-width: 0;
+    width: 100%;
+    padding: 0 3px;
+    font-size: clamp(12px, 3.5vw, 14px);
+    height: 40px;
+  }
+  .app .stage .library-view .library-tabs :is(.grow, svg) {
+    display: none;
+  }
+}
+.app #search-command-surface .search-toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-width: 0;
+}
+.app #search-command-surface .search-toolbar .search-compact-close {
+  position: static;
+  display: inline-flex;
+  flex: none;
+  margin: 0;
+  transform: none;
+}
+.app #search-command-surface .search-toolbar .search-filter-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  margin: 0;
+  padding: 0;
+}
+.app #search-command-surface .search-toolbar .search-filter-tabs button {
+  min-width: 0;
+  flex: 0 1 auto;
+  white-space: nowrap;
+  padding: 0 12px;
+}
+.app #search-command-surface .search-toolbar :is(.search-caption, .search-submit, p) {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+  flex: 1;
+  margin: 0;
+  max-width: none;
+  padding: 0 6px;
+  font: var(--label);
+  text-align: left;
+}
+.app #search-command-surface .search-submit span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.app #search-command-surface .search-submit {
+  min-height: 40px;
+  justify-content: flex-start;
+}
+.app #search-command-surface .search-submit svg {
+  flex: none;
+}
+.app #search-command-surface .search-top-result .search-result-actions {
+  display: flex;
+  width: auto;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.app #search-command-surface .search-top-result .search-result-actions button {
+  width: auto;
+  min-width: var(--control);
+  height: var(--control);
+  padding: 0 12px;
+  flex: none;
+  white-space: nowrap;
+}
+.app #search-command-surface .search-top-result .search-result-actions :is(.search-add, .search-save) {
+  width: var(--control);
+  padding: 0;
+}
+.app #search-command-surface .search-top-result .search-add span {
+  display: none;
+}
+.app #search-command-surface .search-result-actions svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.app #search-command-surface .search-result .search-copy {
+  min-width: 0;
+}
+.app #search-command-surface .search-result.search-top-result {
+  height: auto;
+  max-height: none;
+  padding: var(--space);
+  align-items: center;
+  min-height: 0;
+}
+.app #search-command-surface .search-results {
+  overflow-y: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.app #search-command-surface .search-results.searching {
+  margin-top: 8px;
+}
+.app #search-command-surface .search-results:has(.search-autocomplete:empty) {
+  display: none;
+}
+.app #search-command-surface .search-result:not(.search-top-result) .search-play {
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  padding: 0;
+  font-size: 0;
+  gap: 0;
+}
+.app #search-command-surface .search-result:not(.search-top-result) .search-add span {
+  display: none;
+}
+
+.app #search-command-surface .search-result .search-copy > :is(strong, span, small) {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (max-width: 380px) {
+  .app #search-command-surface .search-toolbar .search-filter-tabs {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .app #search-command-surface .search-toolbar .search-filter-tabs button {
+    grid-column: span 2;
+    width: 100%;
+  }
+  .app #search-command-surface .search-toolbar .search-filter-tabs button:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+}
+@media (max-width: 530px) {
+  .app #search-command-surface .search-toolbar .search-filter-tabs button {
+    font-size: 12px;
+    padding: 0 6px;
+    flex: 1 0 auto;
+  }
+  .app #search-command-surface .search-result.search-top-result .search-result-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto auto;
+    width: 100%;
+    gap: 5px;
+  }
+  .app #search-command-surface .search-top-result .search-result-actions button {
+    min-width: 38px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0 4px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .app #search-command-surface .search-top-result .search-result-actions :is(.search-add, .search-save) {
+    width: 38px;
+  }
+}
+@media (max-width: 960px) {
+  .app .stage .player-dock {
+    display: none !important;
+  }
+  .app .stage .mobile-mini {
+    display: grid !important;
+    position: fixed;
+    z-index: 8100;
+    grid-template-columns: 40px minmax(0, 1fr) 40px 40px;
+    align-items: center;
+    gap: 8px;
+    overflow: hidden;
+    height: 58px;
+    padding: 8px 12px;
+  }
+  .app .stage .mobile-mini .mini-art > .cover {
+    min-width: 0;
+  }
+  .app .stage .mobile-mini :is(.mini-play, .mini-next) {
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    padding: 0;
+  }
+  .app .stage .mobile-mini .mini-copy {
+    min-width: 0;
+    line-height: 1.25;
+    text-align: left;
+  }
+  .app .stage .mobile-mini .mini-copy strong {
+    font-size: 14px;
+  }
+  .app .stage .mobile-mini .mini-copy span {
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .app .stage .mobile-mini .mini-progress {
+    position: absolute;
+    top: auto;
+    height: 2px;
+    background: var(--line);
+  }
+  .app .stage .mobile-mini .mini-progress i {
+    display: block;
+    height: 100%;
+    background: var(--text);
+  }
+}
+@media (min-width: 961px) {
+  .app .stage .stage-scroll {
+    padding-bottom: var(--gutter);
+  }
+}

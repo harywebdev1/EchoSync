@@ -1,10 +1,12 @@
+import { MixBoard, MixShortcut } from '../components/shared/MixBoard'
+import { Link2, Ellipsis } from 'lucide-react'
 import { UniversalTrackRow } from '../components/ui/UniversalTrackRow.jsx'
 import { useSocial } from '../components/social/SocialContext.jsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   Radio,
   Search,
-  Library,
+
   Plus,
   Heart,
   Play,
@@ -46,6 +48,11 @@ export function LibraryView({
   onImportPlaylist,
 }) {
   const social=useSocial()
+  const tabsRef = useRef(null)
+  function browse(next) {
+    setTab(next)
+    tabsRef.current?.scrollIntoView({block:'start'})
+  }
   const detailRef = useRef(null)
   useLayoutEffect(() => { if (activePlaylistId) detailRef.current?.closest('.stage-scroll')?.scrollTo({ top: 0, behavior: 'instant' }) }, [activePlaylistId])
   const [tab, setTab] = useState('playlists')
@@ -96,27 +103,19 @@ export function LibraryView({
 
   return (
     <div className="library-view">
-      <header className="library-hero">
-      <div className="eyebrow">
-        <span className="live-pill"><Library size={9} /> YOUR LIBRARY</span>
-        <span className="seg" />
-        <span>{playlists.length} PLAYLISTS · {likedTracks.length} LIKED</span>
-      </div>
-      <h1 className="page-title">Everything that sounds like <em>you.</em></h1>
-      <p className="page-sub">Your playlists, your liked songs, and the music you keep returning to. All in one place.</p>
-
-            <div className="library-head-actions">
-              {tab === 'liked' && likedTracks.length > 0 && (
-                <button
+      <header className="mix-heading"><h1>Your library</h1></header>
+      {!activePlaylist && <MixBoard label="Your library">
+        <MixShortcut tone="super" title="Playlists" count={playlists.length} unit="playlists" icon={ListMusic} action="Browse lists" onClick={()=>browse('playlists')}/>
+        <MixShortcut tone="spotlight" title="Liked songs" icon={Heart} action={likedTracks.length+' liked'} onClick={()=>browse('liked')}/>
+        <MixShortcut tone="station" title="History" count={recent.length} unit="tracks" icon={Clock3} action="Recent plays" onClick={()=>browse('recent')}/>
+        <MixShortcut tone="together" title="Create" icon={Plus} action="New playlist" onClick={onCreatePlaylist}/>
+      </MixBoard>}
+      {!activePlaylist && tab==='liked' && likedTracks.length>0 && <div className="library-head-actions"><button
                   className="text-btn"
                   onClick={() => onImportPlaylist?.({ id: 'liked', name: 'Liked songs', trackIds: likedTracks.map((track) => track.id) })}
                 >
                   <Radio size={12} /> Add Liked to Room
-                </button>
-              )}
-              <button className="text-btn" onClick={onCreatePlaylist}><Plus /> New playlist</button>
-            </div>
-      </header>
+                </button></div>}
 
       {activePlaylist ? (
         <section ref={detailRef} className="playlist-detail">
@@ -131,7 +130,7 @@ export function LibraryView({
               <span className="eyebrow"><span className="seg" /> PLAYLIST</span>
               <h2>{activePlaylist.name}</h2>
               <p>{activePlaylist.description || `Made by ${currentUser?.name || 'you'} · ${playlistTracks.length} track${playlistTracks.length === 1 ? '' : 's'}`}</p>
-              <div className="playlist-detail-actions"><button className="primary-btn" disabled={!playlistTracks.length} onClick={() => onPlayPlaylist(activePlaylist)}><Play /> Play</button><button className="text-btn" onClick={()=>onSharePlaylist?.(activePlaylist)}>🔗 Share</button><details className="playlist-more"><summary className="text-btn">⋯ More</summary><div className="playlist-more-menu"><button className="text-btn" aria-label="Playlist visibility" onClick={()=>social.toggleVisibility(activePlaylist.id)}>{activePlaylist.visibility==='private'?'🔒 Private':'🌐 Public'}</button>
+              <div className="playlist-detail-actions"><button className="primary-btn" disabled={!playlistTracks.length} onClick={() => onPlayPlaylist(activePlaylist)}><Play /> Play</button><button className="text-btn" onClick={()=>onSharePlaylist?.(activePlaylist)}><Link2 size={16}/> Share</button><details className="playlist-more"><summary className="text-btn"><Ellipsis size={16}/> More</summary><div className="playlist-more-menu"><button className="text-btn" aria-label="Playlist visibility" onClick={()=>social.toggleVisibility(activePlaylist.id)}>{activePlaylist.visibility==='private'?'Private':'Public'}</button>
 
                 <button className="text-btn" disabled={!playlistTracks.length} onClick={() => onShufflePlaylist(activePlaylist)}><Shuffle size={12} /> Shuffle</button>
                 <button className="text-btn" disabled={!playlistTracks.length} onClick={() => onImportPlaylist?.(activePlaylist)}><Radio size={12} /> Add to Room</button>
@@ -199,7 +198,7 @@ export function LibraryView({
         </section>
       ) : (
         <>
-          <div className="library-tabs">
+          <div ref={tabsRef} className="library-tabs">
             <button className={tab === 'playlists' ? 'active' : ''} onClick={() => setTab('playlists')}><ListMusic /> Playlists</button>
             <button className={tab === 'liked' ? 'active' : ''} onClick={() => setTab('liked')}><Heart /> Liked songs</button>
             <button className={tab === 'recent' ? 'active' : ''} onClick={() => setTab('recent')}><Clock3 /> Recently played</button>
@@ -245,7 +244,7 @@ export function LibraryView({
                       >
                         <Radio size={11} />
                       </span>
-                      <span role="button" tabIndex={0} className="playlist-visibility" aria-label={`Visibility of ${playlist.name}`} onClick={event=>{event.stopPropagation();social.toggleVisibility(playlist.id)}} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();social.toggleVisibility(playlist.id)}}}>{playlist.visibility==='private'?'🔒 Private':'🌐 Public'}</span><strong>{playlist.name}</strong>
+                      <span role="button" tabIndex={0} className="playlist-visibility" aria-label={`Visibility of ${playlist.name}`} onClick={event=>{event.stopPropagation();social.toggleVisibility(playlist.id)}} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();social.toggleVisibility(playlist.id)}}}>{playlist.visibility==='private'?'Private':'Public'}</span><strong>{playlist.name}</strong>
                       <span>{playlist.trackIds.length} track{playlist.trackIds.length === 1 ? '' : 's'}</span>
                       {playlist.trackIds.length > 0 && <em onClick={(event) => { event.stopPropagation(); onPlayPlaylist(playlist) }} role="button" tabIndex={0}>
                         <Play size={11} /> Play

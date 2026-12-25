@@ -1,5 +1,6 @@
+import { MixBoard, MixPanel, MixShortcut, Wave } from '../components/shared/MixBoard'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Music2, Play, Plus, Radio, Shuffle } from 'lucide-react'
+import { ArrowUpRight, Search, ChevronLeft, ChevronRight, Heart, Clock3, Music2, Play, Plus, Radio, Shuffle } from 'lucide-react'
 import { isMusicRecommendation } from '../core/musicEligibility.js'
 import { mergeMoodCatalog, allocateHomeShelves } from '../core/moodFeed.js'
 import { useLiveMoodFeed } from '../hooks/useLiveMoodFeed.js'
@@ -14,32 +15,6 @@ function Collage({ tracks, className = '' }) {
   return <div className={`home-collage ${className}`} aria-label="Your listening artwork">{Array.from({ length: 4 }, (_, i) => <Cover key={i} track={tracks[i % Math.max(tracks.length, 1)]} size="" />)}</div>
 }
 
-function HeroShowcase({ tracks, onPlay, onPrefetch }) {
-  if (!tracks.length) return null
-  const loop = tracks.length > 1 ? [...tracks, ...tracks] : tracks
-  return <div className="hero-carousel" aria-label="Featured tracks">
-    <div className="hero-carousel-track">
-      {loop.map((track, index) => (
-        <button
-          key={`${track.id}-${index}`}
-          type="button"
-          className="hero-carousel-tile"
-          onClick={() => onPlay(track)}
-          onMouseEnter={() => onPrefetch?.(track)}
-          onFocus={() => onPrefetch?.(track)}
-          aria-label={`Play ${track.title} by ${track.artist}`}
-          aria-hidden={index >= tracks.length ? 'true' : undefined}
-          tabIndex={index >= tracks.length ? -1 : 0}
-        >
-          <Cover track={track} size="" />
-          <span className="hero-carousel-copy"><strong>{track.title}</strong><span>{track.artist}</span></span>
-          <span className="hero-carousel-play" aria-hidden="true"><Play /></span>
-        </button>
-      ))}
-    </div>
-  </div>
-}
-
 function Shelf({ title, subtitle, tracks, liked, onPlay, onLike, onOpenArtist }) {
   const scroll = useRef(null)
   if (!tracks.length) return null
@@ -49,7 +24,9 @@ function Shelf({ title, subtitle, tracks, liked, onPlay, onLike, onOpenArtist })
   </section>
 }
 
-export const HomeView = memo(function HomeView({ dynamicCatalogTracks = [], currentUser, library, liked = [], recentIds = [], playlists = [], tasteProfile, onPlayTrack, onStartRadio, onLike, onQueue, onOpenArtist, onPrefetch, onCreatePlaylist, onOpenPlaylist, onPlayPlaylist, onCreateRoom }) {
+export const HomeView = memo(function HomeView({ dynamicCatalogTracks = [], currentUser, library, liked = [], recentIds = [], playlists = [], tasteProfile, onPlayTrack, onStartRadio, onLike, onQueue, onOpenArtist, onPrefetch, onCreatePlaylist, onOpenPlaylist, onPlayPlaylist, onCreateRoom, onJoinCode, onBrowse, onNavigate }) {
+  const [personal,setPersonal]=useState(false)
+  const favorites=liked.map(id=>library[id]).filter(Boolean)
   const [mood, setMood] = useState('all')
   const live = useLiveMoodFeed(mood, tasteProfile)
   const recent = useMemo(() => recentIds.map(id => library[id]).filter(Boolean), [recentIds, library])
@@ -70,7 +47,7 @@ export const HomeView = memo(function HomeView({ dynamicCatalogTracks = [], curr
   const quickPool = useMemo(() => {const pool=mergeMoodCatalog(mood==='all'?home.quick:[...live.tracks,...home.quick], []).filter(isMusicRecommendation);return mergeMoodCatalog(pool,Object.values(library)).slice(0,pool.length)}, [live.tracks, home.quick, library, mood])
   const sections = useMemo(
     () => allocateHomeShelves(
-      quickPool,
+      quickPool.length ? quickPool : ranked,
       home.familiar.length ? home.familiar : ranked,
       home.fresh.length ? home.fresh : ranked,
     ),
@@ -86,7 +63,6 @@ export const HomeView = memo(function HomeView({ dynamicCatalogTracks = [], curr
   const quickIdentity=quickPicks.map(track=>track.id).join('|')
   useEffect(()=>{quickGrid.current?.scrollTo({left:0});if(quickPage)setQuickPage(0)},[quickIdentity])
   const movePage = direction => { const node = quickGrid.current; if (node) node.scrollTo({ left: (node.clientWidth + (desktopPages?16:14)) * Math.max(0, Math.min(pages - 1, quickPage + direction)), behavior: 'smooth' }) }
-  const _collage = recent.length >= 4 ? recent : (ranked.length ? ranked : quickPicks)
   const showcaseTracks = useMemo(() => {
     const seen = new Set()
     return [...radio, ...quickPicks, ...recent, ...ranked].filter((track) => {
@@ -109,6 +85,7 @@ export const HomeView = memo(function HomeView({ dynamicCatalogTracks = [], curr
     const timers = unique.map((track, index) => setTimeout(() => onPrefetch(track), 500 * index))
     return () => timers.forEach(clearTimeout)
   }, [onPrefetch, showcaseTracks, quickPicks])
+  const featured = showcaseTracks[0] || quickPicks[0]
   const firstName = currentUser?.name?.trim().split(/\s+/)[0] || 'music lover'
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
@@ -121,13 +98,47 @@ export const HomeView = memo(function HomeView({ dynamicCatalogTracks = [], curr
     { title: 'Discovery Mix', subtitle: 'Outside your usual rotation', tracks: home.fresh.length ? home.fresh.slice(0, 16) : radio },
   ]
   return <div className="home-view home-v2 home-v81" data-testid="home-v2" style={{ '--mood-tint': tint }}>
-    <div className="home-chips" role="group" aria-label="Mood filters">{HOME_MOODS.map(item => <button key={item.id} className={`home-chip ${mood === item.id ? 'active' : ''}`} aria-pressed={mood === item.id} onClick={() => setMood(item.id)}>{item.label}{mood === item.id && live.status === 'loading' && <span className="mood-loading" aria-label="Loading fresh tracks" />}</button>)}</div>
-    <header className="home-hero">
-      <div className="home-hero-copy"><span className="home-kicker">Home</span><h1>{!currentUser ? 'Welcome to EchoSync.' : <>{greeting}, <em>{firstName}.</em></>}</h1><p>{!currentUser ? 'Search any song, or start a listening room.' : artists.length ? `More ${artists.join(' & ')}.` : 'Based on what you play.'}</p>
-        <div className="home-hero-actions"><button className="primary-btn" disabled={!radio.length} onClick={() => onPlayTrack(radio[0], radio)}><Play /> Play Supermix</button><button className="secondary-btn" disabled={!radio.length} onClick={() => onStartRadio(radio[0], radio)}><Shuffle /> Start Radio</button><button className="text-btn" onClick={onCreateRoom}><Radio /> Create Room</button></div>
-      </div>
-      <HeroShowcase tracks={showcaseTracks} onPlay={playHero} onPrefetch={onPrefetch} />
-    </header>
+
+    <header className="mix-heading"><h1>{currentUser ? greeting + ', ' + firstName : 'Welcome to EchoSync'}</h1></header>
+    <div className="board-switch" role="group" aria-label="Home shortcuts">
+      <button aria-pressed={!personal} onClick={()=>setPersonal(false)}>Discover</button>
+      <button aria-pressed={personal} onClick={()=>setPersonal(true)}>My music</button>
+    </div>
+    {personal ? <MixBoard label="My music">
+      <MixShortcut tone="super" title="Favorites" count={favorites.length} unit="songs" icon={Heart} action={favorites.length?'Play likes':'Find songs'} onClick={()=>favorites.length?onPlayTrack(favorites[0],favorites):onBrowse()}/>
+      <MixShortcut tone="spotlight" title="Playlists" icon={Music2} action="Open library" onClick={()=>onNavigate('library')}/>
+      <MixShortcut tone="station" title="History" icon={Clock3} count={recent.length} unit="songs" action={recent.length?'Play recent':'Browse music'} onClick={()=>recent.length?onPlayTrack(recent[0],recent):onBrowse()}/>
+      <MixShortcut tone="together" title="Create" icon={Plus} action="New playlist" onClick={onCreatePlaylist}/>
+    </MixBoard> : <MixBoard label="Start listening">
+      <MixPanel as="button" tone="super" disabled={!radio.length} onClick={() => onPlayTrack(radio[0], radio)}>
+        <strong>Supermix <ArrowUpRight/></strong><span className="mix-count"><b>{radio.length}</b> tracks</span>
+        <Wave/>
+        <span className="panel-action"><Play/> Play Supermix</span>
+      </MixPanel>
+      <MixPanel as="div" tone="spotlight">
+        <button className="panel-action" disabled={!featured} onClick={() => playHero(featured)}>
+          {featured && <Cover track={featured} size=""/>}
+          <span>{featured?.title || 'Featured'}<small>{featured?.artist}</small></span><Play/>
+        </button>
+        <div className="spot-list"><strong>Featured tracks</strong>
+          {showcaseTracks.slice(1,4).map(t=><button key={t.id} onClick={()=>playHero(t)}><Cover track={t} size=""/><span>{t.title}</span><Play size={14}/></button>)}
+        </div>
+      </MixPanel>
+      <MixPanel as="button" tone="station" disabled={!radio.length} onClick={() => onStartRadio(radio[0], radio)}>
+        <strong>Artist radio <Shuffle/></strong><span className="mix-count"><b>{new Set(radio.map(t=>t.artist)).size}</b> artists</span>
+        <span className="record" aria-hidden="true" />
+        <span className="radio-seed">{radio[0]?.artist || artists[0]}</span>
+        <span className="panel-action"><Play/> Start Radio</span>
+      </MixPanel>
+      <MixPanel as="div" tone="together">
+        <strong>Listen together <button aria-label="Browse rooms" onClick={()=>onNavigate("rooms")}><ArrowUpRight/></button></strong>
+        <Radio className="signal" aria-hidden="true"/>
+        <button className="panel-action" onClick={onCreateRoom}><Plus/> Create Room</button>
+        <button className="join-code" onClick={onJoinCode}>Join by code</button>
+      </MixPanel>
+    </MixBoard>}
+    <div className="studio-tools"><div className="home-chips" role="group" aria-label="Mood filters">{HOME_MOODS.map(item => <button key={item.id} className={`home-chip ${mood === item.id ? 'active' : ''}`} aria-pressed={mood === item.id} onClick={() => setMood(item.id)}>{item.label}{mood === item.id && live.status === 'loading' && <span className="mood-loading" aria-label="Loading fresh tracks" />}</button>)}</div>
+      <button className="studio-search" onClick={onBrowse}>Search songs and artists <Search size={17}/></button></div>
     {live.status === 'error' && home.status === 'error' && <p className="mood-notice" role="status">Live picks are offline. Showing your saved rotation.</p>}
     <section className="home-section quick-picks-section"><div className="home-section-head"><div><h2>Quick picks</h2></div><div className="shelf-actions"><button className="text-btn" onClick={home.refresh} aria-label="Refresh Home recommendations">Refresh</button><button className="icon-btn" aria-label="Previous Quick picks page" disabled={quickPage===0} onClick={()=>movePage(-1)}><ChevronLeft/></button><button className="icon-btn" aria-label="Next Quick picks page" disabled={quickPage>=pages-1} onClick={()=>movePage(1)}><ChevronRight/></button></div></div>
       <div className="quick-grid" data-testid="quick-grid" ref={quickGrid} onScroll={e=>{const next=Math.round(e.currentTarget.scrollLeft/(e.currentTarget.clientWidth+(desktopPages?16:14)));if(next!==quickPage)setQuickPage(next)}}>{quickPicks.map(track=><UniversalTrackRow key={track.id} className="quick-card" track={track} tracks={[...home.mixed,...quickPicks]} onPlay={onPlayTrack} onLike={onLike} onQueue={onQueue} liked={liked.includes(track.id)} onOpenArtist={onOpenArtist} onPrefetch={onPrefetch}/>)}</div>

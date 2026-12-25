@@ -20,7 +20,7 @@ export function MessageContextMenu({
       const node = ref.current
       const w = node?.offsetWidth || 240
       const h = node?.offsetHeight || 260
-      const margin = 8
+      const margin = 12
       const gap = 6
       const scroller = anchor.closest('.chat-body')
       const bounds = scroller?.getBoundingClientRect()
@@ -35,7 +35,10 @@ export function MessageContextMenu({
       else if (fitsAbove) top = above
       else top = Math.max(topLimit, Math.min(bottomLimit - h, below))
       const left = Math.max(margin, Math.min(innerWidth - w - margin, r.right - w))
-      setPosition({ left, top })
+      const viewport=window.visualViewport
+      const start=(viewport?.offsetTop||0)+margin
+      const end=start+(viewport?.height||innerHeight)-2*margin
+      setPosition({ left, top:Math.max(start, Math.min(top,end-h)), maxHeight:end-start,overflowY:'auto' })
     }
     place()
     ref.current?.querySelector('button')?.focus({ preventScroll: true })

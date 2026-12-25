@@ -17,7 +17,6 @@ export function AddToPlaylistModal({ track, playlists, onClose, onAdd, onCreate 
           <span><strong>New playlist</strong><small>Create one and add this song</small></span>
         </button>
         <div className="add-playlist-list">
-          {playlists.length === 0 && <p className="modal-hint">No playlists yet. Create one above.</p>}
           {playlists.map((playlist) => {
             const added = playlist.trackIds.includes(track?.id)
             return (

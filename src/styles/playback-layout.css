@@ -1,0 +1,397 @@
+/* Never let a decoded thumbnail determine the size of the desktop dock. */
+.app .stage .player-dock .dock-track .dock-cover {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  contain: size;
+}
+.app .player-dock .dock-cover .cover {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.app .player-dock .dock-copy :is(.dock-copy-title, strong, .artist-links) {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.app .player-dock .dock-cover .cover img {
+  transform: none;
+}
+/* Keep the transport in normal flow. Artwork scales into the space left by
+   the title and controls, including when the device rotates. */
+.app .full-player {
+  --player-gap: clamp(12px, 2.2dvh, 24px);
+  --player-pad: max(var(--gutter), calc((100% - 1120px) / 2));
+  height: 100dvh;
+  max-height: 100dvh;
+  inset: 0;
+  background: var(--bg);
+  backdrop-filter: none;
+}
+.app .full-player .fp-inner {
+  display: grid;
+  height: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "heading" "body" "tabs";
+  gap: var(--player-gap);
+  padding: env(safe-area-inset-top) max(var(--gutter), env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
+}
+.app .full-player .fp-head {
+  grid-area: heading;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 42px;
+  padding: 8px 0;
+  gap: 8px;
+  min-height: 0;
+  height: auto;
+  border-bottom: var(--edge);
+}
+.app .full-player .fp-head-copy {
+  line-height: 1.2;
+}
+.app .full-player .fp-head-copy span {
+  font: var(--label);
+  color: var(--text);
+}
+.app .full-player .fp-head-copy strong {
+  font: 450 12px / 1.25 var(--font-body);
+  color: var(--text-2);
+}
+.app .full-player .fp-mobile-tabs {
+  grid-area: tabs;
+  position: static;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  padding: 0;
+  margin: 0 auto;
+  gap: 6px;
+  background: none;
+  border: 0;
+  overflow: visible;
+}
+.app .full-player .fp-mobile-tabs button {
+  display: inline-flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  height: 42px;
+  min-height: 0;
+  padding: 0 2px;
+  font: 500 clamp(12px, 3.4vw, 14px) / 1 var(--font-body);
+  text-transform: none;
+  white-space: nowrap;
+}
+.app .full-player .fp-body {
+  grid-area: body;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.app .full-player .fp-body .fp-left {
+  display: grid;
+  grid-template-rows: minmax(94px, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  justify-items: center;
+  gap: var(--player-gap);
+  min-height: 0;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  overflow: auto;
+}
+.app .full-player .fp-art-slot {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.app .full-player .fp-art-slot .fp-art-wrap {
+  width: min(100cqw, 100cqh, 460px);
+  height: auto;
+  aspect-ratio: 1;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--curve);
+  box-shadow: none;
+  transform: none;
+}
+.app .full-player .fp-art-wrap::before {
+  display: none;
+}
+.app .full-player .fp-art-wrap > .cover {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  box-shadow: none;
+  overflow: hidden;
+  margin: 0;
+  transform: none;
+}
+.app .full-player .fp-left .fp-info {
+  width: 100%;
+  min-width: 0;
+  max-width: 460px;
+  padding: 0 2px;
+  margin: 0;
+  text-align: center;
+}
+.app .full-player .fp-info .fp-title {
+  margin: 0;
+  font: 600 clamp(19px, 3dvh, 28px) / 1.25 var(--font-body);
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app .full-player .fp-info .fp-artist {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 0;
+  min-width: 0;
+  font: var(--label);
+  color: var(--text-2);
+}
+.app .full-player .fp-info .fp-artist > :is(.artist-links, .text-btn, .track-artists-line) {
+  display: block;
+  min-width: 0;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-width: 100%;
+  padding: 0;
+  height: auto;
+  font: inherit;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: none;
+  border: 0;
+}
+.app .full-player .fp-info .fp-artist .text-btn {
+  color: var(--text);
+  max-width: 40%;
+  text-decoration: underline;
+}
+.app .full-player .fp-info .fp-timeline {
+  margin: var(--player-gap) 0 0;
+  width: 100%;
+}
+.app .full-player .fp-timeline .time-row {
+  margin: 8px 0 0;
+  line-height: 16px;
+}
+.app .full-player .fp-info :is(.fp-controls, .fp-bottom-row) {
+  gap: clamp(6px, 2.6vw, 16px);
+  margin: var(--player-gap) auto 0;
+  padding: 0;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+}
+.app .full-player .fp-controls .icon-btn {
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+}
+.app .full-player .fp-controls .fp-play {
+  height: 58px;
+  width: 58px;
+  min-width: 58px;
+  min-height: 58px;
+  padding: 0;
+}
+.app .full-player .fp-info .fp-bottom-row {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.app .full-player .fp-bottom-row > button {
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.app .full-player .fp-bottom-row > .fp-queue-btn {
+  width: auto;
+  gap: 6px;
+  padding-inline: 10px;
+}
+.app .full-player .fp-body :is(.fp-queue, .fp-right, .fp-related) {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: clamp(12px, 2vw, 20px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.app .full-player .fp-body .fp-right {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.app .full-player .fp-body :is(.fp-queue, .fp-related) {
+  display: block;
+}
+.app .full-player .fp-body :is(.fp-queue, .fp-related) h3 {
+  margin: 0 0 12px;
+  font: var(--heading);
+  overflow-wrap: anywhere;
+}
+.app .full-player .fp-related .universal-track-row + h3 {
+  margin-top: var(--gutter);
+}
+.app .full-player .fp-filters {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.app .full-player .fp-filters .text-btn {
+  font-size: 13px;
+  min-height: 38px;
+  padding: 0 12px;
+}
+.app .full-player .fp-filters .text-btn[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--bg);
+}
+.app .full-player .fp-queue-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  min-height: 60px;
+  padding: 6px 0;
+  gap: 8px;
+  align-items: center;
+}
+.app .full-player .fp-queue-row[aria-current="true"] {
+  background: none;
+  border-bottom: var(--edge);
+  border-radius: 0;
+  margin-bottom: 4px;
+}
+.app .full-player .fp-queue-row .utr-actions span {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.app .full-player .fp-queue-row .utr-actions {
+  gap: 4px;
+}
+.app .full-player .fp-queue-row .utr-actions button {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+}
+@media (max-width: 960px) {
+  .app .full-player .fp-body:not([data-mobile-tab="player"]) .fp-left,
+  .app .full-player .fp-body .fp-bottom-row .volume-box {
+    display: none;
+  }
+}
+@media (min-width: 961px) {
+  .app .full-player .fp-inner {
+    grid-template-areas: "heading heading" "music tabs" "music side";
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    column-gap: clamp(24px, 4vw, 64px);
+    padding-inline: var(--player-pad);
+    padding-bottom: var(--gutter);
+  }
+  .app .full-player .fp-body {
+    display: contents;
+  }
+  .app .full-player .fp-body .fp-left {
+    grid-area: music;
+  }
+  .app .full-player .fp-body :is(.fp-queue, .fp-right, .fp-related) {
+    grid-area: side;
+  }
+  .app .full-player .fp-mobile-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: none;
+    gap: 8px;
+  }
+}
+@media (max-height: 650px) {
+  .app .full-player {
+    --player-gap: 10px;
+  }
+  .app .full-player .fp-controls .fp-play {
+    width: 52px;
+    height: 52px;
+    min-width: 52px;
+    min-height: 52px;
+  }
+}
+@media (max-height: 510px) and (min-width: 520px) and (max-width: 960px) {
+  .app .full-player .fp-body .fp-left {
+    grid-template-columns: minmax(0, 1fr) minmax(286px, 1.4fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: center;
+    gap: var(--gutter);
+  }
+  .app .full-player .fp-art-slot {
+    height: 100%;
+  }
+  .app .full-player .fp-head {
+    padding: 2px 0;
+  }
+  .app .full-player .fp-inner {
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+}
+
+.app .stage-content .now-card > .cover {
+  align-self: center;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app .stage .player-dock {
+    animation: glide-in 0.28s var(--ease-glide);
+  }
+  .app #search-command-surface.search-modal,
+  .app .stage-content .room-card,
+  .app .stage-content .playlist-card,
+  .app .stage-content .library-empty {
+    animation: glide-in 0.25s var(--ease-glide);
+  }
+}

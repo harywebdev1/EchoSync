@@ -1,9 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import '@fontsource-variable/bricolage-grotesque'
 import '@fontsource-variable/figtree'
 import '@fontsource-variable/jetbrains-mono'
-import '@fontsource-variable/newsreader'
 import './styles/index.css'
 import App from './App'
 

@@ -13,11 +13,11 @@
     "audit:clean": "npm run audit:dead && npm run audit:lint"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
     "@fontsource-variable/figtree": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
-    "@fontsource-variable/newsreader": "^5.3.0",
     "@supabase/supabase-js": "2.118.0",
+    "framer-motion": "^15.0.3",
+    "locomotive-scroll": "^5.1.2",
     "lucide-react": "^1.59.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

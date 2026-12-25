@@ -284,8 +284,6 @@ export function PublicLoungeDrawer({
     onSend()
   }
 
-  const currentLabel = currentUser?.handle || 'guest'
-
   return (
     <aside className={`social lounge-drawer ${open ? 'mobile-open' : ''}`} data-testid="lounge-drawer">
       <div className="social-top">
@@ -314,11 +312,11 @@ export function PublicLoungeDrawer({
       </div>
 
       <div className="chat-body lounge-body" ref={chatRef}>
-        <div className="chat-day"><span>🕒 Messages auto-clear after 24h</span></div>
+        <div className="chat-day"><span>Messages clear after 24h</span></div>
         {!messages.length && (
           <div className="lounge-empty">
             <span><Globe2 /></span>
-            <strong>The Lounge is quiet.</strong>
+            <strong>Start the conversation</strong>
             <p>Say hello, share a voice note, or invite someone you met here into a private room.</p>
           </div>
         )}
@@ -487,7 +485,7 @@ export function PublicLoungeDrawer({
                       submitMessage()
                     }
                   }}
-                  placeholder={`Message the Lounge as @${currentLabel}…`}
+                  placeholder="Message…"
                   aria-label="Public Lounge message"
                   data-testid="lounge-input"
                 />

@@ -1,3 +1,4 @@
+import { MessagesSquare } from 'lucide-react'
 import { UniversalTrackRow } from '../components/ui/UniversalTrackRow.jsx'
 import { createPortal } from 'react-dom'
 import { ModalShell } from '../components/modals/ModalShell.jsx'
@@ -92,13 +93,7 @@ export function RoomView({
   return (
     <>
       <section className="room-head">
-        <div className="eyebrow">
-          <span className="live-pill"><span className="live-dot" /> LIVE</span>
-          <span className="seg" />
-          <span>{room.private ? 'PRIVATE ROOM' : 'OPEN ROOM'}</span>
-          <span className="seg" />
-          <span>ROOM {room.code}</span>
-        </div>
+        <div className="room-status"><span className="live-dot" />{room.private ? 'Private room' : 'Open room'} · {room.code}</div>
         <h1 className="room-title">
           {words.join(' ')} {words.length > 0 && ' '}<em>{lastWord}</em>
         </h1>
@@ -132,7 +127,7 @@ export function RoomView({
         </div>
       </section>
 
-      {!hasTrack && <button className="text-btn room-chat-entry" onClick={onOpenChat}>💬 Chat &amp; Voice{unreadCount > 0 ? ` (${unreadCount})` : ''}</button>}
+      {!hasTrack && <button className="text-btn room-chat-entry" onClick={onOpenChat}><MessagesSquare size={16}/> Chat &amp; Voice{unreadCount > 0 ? ` (${unreadCount})` : ''}</button>}
       {!hasTrack ? <section className="room-stage-empty"><h2>Pick a song</h2><p>Start the room with one of these.</p><div className="room-starters">{starterTracks.slice(0,4).map(item => <button key={item.id} disabled={!canControlRoom} onClick={() => onStartTrack(item)}><Cover track={item} /><strong>{item.title}</strong><span><ArtistLinks track={item} onOpenArtist={onOpenArtist} /></span><Play size={16} /></button>)}</div></section> : <section className={`now-card ${isPlaying ? 'is-playing' : ''}`}>
         <Cover track={track} size="cover-size-hero" playing={isPlaying} />
         <div className="now-main">
@@ -153,7 +148,7 @@ export function RoomView({
             <span className="host-badge">Admin</span>
             <span className="attribution-you">· You are {ROLE_COPY[role]?.label}</span>
           </div>
-          <div className="room-sync-actions"><button className="text-btn room-chat-entry" onClick={onOpenChat}>💬 Chat &amp; Voice{unreadCount > 0 ? ` (${unreadCount})` : ''}</button><TelemetryPill simple className="room-transport-sync" /><button className="text-btn" onClick={failed ? () => onRetryFull(track) : onResync}><RefreshCw size={14} /> {failed ? 'Retry stream' : 'Resync'}</button></div>
+          <div className="room-sync-actions"><button className="text-btn room-chat-entry" onClick={onOpenChat}><MessagesSquare size={16}/> Chat &amp; Voice{unreadCount > 0 ? ` (${unreadCount})` : ''}</button><TelemetryPill simple className="room-transport-sync" /><button className="text-btn" onClick={failed ? () => onRetryFull(track) : onResync}><RefreshCw size={14} /> {failed ? 'Retry stream' : 'Resync'}</button></div>
           <div className="now-foot">
             <span>{failed ? 'Paused' : pending ? 'Starting…' : track?.youtubeVideoId && !track?.streamUrl ? 'Full track' : ready ? (track?.quality || '320 kbps') : 'Ready'}</span>
             <span className="dot" />
@@ -235,7 +230,7 @@ export function RoomView({
           {canControlRoom && queue.length > 0 && (
             <button className="text-btn queue-clear-btn" onClick={onClearQueue}><Trash2 /> Clear queue</button>
           )}
-          <span className="source-badge">{upcomingQueue.length} upcoming</span>
+
         </div>
       </div>
 

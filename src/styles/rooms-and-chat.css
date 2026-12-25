@@ -3159,13 +3159,13 @@
   }
 }
 
-.stage-scroll > .room-head,
-.stage-scroll > .now-card,
-.stage-scroll > .room-stage-empty,
-.stage-scroll > .room-member-strip,
-.stage-scroll > .section-head,
-.stage-scroll > .room-queue,
-.stage-scroll > .room-foot-note {
+.stage-content > .room-head,
+.stage-content > .now-card,
+.stage-content > .room-stage-empty,
+.stage-content > .room-member-strip,
+.stage-content > .section-head,
+.stage-content > .room-queue,
+.stage-content > .room-foot-note {
   width: 100%;
   max-width: 1320px;
   margin-inline: auto;

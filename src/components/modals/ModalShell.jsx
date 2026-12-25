@@ -1,14 +1,16 @@
+import { m, useReducedMotion } from 'framer-motion'
 import { useRef, useId, useState, useEffect } from 'react'
 
 export function ModalShell({ children, onClose, size = '' }) {
+  const reduced = useReducedMotion()
   const modalRef = useRef(null)
   const onCloseRef = useRef(onClose)
   const previousFocusRef = useRef(
-    typeof document !== 'undefined'
-      && document.activeElement instanceof HTMLElement
-      && !document.activeElement.closest('[role="dialog"]')
+    typeof document !== 'undefined' &&
+      document.activeElement instanceof HTMLElement &&
+      !document.activeElement.closest('[role="dialog"]')
       ? document.activeElement
-      : null,
+      : null
   )
   const titleId = useId()
   const [labelledBy, setLabelledBy] = useState(titleId)
@@ -27,9 +29,12 @@ export function ModalShell({ children, onClose, size = '' }) {
     } else {
       setLabelledBy('')
     }
-    const focusables = () => [...node.querySelectorAll(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    )].filter((element) => element.getClientRects().length > 0)
+    const focusables = () =>
+      [
+        ...node.querySelectorAll(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        ),
+      ].filter((element) => element.getClientRects().length > 0)
     const first = focusables()[0]
     first?.focus({ preventScroll: true })
     const onKeyDown = (event) => {
@@ -70,7 +75,10 @@ export function ModalShell({ children, onClose, size = '' }) {
       className="modal-scrim es-modal-backdrop"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
-      <div
+      <m.div
+        initial={reduced ? false : { opacity: 0, y: 26 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 360, damping: 33 }}
         ref={modalRef}
         className={`modal es-modal-card ${size}`}
         role="dialog"
@@ -78,7 +86,7 @@ export function ModalShell({ children, onClose, size = '' }) {
         aria-labelledby={labelledBy || undefined}
       >
         {children}
-      </div>
+      </m.div>
     </div>
   )
 }

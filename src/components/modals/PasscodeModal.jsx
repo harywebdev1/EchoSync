@@ -22,6 +22,7 @@ export function PasscodeModal({ room, onClose, onUnlock }) {
           if (result?.error) setError(result.error)
         }}
       >
+        <div className="dialog-fields">
         <div className="join-code-art private-code-art"><Lock /></div>
         <p className="join-hint">This room is private. Enter its <b>ES-XXXX</b> passcode, or open the host’s invite link.</p>
         <label className="field">
@@ -35,6 +36,7 @@ export function PasscodeModal({ room, onClose, onUnlock }) {
           />
         </label>
         {error && <span className="auth-error"><AlertCircle size={12} /> {error}</span>}
+        </div>
         <div className="modal-actions">
           <button type="button" className="text-btn ghosted" onClick={onClose}>Cancel</button>
           <button className="primary-btn" type="submit"><KeyRound size={12} /> Unlock room</button>

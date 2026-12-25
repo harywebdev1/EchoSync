@@ -1744,8 +1744,7 @@ textarea {
   font-family: inherit;
 }
 
-.eyebrow,
-.home-kicker {
+.eyebrow {
   text-transform: none;
   letter-spacing: 0.03em;
   font-size: 12px;
@@ -1916,13 +1915,6 @@ textarea {
     min-height: 0;
     padding-bottom: 24px;
   }
-}
-
-.home-hero-actions .secondary-btn,
-.home-hero-actions .text-btn {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: var(--text);
 }
 
 .stage {
@@ -2099,22 +2091,12 @@ textarea {
   scrollbar-gutter: stable;
 }
 
-.stage-scroll > .home-view,
-.stage-scroll > .rooms-view,
-.stage-scroll > .library-view {
+.stage-content > .home-view,
+.stage-content > .rooms-view,
+.stage-content > .library-view {
   width: 100%;
   max-width: 1320px;
   margin-inline: auto;
-}
-
-.hero-carousel-tile .cover {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 0;
-  aspect-ratio: auto;
 }
 
 .dock-cover .cover {

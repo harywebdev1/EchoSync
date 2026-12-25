@@ -47,7 +47,7 @@ export function Sidebar({
   unreadLoungeCount,
   latestLoungePreview,
   onOpenLounge,
-  mobileOpen,
+  mobileOpen, onMinimize, onPreview, onPreviewEnd,
   onMobileClose,
 }) {
   const close = onMobileClose || (() => {})
@@ -100,10 +100,10 @@ export function Sidebar({
         aria-label="Close navigation"
         tabIndex={mobileOpen ? 0 : -1}
       />
-      <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`} aria-label="Main navigation">
+      <aside inert={mobileOpen ? undefined : true} onPointerEnter={onPreview} onPointerLeave={onPreviewEnd} className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`} aria-label="Main navigation">
         <div className="sidebar-head">
           <Logo />
-          <button className="sidebar-close" onClick={close} aria-label="Close navigation">
+          <button className="sidebar-close" onClick={onMinimize} aria-label="Close navigation">
             <X />
           </button>
         </div>
@@ -148,9 +148,7 @@ export function Sidebar({
                   <span className="lounge-unread-pill" data-testid="lounge-sidebar-unread">
                     {unreadLoungeCount > 99 ? '99+' : unreadLoungeCount}
                   </span>
-                ) : (
-                  <span className="nav-count lounge-live-label">LIVE</span>
-                )}
+                ) : null}
               </button>
             </div>
             <button className={`nav-item ${view === 'library' ? 'active' : ''}`} onClick={() => navigate('library')}>
@@ -162,7 +160,7 @@ export function Sidebar({
 
           <div className="side-section side-rooms">
             <div className="side-label">
-              <span>LISTENING ROOMS</span>
+              <span>Listening rooms</span>
               <span className="side-label-actions">
                 <button onClick={() => { onJoinCode(); close() }} aria-label="Join room by code"><KeyRound size={12} /></button>
                 <button onClick={createRoom} aria-label="Create room"><Plus size={13} /></button>
@@ -239,7 +237,7 @@ export function Sidebar({
 
           <div className="side-section side-playlists">
             <div className="side-label">
-              <span>PLAYLISTS</span>
+              <span>Playlists</span>
               <button onClick={() => { onCreatePlaylist(); close() }} aria-label="Create playlist"><Plus size={13} /></button>
             </div>
             <div className="room-list">

@@ -23,7 +23,12 @@ export function useYtHomeFeed({profile,recentTracks=[],libraryTracks=[],liked=[]
       const lists=ids.length?await Promise.all(ids.map(id=>fetchYtRadio(id,{limit:40,fresh:rotation>0}))):[await fetchYtCharts({fresh:rotation>0})]
       const pool=unique(Array.from({length:Math.max(0,...lists.map(list=>list.length))},(_,index)=>lists.map(list=>list[index])).flat().filter(Boolean))
       const offset=pool.length?(rotation*8)%pool.length:0,tracks=[...pool.slice(offset),...pool.slice(0,offset)]
-      if(!cancelled)setFeed({quick:tracks.slice(0,24),mixed:tracks.slice(0,24),fresh:tracks.slice(8,32),supermix:tracks.slice(0,40),status:tracks.length?'ready':'error'})
+      if(cancelled)return
+      if(!tracks.length){
+        setFeed(previous=>({...previous,status:'error'}))
+        return
+      }
+      setFeed({quick:tracks.slice(0,24),mixed:tracks.slice(0,24),fresh:tracks.slice(8,32),supermix:tracks.slice(0,40),status:'ready'})
     })().catch(()=>{if(!cancelled)setFeed(previous=>({...previous,status:'error'}))})
     return()=>{cancelled=true}
   },[seedKey,search,rotation,profile?.homeEvents])

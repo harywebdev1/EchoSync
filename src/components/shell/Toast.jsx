@@ -1,3 +1,4 @@
+import { ActivityIcon } from './ActivityIcon'
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 
@@ -52,7 +53,7 @@ export function ToastViewport({ toast, onDismiss, children }) {
           role="status"
         >
           <span className="es-toast-icon" aria-hidden="true">
-            {toast.category === 'music' ? '🎵' : toast.category === 'chat' ? '💬' : toast.category === 'room' ? '🎙️' : '✅'}
+            <ActivityIcon category={toast.category}/>
           </span>
           <span className="es-toast-copy"><strong>{toast.title || 'EchoSync'}</strong><span className="es-toast-message">{toast.subtitle || toast.message}</span></span><span className="es-toast-actions">{toast.actions?.map(action=><button key={action.label} className="text-btn" onClick={action.onClick}>{action.label}</button>)}{toast.action && <button className="text-btn" onClick={toast.action.onClick}>{toast.action.label}</button>}</span><i className="es-toast-progress" />
           <button

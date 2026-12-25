@@ -1,0 +1,1473 @@
+:root {
+  --ease-glide: cubic-bezier(0.2, 0.78, 0.22, 1);
+  --sheet-shadow: inset 0 1px 2px #ffffff42, 0 18px 52px #03031340;
+}
+@keyframes glide-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0.3;
+    translate: 0 38px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes art-in {
+  from {
+    opacity: 0.35;
+    scale: 0.96;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app
+    :is(
+      .stage-scroll,
+      .mix-scroll,
+      .home-chips,
+      .settings-body,
+      .modal-body,
+      .side-middle,
+      .search-results,
+      .fp-queue,
+      .playlist-grid,
+      .library-tabs,
+      .fp-related,
+      .search-filter-tabs
+    ) {
+    scroll-behavior: smooth;
+  }
+  .app
+    :is(
+      .mix-panel,
+      .search-command-surface,
+      .account-menu,
+      .playlist-more-menu,
+      .notification-popover,
+      .solo-queue-drawer,
+      .lounge-drawer,
+      .room-head,
+      .now-card,
+      .room-queue,
+      .room-stage-empty,
+      .rooms-grid,
+      .artist-hero,
+      .channel-header,
+      .playlist-detail,
+      .search-top-result,
+      .settings-body,
+      .fp-left,
+      .fp-right,
+      .fp-queue,
+      .fp-related,
+      .profile-section,
+      .mobile-mini
+    ),
+  .message-context-menu {
+    animation: glide-in 0.32s var(--ease-glide) both;
+  }
+  .mix-panel:nth-child(2) {
+    animation-delay: 35ms;
+  }
+  .mix-panel:nth-child(3) {
+    animation-delay: 65ms;
+  }
+  .mix-panel:nth-child(4) {
+    animation-delay: 95ms;
+  }
+  .app :is(.full-player, .social.mobile-open) {
+    animation: sheet-in 0.34s var(--ease-glide);
+  }
+  .app :is(.fp-art-wrap, .dock-cover .cover, .mini-art .cover, .now-card > .cover) {
+    animation: art-in 0.32s var(--ease-glide);
+  }
+  .app button {
+    transition:
+      scale 0.19s var(--ease-glide),
+      background-color 0.2s ease,
+      color 0.2s ease,
+      opacity 0.18s ease;
+  }
+  .app button:active:not(:disabled) {
+    scale: 0.96;
+  }
+  .app .mix-panel:active {
+    scale: 0.985;
+  }
+  @media (hover: hover) {
+    .app :is(.icon-btn, .home-chip, .nav-item, .search-suggestion-row, .text-btn, .room-link):hover {
+      background-color: var(--surface-3);
+    }
+    .app button.mix-panel:hover {
+      scale: 1.008;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app *,
+  .app *:before,
+  .app *:after {
+    transition-duration: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+.app :is(.chat-body, .lounge-body) {
+  background-image: none;
+}
+.app
+  :is(
+    .mix-panel,
+    .social,
+    .modal,
+    .sidebar,
+    .search-command-surface,
+    .player-dock,
+    .mobile-mini,
+    .profile-section,
+    .fp-left,
+    .room-card
+  )
+  :is(h1, h2, h3, h4, p, span, div) {
+  min-width: 0;
+}
+.app :is(.sidebar, .modal, .search-command-surface, .player-dock, .mobile-mini, .full-player, .social) button svg {
+  flex: none;
+}
+.app
+  :is(
+    .icon-btn,
+    .sidebar-close,
+    .mini-play,
+    .mini-next,
+    .dock-play,
+    .fp-play,
+    .like-btn,
+    .account-options-btn,
+    .queue-heart
+  ) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 0;
+  line-height: 1;
+  border-radius: 50%;
+}
+.app :is(.universal-track-row, .fp-queue-row, .search-result, .quick-card, .library-row, .queue-drawer-row) {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  gap: 10px;
+}
+.app :is(.universal-track-row, .search-result, .quick-card, .queue-drawer-row):hover {
+  background: var(--surface-2);
+}
+.app
+  :is(
+    .utr-copy,
+    .dock-copy,
+    .mini-copy,
+    .search-copy,
+    .profile-meta,
+    .room-link-name,
+    .search-suggestion-select span,
+    .fp-title,
+    .fp-artist,
+    .queue-copy
+  ) {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.app :is(.home-section, .rooms-grid, .library-grid, .channel-body, .room-member-strip) {
+  margin-block: var(--mix-gap);
+}
+.app :is(.home-section-head, .profile-section-head, .modal-head, .search-caption, .side-label, .sidebar-head) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.app
+  :is(
+    .side-label,
+    .search-caption,
+    .search-song-heading,
+    .search-entity-section h3,
+    .field > span,
+    .fp-head-copy > span,
+    .account-menu-label,
+    .room-import-label
+  ) {
+  font: 550 14px / 1.3 var(--font-body);
+  letter-spacing: -0.015em;
+  text-transform: none;
+}
+.app .shell .sidebar {
+  padding: 14px;
+  gap: 14px;
+  box-shadow: var(--sheet-shadow);
+  background: var(--studio-glow);
+  border-radius: 26px;
+}
+.app .sidebar .sidebar-head {
+  padding: 4px;
+}
+.app .sidebar .sidebar-close {
+  width: 36px;
+  height: 36px;
+  background: var(--surface-3);
+  color: var(--text);
+}
+.app .sidebar :is(.nav-item, .room-link, .profile) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 8px 12px;
+  font: 500 14px / 1.2 var(--font-body);
+  border: 0;
+  border-radius: 24px;
+  color: var(--text);
+  background: transparent;
+}
+.app .sidebar .nav-item.active,
+.app .sidebar .room-link.active {
+  background: var(--text);
+  color: var(--bg);
+}
+.app .sidebar .nav-item.active svg {
+  color: inherit;
+}
+.app .sidebar .side-label {
+  margin: 12px 0 6px;
+  padding: 0 8px;
+  color: var(--text-2);
+}
+.app .sidebar .side-empty {
+  margin: 6px 8px;
+  font-size: 13px;
+}
+.app .sidebar .side-section {
+  padding: 0;
+}
+.app .sidebar .side-middle {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.app .sidebar .side-bottom {
+  padding: 8px 0 0;
+}
+.app .sidebar .account-menu,
+.app .notification-popover,
+.app .playlist-more-menu,
+.app .room-import-popover,
+.app .emoji-pop,
+.app .mention-pop,
+.message-context-menu {
+  padding: 8px;
+  border-radius: 22px;
+  border: 1px solid #ffffff29;
+  background: var(--studio-glow, linear-gradient(145deg, #28345d, #13141d));
+  box-shadow: var(--sheet-shadow);
+  backdrop-filter: blur(24px);
+}
+.app :is(.account-menu, .playlist-more-menu, .room-import-popover, .mention-pop) button,
+.message-context-menu [role="menuitem"] {
+  border-radius: 16px;
+  min-height: 40px;
+  gap: 10px;
+  font: 500 14px / 1.3 var(--font-body);
+}
+.app .modal-scrim.es-modal-backdrop {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  background: #03040e80;
+  backdrop-filter: blur(8px);
+}
+.app .modal.es-modal-card {
+  width: 100vw;
+  max-width: 100vw;
+  max-height: 88dvh;
+  margin: 0;
+  padding: 0;
+  border-radius: 22px 22px 0 0;
+  box-shadow: var(--sheet-shadow);
+  background: var(--studio-glow);
+  overflow: auto;
+}
+.app .modal .modal-head {
+  padding: 16px 18px;
+  min-height: 70px;
+  border-radius: 22px 22px 0 0;
+  flex: none;
+}
+.app .modal .modal-head h2 {
+  font: var(--mix-font);
+  letter-spacing: -0.03em;
+  margin: 0;
+}
+.app .modal .modal-head .icon-btn,
+.app .search-command-surface .search-compact-close {
+  width: 36px;
+  height: 36px;
+  background: white;
+  color: #14141c;
+  border: 0;
+}
+.app .modal .modal-body {
+  padding: 18px;
+  gap: 16px;
+  overscroll-behavior: contain;
+}
+.app .modal .modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 10px 0 max(8px, env(safe-area-inset-bottom));
+  border: 0;
+}
+.app .modal > .modal-actions {
+  padding: 14px 18px max(16px, env(safe-area-inset-bottom));
+}
+.app .modal :is(.field, .room-code-copy) {
+  gap: 7px;
+}
+.app .modal :is(input:not([type="checkbox"], [type="range"], [type="radio"], [type="color"]), textarea, select),
+.app .canonical-search input {
+  font: 450 16px / 1.35 var(--font-body);
+  letter-spacing: normal;
+}
+.app .modal :is(.field input:not([type="checkbox"], [type="range"], [type="radio"], [type="color"]), textarea, select) {
+  padding: 12px 14px;
+  border-radius: 17px;
+  min-height: 46px;
+  width: 100%;
+  background: var(--surface-2);
+  border: var(--studio-border);
+}
+.app .modal :is(input, textarea, select):focus {
+  outline: 2px solid #4885ff;
+  outline-offset: 2px;
+}
+.app .modal :is(.join-hint, .field p, .field small) {
+  margin: 0;
+  color: var(--text-2);
+  font: 450 14px / 1.45 var(--font-body);
+}
+.app .modal :is(.room-code-box, .settings-profile-top, .profile-stats > span) {
+  border-radius: 18px;
+  padding: 14px;
+}
+.app .modal .settings-nav {
+  gap: 6px;
+  padding: 10px;
+}
+.app .modal .settings-body {
+  padding: 10px 16px 20px;
+  gap: 14px;
+}
+.app .modal .settings-subhead {
+  margin: 8px 0 0;
+}
+.app .modal .modal-actions .primary-btn {
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: none;
+}
+.app .search-command-root .search-command-surface {
+  background: var(--studio-glow);
+  box-shadow: var(--sheet-shadow);
+  border: var(--studio-border);
+  border-radius: 22px;
+  padding: 12px;
+  overscroll-behavior: contain;
+}
+.app .search-command-surface :is(.search-autocomplete, .search-results) {
+  padding: 0;
+  margin: 0;
+  scrollbar-width: thin;
+}
+.app .search-command-surface .search-caption {
+  margin: 4px 0 8px;
+  padding: 0 6px;
+  color: var(--text);
+  font: var(--mix-font);
+}
+.app .search-command-surface .search-suggestion-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 18px;
+  min-height: 46px;
+  padding: 0 6px;
+}
+.app .search-command-surface .search-suggestion-select {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  flex: 1;
+  min-width: 0;
+  font: 450 15px / 1.25 var(--font-body);
+}
+.app .search-command-surface .search-suggestion-row.active {
+  background: var(--surface-3);
+}
+.app .search-command-surface .search-filter-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 0 10px;
+}
+.app .search-command-surface .search-filter-tabs button {
+  flex: none;
+  min-height: 36px;
+}
+.app .search-command-surface .search-top-result {
+  padding: 14px;
+  border-radius: 22px;
+  gap: 12px;
+}
+.app .search-command-surface .search-top-result :is(strong, small, button, span) {
+  color: white;
+}
+.app .search-command-surface .search-idle-note {
+  margin: 0;
+  padding: 10px 42px 10px 8px;
+  color: var(--text-2);
+  font: 450 14px / 1.45 var(--font-body);
+}
+.app .full-player .timeline-track {
+  touch-action: none;
+  position: relative;
+  cursor: pointer;
+}
+.app .full-player .timeline-track:after {
+  content: "";
+  position: absolute;
+  inset: -12px 0;
+}
+.app .full-player .timeline-track:active .timeline-fill {
+  transition: none;
+}
+.app .full-player .fp-art-wrap,
+.app .full-player .fp-head,
+.app .mobile-mini {
+  touch-action: pinch-zoom;
+  user-select: none;
+}
+.app .full-player .fp-art-wrap {
+  width: min(80vw, 40dvh, 440px);
+  max-height: none;
+  margin-inline: auto;
+}
+.app .full-player .fp-info {
+  width: 100%;
+  min-width: 0;
+}
+.app .full-player .fp-title {
+  font-size: clamp(19px, 3vh, 26px);
+  line-height: 1.24;
+  margin: 4px 0;
+}
+.app .full-player .fp-controls,
+.app .full-player .fp-bottom-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 3vw, 18px);
+}
+.app .full-player .fp-controls .icon-btn {
+  width: 40px;
+  height: 40px;
+}
+.app .full-player .fp-play {
+  width: 58px;
+  height: 58px;
+}
+.app .mobile-mini {
+  padding: 8px 12px;
+  gap: 10px;
+  align-items: center;
+  border-radius: 22px;
+}
+.app .mobile-mini :is(.mini-play, .mini-next, .mini-art) {
+  width: 40px;
+  height: 40px;
+}
+.app .mobile-mini .mini-copy {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+}
+.app .mobile-mini .mini-copy > * {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app .mobile-mini .mini-progress {
+  left: 16px;
+  right: 16px;
+  bottom: 2px;
+  width: auto;
+}
+@media (max-width: 768px) {
+  .app .full-player .fp-bottom-row .volume-box {
+    display: none;
+  }
+  .app .full-player .fp-left {
+    padding-inline: 18px;
+    overflow-y: auto;
+  }
+  .app .full-player .fp-mobile-tabs {
+    padding: 6px 10px max(8px, env(safe-area-inset-bottom));
+    gap: 5px;
+  }
+  .app .full-player .fp-mobile-tabs button {
+    min-width: 0;
+    flex: 1;
+    padding: 6px 4px;
+  }
+  .app .search-command-root .search-command-surface {
+    left: 6px;
+    right: 6px;
+    width: auto;
+    top: var(--search-top, 58px);
+    bottom: auto;
+    max-height: calc(100dvh - var(--search-top, 58px) - 14px);
+    height: auto;
+    transform: none;
+    padding: 12px;
+  }
+  .app .search-command-surface .search-compact-close {
+    top: 10px;
+    right: 10px;
+    z-index: 3;
+  }
+  .app .search-command-surface :is(.search-caption:first-child, .search-filter-tabs) {
+    padding-right: 42px;
+  }
+}
+@media (min-width: 769px) {
+  .app .modal-scrim.es-modal-backdrop {
+    align-items: center;
+    padding: 20px;
+  }
+  .app .modal.es-modal-card {
+    width: min(480px, 94vw);
+    max-height: 88dvh;
+    border-radius: 28px;
+  }
+  .app .modal.es-modal-card:has(.settings-layout) {
+    width: min(780px, 94vw);
+  }
+  .app .modal .modal-head {
+    padding: 18px 22px;
+  }
+  .app .modal .modal-body {
+    padding: 22px;
+  }
+  .app .stage .player-dock {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 1.35fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+    padding: 10px 18px;
+    min-height: 86px;
+    height: auto;
+    border-radius: 28px;
+  }
+  .app .player-dock :is(.dock-track, .dock-actions, .dock-buttons, .dock-quick-actions, .dock-volume) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .app .player-dock .dock-actions {
+    justify-content: flex-end;
+  }
+  .app .player-dock .dock-track {
+    gap: 12px;
+  }
+  .app .player-dock .dock-center {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+  }
+  .app .player-dock .dock-buttons {
+    justify-content: center;
+  }
+  .app .player-dock .dock-copy {
+    display: grid;
+    gap: 3px;
+  }
+  .app .player-dock .dock-copy-title {
+    font: 550 15px / 1.25 var(--font-body);
+    text-align: left;
+  }
+  .app .player-dock .dock-time {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) 40px;
+    gap: 8px;
+    align-items: center;
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .app .player-dock .dock-time span {
+    font: 500 12px / 1 var(--font-body);
+    text-align: center;
+  }
+  .app .player-dock .dock-seek {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+  }
+  .app .player-dock :is(.icon-btn, .dock-queue-pill, .dock-like) {
+    height: 36px;
+    min-width: 36px;
+  }
+  .app .player-dock .dock-play {
+    width: 42px;
+    height: 42px;
+  }
+  .app .player-dock .dock-volume {
+    gap: 4px;
+  }
+  .app .player-dock .volume-slider {
+    width: clamp(52px, 6vw, 100px);
+  }
+}
+@media (min-width: 961px) {
+  .app .stage {
+    container-type: inline-size;
+  }
+  @container (max-width: 950px) {
+    .app .stage .mix-board {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .app .stage .mix-panel {
+      height: 322px;
+      min-height: 320px;
+    }
+    .app .stage .studio-links {
+      margin: 0;
+      gap: 2px;
+    }
+    .app .stage .studio-links button {
+      padding-inline: 9px;
+      font-size: 13px;
+    }
+    .app .stage .player-dock .dock-volume .volume-slider,
+    .app .stage .player-dock .dock-add {
+      display: none;
+    }
+  }
+}
+
+.app .full-player .fp-art-wrap {
+  max-width: 100%;
+}
+.app .channel-page .channel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: var(--mix-pad);
+}
+.app .channel-header .channel-identity {
+  flex: 1 1 220px;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}
+.app .channel-header .channel-actions,
+.app .channel-header .profile-back {
+  margin: 0;
+}
+.app .channel-header .channel-avatar {
+  width: 58px;
+  height: 58px;
+}
+.app .channel-header .channel-avatar > *:first-child {
+  width: 100%;
+  height: 100%;
+  font-size: 20px;
+}
+.app .channel-header .channel-stats {
+  margin-top: 6px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.app .channel-page .profile-section {
+  scroll-margin-top: var(--mix-gap);
+}
+.app #search-command-surface .search-top-result {
+  background: linear-gradient(115deg, #12082155, #02021280), var(--mix-super);
+  color: white;
+  padding: 14px;
+  gap: 12px;
+  box-shadow: var(--studio-glint);
+  height: auto;
+}
+.app #search-command-surface .search-top-result .search-result-actions {
+  gap: 6px;
+  align-items: center;
+}
+.app #search-command-surface .search-top-result .search-result-actions button {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 99px;
+  background: #14142388;
+  color: white;
+}
+.app #search-command-surface .search-top-result .search-result-actions .search-play {
+  background: white;
+  color: #12121a;
+}
+.app #search-command-surface .search-result-actions .search-play svg {
+  color: inherit;
+}
+.app #search-command-surface .search-results {
+  padding: 0;
+}
+.app #search-command-surface .search-filter-tabs {
+  margin-right: 42px;
+  padding: 0 0 8px;
+  max-width: calc(100% - 42px);
+}
+@media (max-width: 768px) {
+  .app .channel-header .channel-identity {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .app .channel-header .channel-actions {
+    margin-left: auto;
+  }
+  .app #search-command-surface.search-modal {
+    position: fixed;
+    inset: var(--search-top, 58px) 8px auto;
+    width: auto;
+    height: fit-content;
+    min-height: 0;
+    max-height: calc(100dvh - var(--search-top, 58px) - 12px);
+    border-radius: 22px;
+    padding: 12px;
+    overflow-y: auto;
+  }
+  .app #search-command-surface .search-compact-close {
+    position: absolute;
+    top: 12px;
+    right: 10px;
+  }
+  .app #search-command-surface .search-filter-tabs button {
+    min-width: max-content;
+  }
+  .app .full-player .fp-left {
+    gap: 12px;
+  }
+  .app .full-player .fp-timeline {
+    margin-block: 18px;
+  }
+  .app .full-player .fp-bottom-row {
+    margin-top: 18px;
+  }
+}
+
+@media (max-width: 768px) {
+  .app .channel-page .channel-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .app .channel-page .channel-header .channel-actions {
+    justify-self: end;
+    width: auto;
+    margin: 0;
+  }
+  .app .channel-page .channel-header .channel-identity {
+    grid-column: 1 / -1;
+  }
+  .app #search-command-surface .search-results {
+    display: block;
+    max-height: none;
+    overflow: visible;
+    height: auto;
+  }
+  .app #search-command-surface .search-top-result {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    grid-template-rows: minmax(54px, auto) minmax(40px, auto);
+    min-height: 140px;
+    max-height: none;
+    align-items: center;
+    padding: 12px;
+    gap: 10px;
+  }
+  .app #search-command-surface .search-entity-open,
+  .app #search-command-surface .search-top-result .search-result-actions {
+    grid-column: 1 / -1;
+  }
+  .app #search-command-surface .search-top-result .search-result-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    position: static;
+    margin: 0;
+  }
+}
+
+/* One navigation surface and control scale, independent of rail orientation. */
+.app {
+  --rail-fill: color-mix(in srgb, var(--surface-solid) 88%, var(--text) 5%);
+  --rail-control: color-mix(in srgb, var(--text) 8%, transparent);
+  --rail-edge: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+  --rail-size: 44px;
+  --rail-gap: 6px;
+}
+.app .stage .stage-scroll.lenis {
+  scroll-behavior: auto;
+}
+.app .stage-content {
+  min-width: 0;
+  display: flow-root;
+}
+.app
+  :is(
+    .studio-rail,
+    .mobile-bottom-bar,
+    .sidebar,
+    .modal.es-modal-card,
+    .search-command-surface,
+    .notification-popover,
+    .playlist-more-menu,
+    .account-menu,
+    .player-dock,
+    .mobile-mini,
+    .social,
+    .room-import-popover,
+    .emoji-pop,
+    .mention-pop
+  ) {
+  background: var(--rail-fill);
+  border: var(--rail-edge);
+  box-shadow: var(--sheet-shadow);
+  backdrop-filter: blur(22px);
+}
+.app :is(.studio-rail, .mobile-bottom-bar) {
+  padding: 5px;
+  gap: var(--rail-gap);
+  border-radius: 999px;
+  align-items: center;
+  justify-content: space-between;
+}
+.app .studio-rail {
+  width: 56px;
+  left: 18px;
+}
+.app :is(.studio-rail, .mobile-bottom-bar) button.rail-button {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 var(--rail-size);
+  width: var(--rail-size);
+  height: var(--rail-size);
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  color: var(--text-2);
+}
+.app :is(.studio-rail, .mobile-bottom-bar) button.rail-button[data-menu] {
+  background: var(--studio-blue);
+  color: white;
+}
+.app :is(.studio-rail, .mobile-bottom-bar) button.rail-button[aria-current] {
+  color: var(--bg);
+}
+.app .rail-selection {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--text);
+}
+.app
+  :is(
+    .rail-button,
+    .icon-btn,
+    .dock-play,
+    .mini-play,
+    .mini-next,
+    .fp-play,
+    .queue-heart,
+    .like-btn,
+    .sidebar-close,
+    .search-save,
+    .search-add
+  )
+  svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.65;
+  flex: none;
+  display: block;
+  color: inherit;
+}
+.app
+  :is(
+    .library-tabs,
+    .settings-nav,
+    .social-tabs,
+    .fp-mobile-tabs,
+    .search-filter-tabs,
+    .home-chips,
+    .studio-links,
+    .fp-controls,
+    .dock-buttons
+  ) {
+  gap: var(--rail-gap);
+  align-items: center;
+}
+.app
+  :is(.library-tabs, .settings-nav, .social-tabs, .fp-mobile-tabs, .search-filter-tabs, .home-chips, .studio-links)
+  button,
+.app
+  :is(
+    .text-btn,
+    .primary-btn,
+    .secondary-btn,
+    .channel-action,
+    .modal-actions button,
+    .side-nav .nav-item,
+    .room-link,
+    .profile-back,
+    .rc-join,
+    .search-play
+  ) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  line-height: 1.2;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-family: var(--font-body);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.app .sidebar :is(.nav-item, .room-link) {
+  justify-content: flex-start;
+}
+.app
+  :is(.library-tabs, .settings-nav, .social-tabs, .fp-mobile-tabs, .search-filter-tabs, .home-chips, .studio-links)
+  button:is(.active, [aria-current], [aria-selected="true"], [aria-pressed="true"]) {
+  color: var(--bg);
+  background: var(--text);
+  border-color: transparent;
+  box-shadow: none;
+}
+.app
+  :is(.library-tabs, .settings-nav, .social-tabs, .fp-mobile-tabs, .search-filter-tabs, .home-chips, .studio-links)
+  button
+  svg {
+  color: inherit;
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.65;
+}
+.app :is(.modal-head, .social-top, .queue-drawer-head) {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  border-bottom: var(--rail-edge);
+  border-radius: 0;
+  color: var(--text);
+}
+.app :is(.modal-head, .social-top, .queue-drawer-head) :is(h2, h3, strong, .lounge-drawer-title, .lounge-online-count) {
+  color: var(--text);
+}
+.app :is(.modal-head, .social-top, .queue-drawer-head, .stage-actions, .fp-head) button.icon-btn,
+.app :is(.utr-actions, .dock-buttons, .fp-controls, .dock-actions) button.icon-btn,
+.app .sidebar .sidebar-close {
+  background: var(--rail-control);
+  color: var(--text);
+  box-shadow: none;
+  border: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+}
+.app :is(.modal-head, .social-top, .queue-drawer-head, .stage-actions, .fp-head) button.icon-btn svg {
+  color: inherit;
+}
+.app :is(.fp-controls, .dock-buttons) button.icon-btn.active {
+  background: var(--studio-blue);
+  color: white;
+}
+.app .modal.es-modal-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.app .modal.es-modal-card .modal-body {
+  min-height: 0;
+  overflow-y: auto;
+  scroll-padding: 16px;
+  scrollbar-width: thin;
+}
+.app .modal.es-modal-card .modal-head {
+  padding: 14px 18px;
+  min-height: 68px;
+}
+.app .modal .modal-actions {
+  padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+  gap: 8px;
+  flex: none;
+}
+.app .modal .modal-actions button {
+  min-height: 44px;
+  padding-inline: 18px;
+}
+.app .modal .room-form {
+  padding-bottom: 4px;
+}
+.app .room-form .gradient-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+.app .room-form .gradient-swatch {
+  border-radius: 50%;
+  width: min(100%, 40px);
+  height: auto;
+  aspect-ratio: 1;
+}
+.app .modal .field-row {
+  gap: 14px;
+}
+.app .modal .modal-body > * {
+  flex-shrink: 0;
+}
+.app .mix-board .wave {
+  height: clamp(48px, 6.5vh, 84px);
+}
+.app .studio-rail button.rail-button:hover:not([aria-current], [data-menu]) {
+  background: var(--rail-control);
+}
+@media (max-width: 960px) {
+  .app .stage .mobile-bottom-bar {
+    display: flex !important;
+    position: fixed;
+    inset: auto 0 calc(8px + env(safe-area-inset-bottom));
+    margin: auto;
+    width: min(420px, calc(100% - 24px));
+    height: 56px;
+    padding: 5px;
+    gap: 0;
+    z-index: 8000;
+  }
+  .app .mobile-bottom-bar .mobile-tab-badge {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+  .app .stage .mobile-mini {
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+  .app .stage .stage-scroll {
+    padding-bottom: calc(148px + env(safe-area-inset-bottom));
+  }
+  .app .stage-bar .mobile-menu-btn,
+  .app .stage-bar .mobile-brand {
+    display: none !important;
+  }
+  .app .shell .sidebar {
+    display: flex !important;
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    height: auto;
+    max-height: 82dvh;
+    border-radius: 26px 26px 0 0;
+    z-index: 9250;
+    transform: translateY(105%);
+    visibility: hidden;
+    transition:
+      transform 0.3s var(--ease-glide),
+      visibility 0s 0.3s;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .app .shell .sidebar.mobile-open {
+    visibility: visible;
+    transform: none;
+    transition-delay: 0s;
+  }
+  .app .shell .sidebar-scrim.visible {
+    display: block !important;
+    position: fixed;
+    inset: 0;
+    z-index: 9200;
+    background: #03040e99;
+    backdrop-filter: blur(6px);
+  }
+  .app .mix-panel .record {
+    width: 58px;
+  }
+  .app .mix-panel .signal {
+    width: 34px;
+    height: 34px;
+    outline-offset: 3px;
+  }
+  .app .mix-panel.together {
+    gap: 6px;
+  }
+  .app .mix-panel .panel-action,
+  .app .mix-panel .join-code {
+    min-height: 40px;
+  }
+  .app .stage .stage-bar .canonical-search {
+    flex: 1;
+    min-width: 0;
+  }
+  .app .stage .stage-bar .canonical-search input {
+    min-width: 0;
+  }
+  .app .stage .stage-actions {
+    gap: 4px;
+  }
+  .app .stage .stage-bar {
+    gap: 8px;
+  }
+  .app .stage .studio-tools .home-chips {
+    padding-bottom: 4px;
+  }
+  .app .library-tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+@media (max-width: 340px) {
+  .app .mobile-bottom-bar {
+    --rail-size: 40px;
+  }
+}
+@media (min-width: 769px) and (max-width: 960px) {
+  .app .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 961px) {
+  .app .mix-board .spot-list {
+    gap: 6px;
+    padding: 12px 16px 16px;
+  }
+  .app .mix-panel.station .record {
+    width: min(48%, 116px);
+  }
+  .app .mix-panel .signal {
+    width: 76px;
+    height: 76px;
+    padding: 22px;
+    outline-offset: 18px;
+  }
+  .app .mix-board .station .radio-seed {
+    padding: 10px;
+  }
+}
+
+.app .modal .modal-head h2,
+.app .social .social-top .lounge-drawer-title,
+.app .social .social-top .lounge-online-count,
+.app .queue-drawer-head h2 {
+  color: var(--text);
+}
+.app .modal .modal-actions .primary-btn,
+.app :is(.dock-play, .mini-play, .fp-play) {
+  background: var(--text);
+  color: var(--bg);
+}
+.app
+  :is(.search-command-root, .stage-actions, .sidebar, .modal, .social)
+  :is(.search-compact-close, .account-options-btn, .notification-bell, .sidebar-close, .social-close) {
+  background: var(--rail-control);
+  color: var(--text);
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+}
+.app .stage-actions .notification-popover header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+}
+.app .stage-actions .notification-popover header strong {
+  flex: 1;
+  min-width: 0;
+  font: var(--mix-font);
+}
+.app
+  :is(
+    .sidebar,
+    .account-menu,
+    .playlist-more-menu,
+    .settings-nav,
+    .notification-popover,
+    .social-top,
+    .modal-actions,
+    .playlist-detail-actions
+  )
+  button
+  svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.65;
+  flex: none;
+  color: inherit;
+}
+.app
+  :is(.quick-card, .universal-track-row, .library-row, .queue-drawer-row, .fp-queue-row, .channel-song-row)
+  .utr-actions
+  button {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+  background: var(--rail-control);
+  border-radius: 50%;
+  padding: 0;
+}
+.app .universal-track-row .utr-actions button.liked {
+  color: #ee4385;
+}
+.app .stage .stage-bar .canonical-search input {
+  flex: 1;
+  width: 0;
+}
+.app .stage .stage-bar .canonical-search {
+  gap: 8px;
+}
+
+.app .stage .mix-board .mix-panel .panel-action svg {
+  flex: none;
+}
+.app .stage .studio-rail .rail-button:focus-visible,
+.app .stage .mobile-bottom-bar button:focus-visible {
+  outline-offset: -3px;
+}
+@media (max-width: 380px) {
+  .app .stage .mix-board .mix-panel strong {
+    font-size: 14px;
+  }
+  .app .stage .mix-board .mix-panel .panel-action,
+  .app .stage .mix-board .mix-panel .join-code {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .app .stage .mix-board .mix-panel:not(.spotlight) {
+    padding: 10px;
+  }
+  .app .stage .home-section-head .text-btn {
+    padding-inline: 10px;
+  }
+  .app .stage .stage-bar .canonical-search input {
+    font-size: 16px;
+  }
+  .app .modal .modal-body {
+    padding: 14px;
+  }
+  .app .modal .modal-actions button {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 768px) {
+  .app .modal .modal-body:has(> .modal-actions) {
+    padding-bottom: 0;
+  }
+  .app .modal .modal-body > .modal-actions {
+    position: sticky;
+    bottom: 0;
+    background: var(--surface-solid);
+    padding: 10px 16px max(14px, env(safe-area-inset-bottom));
+    margin-inline: -14px;
+    border-top: var(--rail-edge);
+    z-index: 2;
+  }
+  .app .stage .stage-bar .canonical-search {
+    height: 42px;
+  }
+  .app .stage .studio-tools .home-chips .home-chip {
+    min-height: 40px;
+  }
+  .app .stage .stage-bar .stage-actions .account-mobile {
+    width: 40px;
+    height: 40px;
+  }
+  .app .mobile-mini button.mini-play {
+    color: var(--bg);
+  }
+}
+
+.app .modal .settings-layout {
+  max-width: 100%;
+  min-height: 0;
+}
+.app .settings-layout .toggle-pill {
+  width: 44px;
+  height: 26px;
+  min-height: 26px;
+  flex: none;
+  align-self: center;
+}
+.app .settings-layout .toggle-pill span {
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  transition: transform 0.22s var(--ease-glide);
+}
+.app .settings-layout .toggle-pill.on span {
+  left: 3px;
+  transform: translateX(18px);
+}
+.app .settings-layout .toggle-pill:after {
+  content: "";
+  position: absolute;
+  inset: -9px 0;
+}
+.app .settings-layout .settings-body .primary-btn {
+  min-height: 44px;
+  background: var(--text);
+  color: var(--bg);
+}
+.app .settings-layout .settings-body .primary-btn svg {
+  color: inherit;
+}
+.app .settings-layout .settings-nav button {
+  justify-content: flex-start;
+  padding-inline: 12px;
+}
+.app .modal .settings-layout .settings-nav {
+  scrollbar-width: none;
+  scroll-padding: 10px;
+}
+.app .stage .studio-rail .rail-button:active,
+.app .stage .mobile-bottom-bar button:active {
+  scale: 1;
+}
+.app .mobile-bottom-bar .rail-button .mobile-tab-badge {
+  background: var(--studio-blue);
+  color: white;
+}
+@media (min-width: 961px) {
+  @container (max-width: 800px) {
+    .app .stage .stage-bar .studio-links {
+      display: none;
+    }
+    .app .stage .stage-bar .canonical-search {
+      display: flex !important;
+      position: static;
+      transform: none;
+      flex: 1 1 0;
+      margin: 0 auto 0 0;
+      max-width: 480px;
+      width: auto;
+    }
+    .app .stage .stage-bar .stage-actions {
+      position: static;
+      flex: none;
+      margin-left: 12px;
+    }
+    .app .stage .player-dock {
+      grid-template-columns: minmax(0, 1fr) minmax(220px, 1.25fr) auto;
+      gap: 8px;
+      padding-inline: 10px;
+    }
+    .app .stage .player-dock .dock-buttons {
+      gap: 3px;
+    }
+    .app .stage .player-dock .dock-buttons button.icon-btn {
+      width: 36px;
+      height: 36px;
+    }
+    .app .stage .player-dock .dock-actions {
+      gap: 4px;
+    }
+  }
+}
+@media (max-width: 600px) {
+  .app .modal .settings-layout .settings-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    height: auto;
+    flex: none;
+    padding: 10px 14px;
+    gap: 6px;
+  }
+  .app .modal .settings-layout .settings-nav button {
+    width: 100%;
+    min-width: 0;
+    padding: 6px;
+    justify-content: center;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .app .modal .settings-layout .settings-nav .grow {
+    display: none;
+  }
+  .app .settings-layout .settings-nav button svg {
+    width: 15px;
+    height: 15px;
+  }
+  .app .settings-layout + .signout-btn {
+    margin: 8px 14px max(12px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 355px) {
+  .app .modal .settings-layout .settings-nav button svg {
+    display: none;
+  }
+}

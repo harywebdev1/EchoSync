@@ -1,10 +1,10 @@
 /* CSS variables, song-accent palette, and base reset */
 
 :root {
-  --font-display: "Bricolage Grotesque Variable", "Figtree Variable", sans-serif;
+  --font-display: "Figtree Variable", sans-serif;
   --font-body: "Figtree Variable", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", monospace;
-  --font-serif: "Newsreader Variable", Georgia, serif;
+  --font-serif: var(--font-body);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -380,7 +380,6 @@ html {
 .channel-song-copy,
 .search-copy,
 .track-card-copy,
-.hero-carousel-copy,
 .dock-copy,
 .mini-copy,
 .fp-info,
@@ -424,8 +423,6 @@ html {
 .search-artist-links,
 .track-card-copy strong,
 .track-card-copy span,
-.hero-carousel-copy strong,
-.hero-carousel-copy span,
 .dock-copy strong,
 .dock-copy span,
 .mini-copy strong,
@@ -466,7 +463,6 @@ html {
 .channel-bio,
 .room-sub,
 .page-sub,
-.home-hero-copy > p,
 .rc-sub,
 .playlist-detail-copy > p,
 .channel-empty-note {

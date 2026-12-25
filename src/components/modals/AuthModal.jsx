@@ -147,7 +147,7 @@ export function AuthModal({ mode, reason, notice, pendingRoom, onClose, onSwitch
                   data-testid="login-identifier"
                   value={form.identifier}
                   onChange={(event) => setForm((value) => ({ ...value, identifier: event.target.value }))}
-                  placeholder="you@gmail.com or your.handle"
+                  placeholder="Email or username"
                   autoComplete="username"
                   autoFocus
                   required

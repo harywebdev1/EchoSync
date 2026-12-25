@@ -3,11 +3,11 @@ import { distinctAlbum } from '../core/songDisplay.js'
 import { useEffect, useMemo } from 'react'
 import {
   ArrowLeft,
-  Globe2,
+
   Headphones,
   ListMusic,
   Lock,
-  Pencil,
+
   Play,
   Radio,
   Settings,
@@ -115,7 +115,7 @@ export function UserProfileView({
   const name = member?.name || displayNameFromHandle(handle)
   useEffect(()=>{onTitle?.(name)},[name,onTitle])
   const avatar = member || { name, handle, initials: name.slice(0, 2).toUpperCase(), av1: '#7c5cff', av2: '#31d7c6' }
-  const bio = member?.bio || (isOwn ? 'Your music, your rotation, your listening community.' : 'EchoSync listener.')
+  const bio = member?.bio
 
   const rotation = useMemo(() => {
     if (isOwn) return uniqueTracks([...recentIds, ...liked].map((id) => library[id]).filter(Boolean)).slice(0, 10)
@@ -193,13 +193,12 @@ export function UserProfileView({
             {member?.online && <i className="channel-online" />}
           </span>
           <div className="channel-copy">
-            <span className="channel-kicker"><Globe2 size={12} /> Listener channel</span>
             <h1 className="channel-name">
               {name}
 
             </h1>
             <span className="channel-handle-pill">@{handle}</span>
-            <p className="channel-bio">{bio}</p>
+            {bio && <p className="channel-bio">{bio}</p>}
             <div className="channel-stats">
               {stats.map((stat) => (
                 <span key={stat.label}><b>{stat.value}</b> {stat.label}</span>
@@ -209,15 +208,8 @@ export function UserProfileView({
         </div>
 
         <div className="channel-actions">
-          {isOwn ? (
-            <>
-              <button className="channel-action primary" onClick={onOpenSettings}><Pencil /> Edit profile</button>
-              <button className="channel-action glass" onClick={onOpenSettings}><Settings /> Settings</button>
-            </>
-          ) : (
-            <button className="channel-action primary" onClick={() => onInvite?.(member)}><UserPlus /> Invite to room</button>
-          )}
-          <button className="channel-action glass" onClick={share}><Share2 /> Share channel</button>
+          {isOwn ? <button className="channel-action primary" onClick={onOpenSettings}><Settings/> Settings</button> : <button className="channel-action primary" onClick={()=>onInvite?.(member)}><UserPlus/> Invite</button>}
+          <button className="channel-action glass" onClick={share}><Share2 /> Share</button>
         </div>
       </header>
 
@@ -225,13 +217,14 @@ export function UserProfileView({
         <div className="channel-live" data-testid="channel-live">
           <span className="channel-live-dot" />
           <div>
-            <span className="channel-live-label">🎧 Listening to</span>
+            <span className="channel-live-label">Listening to</span>
             <strong>{activity.title}</strong>
             <small> · <ArtistLinks track={activity} onOpenArtist={onOpenArtist} /></small>
           </div>
           <button className="channel-live-play" onClick={() => onPlay?.(activity, [activity], { radio: true })}><Play /> Listen along</button>
         </div>
       )}
+
 
       <div className="channel-body">
         <ChannelSongs

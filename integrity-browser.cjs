@@ -36,6 +36,87 @@ let passed = 0
     await page.getByRole('button', { name: 'Play Chaleya', exact: true }).first().waitFor()
   }
   try {
+    await check('Responsive artwork, category pills and fullscreen transport', {multiArtist:true}, async page => {
+      // A tiny fixture masks intrinsic sizing bugs when a large JPEG decodes.
+      await page.route('**/*', route => route.request().resourceType() === 'image'
+        ? route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080"><rect width="1080" height="1080" fill="#426"/></svg>'})
+        : route.fallback())
+      await page.goto(APP_URL, {waitUntil:'domcontentloaded'})
+      await page.locator('.quick-card').first().waitFor()
+      await page.locator('.home-mix-card').first().waitFor()
+      await page.evaluate(() => document.fonts.ready)
+      const sizes = [[1440,900],[1280,720],[1024,650],[961,600],[820,1024],[844,390],[667,375],[568,320],[430,932],[390,844],[360,640],[320,568]]
+      async function resize(width,height) {
+        await page.setViewportSize({width,height})
+        await page.waitForFunction((wide) => {
+          const tabs = document.querySelectorAll('.fp-mobile-tabs button')
+          return !tabs.length || tabs.length === (wide ? 3 : 4)
+        },width>960)
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+      }
+      const failures = []
+      async function inspect(player) {
+        failures.push(...await page.evaluate(player => {
+          const errors = []
+          const check = (ok, name) => { if (!ok) errors.push(innerWidth+'x'+innerHeight+' '+name) }
+          const box = el => el.getBoundingClientRect()
+          const inside = (a,b) => a.width>0 && a.height>0 && a.left>=b.left-1 && a.right<=b.right+1 && a.top>=b.top-1 && a.bottom<=b.bottom+1
+          const separate = (a,b) => a.right<=b.left+1 || a.left>=b.right-1 || a.bottom<=b.top+1 || a.top>=b.bottom-1
+          const group = selector => {
+            const nodes = [...document.querySelectorAll(selector)].map(box).filter(r=>r.width)
+            for(const [i,r] of nodes.entries()) {
+              check(inside(r,{left:0,right:innerWidth,top:0,bottom:innerHeight}),selector+' offscreen '+i+' '+JSON.stringify(r))
+              check(nodes.slice(i+1).every(s=>separate(r,s)),selector+' collision '+i)
+            }
+          }
+          if(player) {
+            group('.fp-head,.fp-mobile-tabs,.fp-queue,.fp-art-wrap,.fp-title,.fp-artist,.fp-timeline,.fp-controls,.fp-bottom-row')
+            group('.fp-controls button,.fp-bottom-row button,.fp-bottom-row input,.fp-mobile-tabs button')
+            check(document.querySelectorAll('.fp-mobile-tabs [aria-selected=true]').length===1,'selected tab')
+            const art = box(document.querySelector('.fp-art-wrap'))
+            check(art.width>80 && Math.abs(art.width-art.height)<1,'player cover')
+            const pane = document.querySelector('.fp-left')
+            check(pane.scrollHeight<=pane.clientHeight+1 && pane.scrollWidth<=pane.clientWidth+1,'transport overflow')
+          } else {
+            group('.stage-bar,.stage-scroll,.mobile-bottom-bar,.mobile-mini,.player-dock')
+            for(const node of document.querySelectorAll('.home-chip,.track-card-art-wrap,.home-collage,.track-card .cover,.home-collage .cover,.mini-art .cover,.dock-cover .cover')) {
+              if (!node.getClientRects().length) continue
+              check(inside(box(node),box(node.parentElement)),node.className+' outside parent')
+            }
+            for(const shelf of document.querySelectorAll('.shelf-scroll,.mix-scroll')) check(inside(box(shelf),box(shelf.parentElement)),'shelf outside section')
+            const chips = document.querySelector('.home-chips')
+            check(chips.scrollHeight<=chips.clientHeight+1 && chips.scrollWidth<=chips.clientWidth+1,'chip overflow')
+          }
+          return [...new Set(errors)]
+        },player))
+      }
+      await page.locator('.mix-board .super').click()
+      await page.locator('.dock-cover img').evaluate(img=>img.decode())
+      assert.ok(await page.locator('.player-dock').evaluate(el=>el.offsetHeight<=96),'oversized desktop cover')
+      await page.locator('.dock-expand').click()
+      await page.locator('.fp-art-wrap').waitFor({timeout:30000})
+      await page.waitForTimeout(400)
+      for(const [width,height] of sizes) {
+        await resize(width,height)
+        await inspect(true)
+      }
+      await page.getByRole('tab',{name:'Up Next'}).click()
+      const queue = page.locator('.fp-queue')
+      await queue.waitFor()
+      const scrollable = await queue.evaluate(el=>{
+        el.scrollTo({top:el.scrollHeight,behavior:'instant'})
+        return [el.scrollTop,el.clientHeight,el.scrollHeight,getComputedStyle(el).overflowY]
+      })
+      if (!scrollable[0] || !/auto|scroll/.test(scrollable[3])) failures.push('Queue scroll: '+scrollable.join(' '))
+      await page.getByRole('button',{name:'Close full player'}).click()
+      await page.locator('.full-player').waitFor({state:'hidden'})
+      for(const [width,height] of sizes) {
+        await resize(width,height)
+        await page.waitForTimeout(400)
+        await inspect(false)
+      }
+      assert.deepEqual(failures,[])
+    })
     await check('short provider media is rejected despite catalog claiming 180s', { duration:180, streamSeconds:30 }, async page => {
       await open(page)
       await page.getByRole('button', {name:'Play Chaleya', exact:true}).first().click()
