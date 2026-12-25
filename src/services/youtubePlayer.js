@@ -20,10 +20,12 @@ export function warmYouTubeApi() {
 
 // Official embed only. Mobile web may suspend YouTube during screen lock;
 // reliable native background/lock-screen playback belongs to Expo phase 4.
-export async function createYouTubeBridge({ host, videoId, state, onDuration, onProgress, onPlaying, onEnded, onError, onBlocked }) {
+export async function createYouTubeBridge({ host, videoId, state, onDuration, onProgress, onBuffering, onPlaying, onEnded, onError, onBlocked }) {
   const YT = await warmYouTubeApi()
   let disposed = false, verified = false, apiReady = false, ended = false, awaitingMedia = false, player
   let lastTime = 0, lastAdvanceAt = Date.now(), loadedVideoId = videoId
+  let waiting = false
+  let retried = false
   let watchdog
   const mount = document.createElement('div')
   host.appendChild(mount)
@@ -36,10 +38,12 @@ export async function createYouTubeBridge({ host, videoId, state, onDuration, on
     player?.pauseVideo?.()
     onError(reason, code, {position,videoId:loadedVideoId})
   }
-  const arm = (timeout = 4000) => {
+  const arm = (timeout = 15000) => {
     lastAdvanceAt=Date.now();lastTime=Number(player?.getCurrentTime?.()) || 0
     clearTimeout(watchdog)
-    watchdog = setTimeout(() => fail('stalled'), timeout)
+    waiting = false
+    retried = false
+    if (!verified) watchdog = setTimeout(() => fail('stalled'), timeout)
   }
   const sync = () => {
     if (!apiReady || disposed) return
@@ -55,6 +59,7 @@ export async function createYouTubeBridge({ host, videoId, state, onDuration, on
     if (!Number.isFinite(total) || total <= 0) return false
     if (total < 60) { fail('short'); return false }
     if (!verified) {
+      clearTimeout(watchdog)
       verified = true
       const target = state().time || 0
       onDuration(total)
@@ -69,15 +74,28 @@ export async function createYouTubeBridge({ host, videoId, state, onDuration, on
     const status = player.getPlayerState()
     if (desired.playing) {
       const time = Number(player.getCurrentTime()) || 0
-      if (time > lastTime + .01) { lastTime=time; lastAdvanceAt=Date.now(); clearTimeout(watchdog); if(status===1) onPlaying() }
-      else if (Date.now()-lastAdvanceAt>=4000) { fail('stalled'); return }
+      if (ended) return
+      if (time > lastTime + .01) {
+        lastTime = time
+        lastAdvanceAt = Date.now()
+        retried = false
+        if (waiting && status === 1) { waiting = false; onPlaying() }
+      } else {
+        const idle = Date.now() - lastAdvanceAt
+        if (idle >= 1000 && !waiting) { waiting = true; onBuffering?.() }
+        // A network wait is not a track error. Resume once if the embed paused itself.
+        if (idle >= 5000 && !retried && status === 2) {
+          retried = true
+          player.playVideo()
+        }
+        if (idle >= 15000) { fail('stalled'); return }
+      }
     } else { lastAdvanceAt=Date.now(); lastTime=Number(player.getCurrentTime()) || 0 }
     if (!desired.playing && status === 1) player.pauseVideo()
     onProgress(Number(player.getCurrentTime()) || 0, Number(player.getDuration()))
   }, 250)
-  // Bound the embed handshake separately; the 4s advancing-clock deadline
-  // begins when the official player is ready to accept its first play call.
-  arm(8000)
+  // Only the handshake needs a timer. Verified playback is monitored by progress.
+  arm(15000)
   try { player = new YT.Player(mount, {
     width: 360, height: 240, videoId,
     playerVars: { autoplay: 0, controls: 0, disablekb: 1, playsinline: 1, origin: window.location.origin },
@@ -90,7 +108,12 @@ export async function createYouTubeBridge({ host, videoId, state, onDuration, on
         if(awaitingMedia){if(event.data!==1)return;awaitingMedia=false}
         if (!validate()) return
         if (event.data === 1 && state().playing) { ended = false; onPlaying() }
-        if (event.data === 0 && !ended && state().playing) { ended = true; onEnded() }
+        if (event.data === 0 && !ended && state().playing) {
+          const position = Math.max(lastTime, Number(player.getCurrentTime()) || 0)
+          if (position < Number(player.getDuration()) - 2) { fail('interrupted'); return }
+          ended = true
+          onEnded()
+        }
       },
       onError: event => fail('unavailable', event.data),
       onAutoplayBlocked: () => { if (!disposed) { clearTimeout(watchdog); onBlocked() } },
@@ -111,7 +134,7 @@ export async function createYouTubeBridge({ host, videoId, state, onDuration, on
     getPlaybackRate: () => Number(player.getPlaybackRate?.()) || 1,
     playVideo: () => { if (apiReady && !disposed) { if (verified) player.unMute(); player.playVideo(); arm() } },
     pauseVideo: () => { if (apiReady) player.pauseVideo(); clearTimeout(watchdog) },
-    seekTo: time => { if (apiReady && verified) { ended = false; clearTimeout(watchdog); lastTime=Math.max(0,Number(time)||0); lastAdvanceAt=Date.now(); player.seekTo(time, true); if (!state().playing) player.pauseVideo() } },
+    seekTo: time => { if (apiReady && verified) { ended = false; retried = false; clearTimeout(watchdog); lastTime=Math.max(0,Number(time)||0); lastAdvanceAt=Date.now(); player.seekTo(time, true); if (!state().playing) player.pauseVideo() } },
     setVolume: () => { if (apiReady) player.setVolume(Math.round(state().volume * 100)) },
     destroy: () => { disposed = true; clearTimeout(watchdog); clearInterval(poll); player.destroy(); mount.remove() },
   }

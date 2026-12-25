@@ -36,6 +36,30 @@ let passed = 0
     await page.getByRole('button', { name: 'Play Chaleya', exact: true }).first().waitFor()
   }
   try {
+    await check('Cold dashboard entrance and reduced motion', {}, async page => {
+      await page.addInitScript(() => {
+        window.entriesSeen = []
+        document.addEventListener('animationstart', event => {
+          if (event.target.matches('.mix-board > .mix-panel')) window.entriesSeen.push(event.animationName)
+        })
+      })
+      for (const width of [1440,390]) {
+        await page.setViewportSize({width,height:840})
+        for (const reducedMotion of ['no-preference','reduce']) {
+          await page.emulateMedia({reducedMotion})
+          await page.goto(APP_URL, {waitUntil:'domcontentloaded'})
+          const board = page.locator('.mix-board').first()
+          await board.waitFor()
+          const bounds = await board.boundingBox()
+          await page.waitForTimeout(800)
+          const after = await board.boundingBox()
+          assert.ok(Math.abs(bounds.height-after.height)<2 && Math.abs(bounds.y-after.y)<2, JSON.stringify({width,bounds,after}))
+          const animations = await page.evaluate(()=>window.entriesSeen.filter(name=>name==='glide-in'))
+          assert.equal(animations.length, reducedMotion==='reduce'?0:4)
+        }
+      }
+    })
+
     await check('Responsive artwork, category pills and fullscreen transport', {multiArtist:true}, async page => {
       // A tiny fixture masks intrinsic sizing bugs when a large JPEG decodes.
       await page.route('**/*', route => route.request().resourceType() === 'image'

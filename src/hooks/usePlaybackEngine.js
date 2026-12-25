@@ -273,6 +273,7 @@ export function usePlaybackEngine({
           })
           pendingSeekRef.current = null
         },
+        onBuffering:() => { if (!cancelled && activeBackendRef.current === 'iframe' && isPlayingRef.current) setBuffering(true) },
         onPlaying:() => { if (!cancelled && activeBackendRef.current === 'iframe') { failedTrackIdsRef.current.delete(id);setBuffering(false); setStreamRecovering(false) } },
         onProgress:(time,total) => {
           if (cancelled || activeBackendRef.current !== 'iframe') return
@@ -283,9 +284,10 @@ export function usePlaybackEngine({
         onBlocked:() => { if (!cancelled && activeBackendRef.current === 'iframe') { resumeOnVisibleRef.current=isPlayingRef.current;setIsPlaying(false);isPlayingRef.current=false;setBuffering(false);setStreamRecovering(false) } },
     }
     const events=Object.fromEntries(Object.keys(frameCallbacksRef.current).map(name=>[name,(...args)=>frameCallbacksRef.current?.[name]?.(...args)]))
-    if (youtubeRef.current?.active) {
-      youtubeRef.current.loadVideoById(track.youtubeVideoId)
-    } else {
+    const bridge = youtubeRef.current
+    // A selection during the previous handshake cannot reuse an unready player.
+    const reused = bridge?.active && (bridge.videoId === track.youtubeVideoId || bridge.loadVideoById(track.youtubeVideoId))
+    if (!reused) {
       youtubeRef.current?.destroy();youtubeRef.current=null
       import('../services/youtubePlayer.js').then(({createYouTubeBridge}) => {
       if(cancelled)return null
@@ -298,8 +300,10 @@ export function usePlaybackEngine({
     if (!frameActive) return
     if (isPlaying && !sleepPausedRef.current) youtubeRef.current?.playVideo()
     else youtubeRef.current?.pauseVideo()
-    youtubeRef.current?.setVolume()
-  }, [frameActive, isPlaying, volume, muted, crossfadeGain, duck, settings.duckLevel, settings.normalization])
+  }, [frameActive, isPlaying])
+  useEffect(() => {
+    if (frameActive) youtubeRef.current?.setVolume()
+  }, [frameActive, volume, muted, crossfadeGain, duck, settings.duckLevel, settings.normalization])
 
   async function iframeCandidate(candidate, resumeTime = 0, publish = true, preferAtv = false) {
     if (!isFullLengthTrack(candidate)) return null
@@ -1481,6 +1485,8 @@ export function usePlaybackEngine({
   function handleAudioBuffering() {
     if (activeBackendRef.current !== 'audio') return
     if (!track?.streamUrl || !isPlayingRef.current) return
+    // A network stalled event can arrive while buffered audio is still playing.
+    if (audioRef.current?.readyState >= 3 && !audioRef.current.error) return
     setBuffering(true)
     if (stallTimerRef.current) return
     const audio = audioRef.current

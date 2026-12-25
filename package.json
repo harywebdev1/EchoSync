@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "audit:dead": "knip",
-    "test": "node integrity-unit.cjs",
+    "test": "node integrity-unit.cjs && node --test tests/playback.test.js",
     "audit:lint": "biome check --javascript-formatter-enabled=false src server api",
     "audit:format": "biome format --write src server api",
     "audit:clean": "npm run audit:dead && npm run audit:lint"
