@@ -52,7 +52,6 @@
   }
   .app
     :is(
-      .mix-panel,
       .search-command-surface,
       .account-menu,
       .playlist-more-menu,
@@ -79,14 +78,29 @@
   .message-context-menu {
     animation: glide-in 0.32s var(--ease-glide) both;
   }
-  .mix-panel:nth-child(2) {
-    animation-delay: 35ms;
+  /* Backwards fill keeps the first frame stable without a permanent stacking context. */
+  .app .stage-bar {
+    animation: art-in 0.32s var(--ease-glide) backwards;
   }
-  .mix-panel:nth-child(3) {
-    animation-delay: 65ms;
+  .app .home-view > :is(.mix-heading, .board-switch),
+  .app .mix-board > .mix-panel,
+  .app .home-view > :is(.studio-tools, .home-section) {
+    animation: glide-in 0.44s var(--ease-glide) backwards;
   }
-  .mix-panel:nth-child(4) {
-    animation-delay: 95ms;
+  .app .mix-board > .mix-panel:nth-child(2) {
+    animation-delay: 45ms;
+  }
+  .app .mix-board > .mix-panel:nth-child(3) {
+    animation-delay: 90ms;
+  }
+  .app .mix-board > .mix-panel:nth-child(4) {
+    animation-delay: 135ms;
+  }
+  .app .home-view > .studio-tools {
+    animation-delay: 160ms;
+  }
+  .app .home-view > .home-section {
+    animation-delay: 195ms;
   }
   .app :is(.full-player, .social.mobile-open) {
     animation: sheet-in 0.34s var(--ease-glide);
