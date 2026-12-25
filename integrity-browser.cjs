@@ -301,7 +301,8 @@ let passed = 0
       await page.evaluate(() => window.__mediaActions.pause())
       await page.waitForFunction(() => document.querySelector('[data-testid=root-audio]').paused)
       assert.equal(await page.locator('[data-testid=root-audio]').evaluate((node, previous) => node === previous, original), true)
-      await page.getByRole('button', { name: /Integrity Room/ }).first().click()
+      await page.locator('.stage-bar').getByText('Listening rooms', {exact:true}).first().click()
+      await page.locator('.room-card').filter({hasText:'Integrity Room'}).first().click()
       await page.locator('.social:not(.lounge-drawer)').waitFor({ state: 'attached' })
       await page.locator('.room-head').waitFor()
       await page.evaluate(() => {
