@@ -1,6 +1,7 @@
 import { UniversalTrackRow } from '../components/ui/UniversalTrackRow.jsx'
 import { distinctAlbum } from '../core/songDisplay.js'
-import { useEffect, useMemo } from 'react'
+import { getSupabaseClient } from '../lib/supabaseClient.js'
+import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
 
@@ -63,7 +64,7 @@ function PlaylistCard({ playlist, onPlay }) {
       <button
         type="button"
         className="channel-playlist-play"
-        disabled={locked || !playlist.tracks?.length}
+        disabled={!playlist.tracks?.length}
         onClick={() => onPlay?.(playlist)}
       >
         <Play /> Play
@@ -99,12 +100,30 @@ export function UserProfileView({
   showToast,
 }) {
   const handle = normalizeHandle(profile?.handle || '')
-  const member = useMemo(() => {
+  const localMember = useMemo(() => {
     const directory = Object.values(members || {}).filter(Boolean)
     return directory.find((entry) => normalizeHandle(entry.handle) === handle)
       || (normalizeHandle(currentUser?.handle) === handle ? currentUser : null)
   }, [members, currentUser, handle])
 
+  const [lookup,setLookup] = useState(null)
+  const [attempt,retry] = useState(0)
+  useEffect(()=>{
+    if (!handle || localMember) return
+    let active = true
+    setLookup(null)
+    async function findMember() {
+      const client = await getSupabaseClient()
+      if (!client) throw new Error('Directory unavailable')
+      const {data,error} = await client.from('profile_directory').select('id,username,display_name,privacy_settings').eq('username',handle).maybeSingle()
+      if (error) throw error
+      if (active) setLookup({handle,member:data && {id:data.id,handle:data.username,name:data.display_name || handle,allowInvites:data.privacy_settings?.allowInvites}})
+    }
+    findMember().catch(()=>{if(active)setLookup({handle,error:true})})
+    return ()=>{active=false}
+  },[localMember,handle,attempt])
+  const result = lookup?.handle === handle ? lookup : null
+  const member = localMember || result?.member
   const isOwn = Boolean(currentUser && (member?.id === currentUser.id || normalizeHandle(currentUser.handle) === handle))
   const userId = member?.id || (isOwn ? currentUser?.id : '') || ''
   const live = useMemo(() => {
@@ -129,7 +148,7 @@ export function UserProfileView({
         tracks: (playlist.trackIds || []).map((id) => library[id]).filter(Boolean),
       }))
     }
-    return (live?.playlists || []).map((playlist) => ({ ...playlist, tracks: playlist.tracks || [] }))
+    return (live?.playlists || []).filter(item=>item.visibility!=='private').map((playlist) => ({ ...playlist, tracks: playlist.tracks || [] }))
   }, [isOwn, playlists, library, live])
 
   const hostedRooms = useMemo(() => {
@@ -170,8 +189,9 @@ export function UserProfileView({
           <button className="profile-back" onClick={onBack} data-testid="profile-back"><ArrowLeft /> Back</button>
           <div className="profile-empty" role="status">
             <Users />
-            <h2>This channel is not here.</h2>
-            <p>The handle @{handle || 'unknown'} does not belong to a listener yet.</p>
+            {!result && handle ? <div className="profile-placeholder" aria-label="Loading profile"/> :
+              <><h2>{result?.error ? 'Couldn’t load profile' : 'Channel unavailable'}</h2>
+              {handle && <button className="text-btn" onClick={()=>retry(n=>n+1)}>Try again</button>}</>}
           </div>
         </div>
       </div>
@@ -238,10 +258,10 @@ export function UserProfileView({
           empty={isOwn ? 'Play a few songs and your repeat rotation appears here.' : 'No public listening activity right now.'}
         />
 
-        <section className="profile-section" aria-label="Public playlists">
+        <section className="profile-section" aria-label={isOwn ? "Your playlists" : "Public playlists"}>
           <div className="profile-section-head">
-            <h2>Public playlists</h2>
-            <span className="profile-section-count"><ListMusic size={13} /> {channelPlaylists.filter((playlist) => playlist.visibility !== 'private').length}</span>
+            <h2>{isOwn ? 'Your playlists' : 'Public playlists'}</h2>
+            <span className="profile-section-count"><ListMusic size={13} /> {channelPlaylists.length}</span>
           </div>
           {channelPlaylists.length ? (
             <div className="channel-playlist-row">

@@ -1,3 +1,4 @@
+import {flushSync} from 'react-dom'
 import {RailButton} from './RailButton'
 import { ActivityIcon } from './ActivityIcon'
 import { useEffect, useRef, useState } from 'react'
@@ -14,7 +15,13 @@ function ThemeSwitch() {
   }, [light])
   const label = light ? 'Switch to dark theme' : 'Switch to light theme'
   return <button className="icon-btn theme-switch" aria-label={label} title={label} onClick={() => {
-    setLight(!light)
+    const change = () => {
+      document.documentElement.dataset.theme = light ? 'dark' : 'light'
+      setLight(!light)
+    }
+    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.startViewTransition(() => flushSync(change))
+    } else change()
     try { localStorage.setItem('echosync.theme', light ? 'dark' : 'light') }
     catch { /* Theme stays available in this tab when storage is disabled. */ }
   }}>{light ? <Moon /> : <Sun />}</button>
@@ -78,7 +85,7 @@ export function StageBar({
   return (
     <header className="stage-bar" data-search={searchOpen}>
       <button className="studio-mark" aria-label="EchoSync Home" onClick={onHome}><AudioLines /></button>
-      <nav className="studio-links" aria-label="Music">
+      <nav inert={searchOpen || undefined} className="studio-links" aria-label="Music">
         {destinations.map(([key,label,,go]) => <button key={key} aria-current={section === key ? 'page' : undefined} onClick={go}>{label}</button>)}
       </nav>
       <nav onPointerEnter={onPreview} onPointerLeave={onPreviewEnd} className="studio-rail" aria-label="Shortcuts">

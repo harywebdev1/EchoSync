@@ -111,7 +111,7 @@ export const HomeView = memo(function HomeView({ dynamicCatalogTracks = [], curr
       <MixShortcut tone="together" title="Create" icon={Plus} action="New playlist" onClick={onCreatePlaylist}/>
     </MixBoard> : <MixBoard label="Start listening">
       <MixPanel as="button" tone="super" disabled={!radio.length} onClick={() => onPlayTrack(radio[0], radio)}>
-        <strong>Supermix <ArrowUpRight/></strong><span className="mix-count"><b>{radio.length}</b> tracks</span>
+        <strong>Supermix <ArrowUpRight/></strong><span className="mix-count">{home.status==='loading' && !radio.length ? <i className="loading-count"/> : <><b>{radio.length}</b> tracks</>}</span>
         <Wave/>
         <span className="panel-action"><Play/> Play Supermix</span>
       </MixPanel>
@@ -143,7 +143,8 @@ export const HomeView = memo(function HomeView({ dynamicCatalogTracks = [], curr
     <section className="home-section quick-picks-section"><div className="home-section-head"><div><h2>Quick picks</h2></div><div className="shelf-actions"><button className="text-btn" onClick={home.refresh} aria-label="Refresh Home recommendations">Refresh</button><button className="icon-btn" aria-label="Previous Quick picks page" disabled={quickPage===0} onClick={()=>movePage(-1)}><ChevronLeft/></button><button className="icon-btn" aria-label="Next Quick picks page" disabled={quickPage>=pages-1} onClick={()=>movePage(1)}><ChevronRight/></button></div></div>
       <div className="quick-grid" data-testid="quick-grid" ref={quickGrid} onScroll={e=>{const next=Math.round(e.currentTarget.scrollLeft/(e.currentTarget.clientWidth+(desktopPages?16:14)));if(next!==quickPage)setQuickPage(next)}}>{quickPicks.map(track=><UniversalTrackRow key={track.id} className="quick-card" track={track} tracks={[...home.mixed,...quickPicks]} onPlay={onPlayTrack} onLike={onLike} onQueue={onQueue} liked={liked.includes(track.id)} onOpenArtist={onOpenArtist} onPrefetch={onPrefetch}/>)}</div>
       <div className="quick-pagination"><span>Page {quickPage+1} of {pages}</span></div>
-      {!quickPicks.length && <p className="home-empty">Nothing here yet. Search for a song to start.</p>}
+      {!quickPicks.length && home.status==='loading' && <div className="loading-tracks" role="status" aria-label="Loading songs">{[1,2,3,4].map(key=><i key={key}/>)}</div>}
+      {!quickPicks.length && home.status!=='loading' && <p className="home-empty">Nothing here yet. Search for a song to start.</p>}
     </section>
     <Shelf title={guest ? 'Popular right now' : 'Listen again'} subtitle={guest ? 'Trending this week' : 'Recently played'} tracks={sections.familiar} liked={liked} onPlay={onPlayTrack} onLike={onLike} onOpenArtist={onOpenArtist} />
     <Shelf title="Mixed for you" subtitle="From your YouTube Music radio" tracks={home.mixed} liked={liked} onPlay={onPlayTrack} onLike={onLike} onOpenArtist={onOpenArtist} />

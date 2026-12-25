@@ -450,6 +450,7 @@ export default function App() {
                 {view === 'artist' && artistProfile && (
                   <ArtistProfileView onTitle={onRouteTitle}
                     profile={artistProfile}
+                    library={library}
                     onOpenAlbum={openCatalogAlbum}
                     liked={likedSet}
                     onBack={profileBack}

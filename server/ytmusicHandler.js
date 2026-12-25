@@ -214,7 +214,7 @@ function parseSongItem(item, fallbackArtist = null) {
 
 function parseArtistItem(item) {
   const parts = detailParts(item)
-  const browseId = navPageType(item) === 'MUSIC_PAGE_TYPE_ARTIST' ? browseIdOf(item) : ''
+  const browseId = ['MUSIC_PAGE_TYPE_ARTIST','MUSIC_PAGE_TYPE_USER_CHANNEL'].includes(navPageType(item)) ? browseIdOf(item) : ''
   if (!browseId) return null
   const subtitle = textOf(flexColumns(item)?.[1] || {}).replace(/^Artist\s*[•·]\s*/i, '').trim()
   return {
@@ -273,7 +273,9 @@ function parseCardSong(card) {
 function parseSearch(payload, limit = 50) {
   const card = walk(payload, 'musicCardShelfRenderer')[0] || null
   const cardArtistBrowseId = card ? (browseIdOf(card.title) || browseIdOf(card)) : ''
-  const cardIsArtist = Boolean(cardArtistBrowseId) && navPageType(card) === 'MUSIC_PAGE_TYPE_ARTIST'
+  const cardType = navPageType(card)
+  const cardIsArtist = Boolean(cardArtistBrowseId) && (['MUSIC_PAGE_TYPE_ARTIST','MUSIC_PAGE_TYPE_USER_CHANNEL'].includes(cardType) ||
+    (/^UC[\w-]{22}$/.test(cardArtistBrowseId) && !card?.onTap?.watchEndpoint && !card?.navigationEndpoint?.watchEndpoint))
   const cardItems = new Set(cardIsArtist ? walk(card, 'musicResponsiveListItemRenderer') : [])
   const cardArtist = cardIsArtist ? {
     name: textOf(card.title).trim(),
@@ -300,7 +302,7 @@ function parseSearch(payload, limit = 50) {
       if(browseId && title)playlists.push({browseId,name:title,cover:thumbUrl(item)})
       continue
     }
-    if (pageType === 'MUSIC_PAGE_TYPE_ARTIST' || /^artist/.test(type)) {
+    if (pageType === 'MUSIC_PAGE_TYPE_ARTIST' || pageType === 'MUSIC_PAGE_TYPE_USER_CHANNEL' || /^artist/.test(type)) {
       const artist = parseArtistItem(item)
       if (artist) artists.push(artist)
       continue
@@ -332,7 +334,7 @@ function parseSearch(payload, limit = 50) {
     (a, b) => Number(lead.has(String(b.name).toLowerCase())) - Number(lead.has(String(a.name).toLowerCase())),
   )
   return {
-    topResult:cardArtist?{kind:'artist',...cardArtist}:cardSongs[0]?{kind:'song',...cardSongs[0]}:cardArtistBrowseId?{kind:navPageType(card)==='MUSIC_PAGE_TYPE_ALBUM'?'album':'playlist',browseId:cardArtistBrowseId,name:textOf(card.title),cover:thumbUrl(card),subtitle:textOf(card.subtitle)}:null,
+    topResult:cardArtist?{kind:'artist',...cardArtist}:cardSongs[0]?{kind:'song',...cardSongs[0]}:cardArtistBrowseId && (['MUSIC_PAGE_TYPE_ALBUM','MUSIC_PAGE_TYPE_PLAYLIST'].includes(cardType) || /^(VL|MPRE)/.test(cardArtistBrowseId))?{kind:cardType==='MUSIC_PAGE_TYPE_ALBUM'||cardArtistBrowseId.startsWith('MPRE')?'album':'playlist',browseId:cardArtistBrowseId,name:textOf(card.title),cover:thumbUrl(card),subtitle:textOf(card.subtitle)}:null,
     songs: allSongs.slice(0, limit),
     playlists:dedupe(playlists,item=>item.browseId).slice(0,12),
     artists: dedupe(orderedArtists, artist => artist.browseId || String(artist.name).toLowerCase()).slice(0, 12),

@@ -57,6 +57,7 @@ function ArtistHeroSkeleton({ onBack }) {
 export function ArtistProfileView({
   onTitle,
   profile,
+  library,
   liked = [],
   onBack,
   onOpenArtist,
@@ -68,6 +69,7 @@ export function ArtistProfileView({
 }) {
   const [artist, setArtist] = useState(null)
   const [status, setStatus] = useState('loading')
+  const [attempt,retry] = useState(0)
   const [expanded, setExpanded] = useState(false)
   const [showAll, setShowAll] = useState(false)
   const key = `${profile?.browseId || ''}:${profile?.slug || ''}:${profile?.name || ''}`
@@ -92,11 +94,21 @@ export function ArtistProfileView({
         if (!cancelled) setStatus('error')
       })
     return () => { cancelled = true }
-  }, [key])
+  }, [key,attempt])
 
   const name = artist?.name || profile?.name || 'Artist'
   useEffect(()=>{if(artist?.name)onTitle?.(artist.name)},[artist?.name,onTitle])
-  const songs = artist?.songs || []
+  const localTracks = useMemo(() => {
+    if (status !== 'error' || !profile?.name) return []
+    const target = profile.name.trim().toLowerCase()
+    return Object.values(library || {}).filter(track => {
+      if (!track?.id || track.id === 'empty') return false
+      const credits = Array.isArray(track.artists) ? track.artists : []
+      return credits.some(credit => credit?.browseId && credit.browseId === profile.browseId) ||
+        [track.artist,...credits.map(credit=>credit?.name)].some(label=>typeof label==='string' && label.trim().toLowerCase()===target)
+    })
+  }, [status,library,profile?.name,profile?.browseId])
+  const songs = artist?.songs?.length ? artist.songs : localTracks
   const albums = artist?.albums || []
   const related = artist?.relatedArtists || []
   const banner = wideArtwork(artist?.banner || artist?.avatar || '')
@@ -135,7 +147,7 @@ export function ArtistProfileView({
   return (
     <div className="artist-page" data-testid="artist-profile">
       <section className="artist-hero" style={banner ? { '--artist-banner': `url("${banner}")` } : undefined}>
-        <div className="artist-hero-art" aria-hidden="true" />
+        {banner && <div className="artist-hero-art" aria-hidden="true" />}
         <div className="artist-hero-melt" aria-hidden="true" />
         <button className="profile-back" onClick={onBack} data-testid="profile-back"><ArrowLeft /> Back</button>
         <div className="artist-hero-content">
@@ -144,7 +156,8 @@ export function ArtistProfileView({
             {name}
 
           </h1>
-          <p className="artist-subscribers">{subscribers}</p>
+          <p className="artist-subscribers">{localTracks.length ? 'From your library' : subscribers}</p>
+          {localTracks.length > 0 && <button className="text-btn" onClick={()=>retry(n=>n+1)}>Reload artist</button>}
           {bio && (
             <div className={`artist-bio-wrap ${expanded ? 'expanded' : ''}`}>
               <p className="artist-bio">{bio}</p>
@@ -169,12 +182,12 @@ export function ArtistProfileView({
         </div>
       </section>
 
-      {status === 'error' ? (
+      {status === 'error' && !canPlay ? (
         <div className="artist-body">
           <div className="profile-empty" role="status">
             <Disc3 />
             <h2>We couldn't load this artist right now.</h2>
-            <p>Check the connection and try opening {name} again.</p>
+            <button className="text-btn" onClick={()=>retry(n=>n+1)}>Try again</button>
           </div>
         </div>
       ) : (

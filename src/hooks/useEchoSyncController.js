@@ -376,7 +376,7 @@ export function useEchoSyncController() {
   function applyRoute(route) {
     if (!route) return
     if(route.view==='watch'||route.view==='album'){setCatalogRoute(route);setView(route.view);viewRef.current=route.view;setSearchOpen(false);return}
-    if(route.view==='playlist'){setSharedPlaylistId(route.playlistId);setView('playlist');viewRef.current='playlist';return}
+    if(route.view==='playlist'){setSearchOpen(false);setSharedPlaylistId(route.playlistId);setView('playlist');viewRef.current='playlist';return}
     if (route.view === 'artist' || route.view === 'user') {
       setSearchOpen(false)
       setFullPlayer(false)

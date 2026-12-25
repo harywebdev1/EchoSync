@@ -7,12 +7,35 @@
     <meta name="description" content="EchoSync — listen together, in real time." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23f16b73'/%3E%3Cpath d='M18 28v8M27 21v22M36 15v34M45 24v16' stroke='%230a0b0e' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E" />
     <meta name="theme-color" content="#030303" />
-    <style>html{background:#030303}</style>
+    <script>try{document.documentElement.dataset.theme=localStorage.getItem('echosync.theme')==='light'?'light':'dark'}catch{}</script>
+    <style>
+      html{background:#030303}
+      html[data-theme=light]{background:#fafafa}
+      .boot{position:fixed;inset:0;overflow:hidden;background:#09090d;color:#1b1b21;padding:0 4vw 0 8vw}
+      [data-theme=light] .boot{background:#fafafa;color:#e6e6eb}
+      .boot i{display:block;border-radius:99px;background:currentColor}
+      .boot header{height:11vh;display:flex;justify-content:space-between;align-items:center}
+      .boot header i{height:42px;width:42px}
+      .boot header i:nth-child(2){width:44%}
+      .boot section{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:20px 0}
+      .boot section i{height:clamp(240px,35vh,390px);border-radius:30px}
+      .boot footer{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;margin-top:32px}
+      .boot footer i{height:50px;width:72%}
+      .boot>i{height:40px;width:36%}
+      @media(max-width:960px){.boot{padding:0 16px}.boot header{height:74px}.boot section{grid-template-columns:repeat(2,1fr);gap:12px}.boot section i{height:clamp(128px,20vh,190px);border-radius:22px}.boot footer{grid-template-columns:1fr}.boot>i{width:65%}}
+      @media(prefers-reduced-motion:no-preference){.boot i{animation:breathe 1s ease-in-out infinite alternate}@keyframes breathe{from{opacity:.5}to{opacity:1}}}
+    </style>
     <link rel="preload" href="/node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <title>EchoSync — Social listening rooms</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot" role="status" aria-label="Loading EchoSync">
+        <header><i></i><i></i><i></i></header>
+        <i></i><section><i></i><i></i><i></i><i></i></section><i></i>
+        <footer><i></i><i></i><i></i><i></i><i></i><i></i></footer>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

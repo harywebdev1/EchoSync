@@ -36,6 +36,35 @@ let passed = 0
     await page.getByRole('button', { name: 'Play Chaleya', exact: true }).first().waitFor()
   }
   try {
+    await check('Surface transitions and profile layouts', {multiArtist:true}, async page=>{
+      page.setDefaultTimeout(4500)
+      await page.addInitScript(()=>localStorage.setItem('echosync_playlists_v1',JSON.stringify({integrity:[{id:'mix-1',name:'Long playlist title for overflow checking',trackIds:['chaleya','excuses'],visibility:'private'}]})))
+      await page.route('**/assets/index-*.js',async route=>{
+        await new Promise(resolve=>setTimeout(resolve,300))
+        await route.continue()
+      },{times:1})
+      await page.goto(APP_URL,{waitUntil:'commit'})
+      await page.locator('.boot').waitFor()
+      await page.locator('.studio-links').waitFor()
+      await page.locator('.studio-rail [aria-label="Search"]').click()
+      await page.waitForFunction(()=>document.activeElement?.id==='canonical-search-input')
+      await page.keyboard.press('Escape')
+      await page.locator('.studio-links').waitFor()
+      await page.locator('.theme-switch:visible').first().click()
+      await page.waitForFunction(()=>document.documentElement.dataset.theme==='light')
+      await page.locator('.studio-rail [data-menu]').click()
+      await page.locator('.sidebar.mobile-open').waitFor()
+      for (const [path,selector] of [['/library','.playlist-card'],['/artist/abdul-hannan','.artist-name'],['/@integrity','.channel-name']]) {
+        await page.goto(APP_URL+path,{waitUntil:'domcontentloaded'})
+        await page.locator(selector).first().waitFor()
+        for (const width of [1440,390,320]) {
+          await page.setViewportSize({width,height:800})
+          await page.waitForTimeout(500)
+          const overflow=await page.locator('.stage-content, .playlist-controls, .artist-actions, .channel-actions, .playlist-card').evaluateAll(nodes=>nodes.filter(node=>node.clientWidth && node.scrollWidth>node.clientWidth+2).map(node=>[node.className,node.scrollWidth,node.clientWidth]))
+          assert.deepEqual(overflow,[],JSON.stringify({width,path,overflow}))
+        }
+      }
+    })
     await check('Cold dashboard entrance and reduced motion', {}, async page => {
       await page.addInitScript(() => {
         window.entriesSeen = []

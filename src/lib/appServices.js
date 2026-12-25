@@ -1508,7 +1508,21 @@ export async function fetchYtAlbum({ browseId = '', name = '' } = {}) {
   const payload = await fetchYtmusic({ action:'album', browseId, name }, { timeout:9000 })
   return normalizeYtTracks(payload?.songs).filter(isFullLengthTrack)
 }
-async function fetchYtArtist({ browseId = '', name = '' } = {}) {
+const artistRequests = new Map()
+async function fetchYtArtist(input = {}) {
+  const key = input.browseId || safeText(input.name).toLowerCase()
+  if (!key) return null
+  if (artistRequests.has(key)) return artistRequests.get(key)
+  const request = loadArtist(input).then(async artist => {
+    if (artist || !input.browseId || !input.name || input.name === input.browseId) return artist
+    const match = await loadArtist({name:input.name})
+    return match?.name?.trim().toLowerCase() === input.name.trim().toLowerCase() ? match : null
+  }).finally(()=>artistRequests.delete(key))
+  artistRequests.set(key,request)
+  return request
+}
+
+async function loadArtist({ browseId = '', name = '' } = {}) {
   const id = safeText(browseId)
   const label = safeText(name)
   if (!id && !label) return null

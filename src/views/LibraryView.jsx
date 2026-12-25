@@ -219,37 +219,30 @@ export function LibraryView({
                 {playlists.map((playlist) => {
                   const covers = playlist.trackIds.map((id) => library[id]).filter(Boolean).slice(0, 4)
                   return (
-                    <button key={playlist.id} className="playlist-card" onClick={() => onOpenPlaylist(playlist)}>
+                    <article key={playlist.id} className="playlist-card"><button className="playlist-open" onClick={() => onOpenPlaylist(playlist)}>
                       <div className="playlist-mosaic">
                         {covers.length ? covers.map((cover) => (
                           <span key={cover.id} style={cover.cover ? { backgroundImage: `url(${cover.cover})` } : { background: `linear-gradient(135deg, ${cover.c1}, ${cover.c2})` }} />
                         )) : <span className="mosaic-empty"><Music2 /></span>}
                       </div>
-                      <span
-                        className="playlist-room-btn"
-                        role="button"
-                        tabIndex={0}
+                      <strong>{playlist.name}</strong>
+                      <span>{playlist.trackIds.length} track{playlist.trackIds.length === 1 ? '' : 's'}</span>
+                      </button>
+                      <div className="playlist-controls">
+                      <button type="button" className="playlist-room-btn"
                         title="Add playlist to Room"
                         aria-label={`Add ${playlist.name} to Room`}
                         onClick={(event) => {
                           event.stopPropagation()
                           onImportPlaylist?.(playlist)
                         }}
-                        onKeyDown={(event) => {
-                          if (event.key !== 'Enter' && event.key !== ' ') return
-                          event.preventDefault()
-                          event.stopPropagation()
-                          onImportPlaylist?.(playlist)
-                        }}
                       >
-                        <Radio size={11} />
-                      </span>
-                      <span role="button" tabIndex={0} className="playlist-visibility" aria-label={`Visibility of ${playlist.name}`} onClick={event=>{event.stopPropagation();social.toggleVisibility(playlist.id)}} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();social.toggleVisibility(playlist.id)}}}>{playlist.visibility==='private'?'Private':'Public'}</span><strong>{playlist.name}</strong>
-                      <span>{playlist.trackIds.length} track{playlist.trackIds.length === 1 ? '' : 's'}</span>
-                      {playlist.trackIds.length > 0 && <em onClick={(event) => { event.stopPropagation(); onPlayPlaylist(playlist) }} role="button" tabIndex={0}>
-                        <Play size={11} /> Play
-                      </em>}
-                    </button>
+                        <Radio size={16} />
+                      </button>
+                      <button type="button" className="playlist-visibility" aria-label={`Visibility of ${playlist.name}`} onClick={event=>{event.stopPropagation();social.toggleVisibility(playlist.id)}}>{playlist.visibility==='private'?'Private':'Public'}</button>
+                      {playlist.trackIds.length > 0 && <button className="playlist-play" aria-label={'Play '+playlist.name} onClick={()=>onPlayPlaylist(playlist)}><Play size={16}/></button>}
+                      </div>
+                    </article>
                   )
                 })}
               </div>

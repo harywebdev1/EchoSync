@@ -1134,6 +1134,9 @@ const artistPayload = {
       assert.equal(kept.videoId,'atvtrack001')
       const card={title:{runs:[{text:'Real Recording'}]},subtitle:{runs:[{text:'Singer'}]},onTap:{watchEndpoint:{videoId:'atvtrack001'}}}
       const row={playlistItemData:{videoId:'atvtrack001'},flexColumns:[{musicResponsiveListItemFlexColumnRenderer:{text:{runs:[{text:'Real Recording'}]}}},{musicResponsiveListItemFlexColumnRenderer:{text:{runs:[{text:'Singer'},{text:' • '},{text:'4:59'}]}}}]}
+      const channel = {title:{runs:[{text:'Channel'}]}, navigationEndpoint:{browseEndpoint:{browseId:'UC1234567890123456789012',browseEndpointContextSupportedConfigs:{browseEndpointContextMusicConfig:{pageType:'MUSIC_PAGE_TYPE_USER_CHANNEL'}}}}}
+      assert.equal(parseSearch({musicCardShelfRenderer:channel}).topResult.kind,'artist')
+      assert.equal(parseSearch({musicCardShelfRenderer:{title:channel.title,navigationEndpoint:{browseEndpoint:{browseId:'unknown'}}}}).topResult,null)
       assert.equal(parseSearch({musicCardShelfRenderer:card,contents:[{musicResponsiveListItemRenderer:row}]}).songs[0].duration,299)
       const {alternateVideoIds}=await import('./src/core/playbackCandidates.js')
       assert.equal(alternateVideoIds({...track,altVideoIds:['omvtrack001']},[{...track,videoId:'atvtrack001',isAtv:true}],new Set(),5)[0],'atvtrack001')
