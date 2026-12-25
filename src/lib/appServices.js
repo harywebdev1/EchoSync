@@ -479,14 +479,11 @@ function clearPlaybackCaches() {
   streamCache.streams = {}
   ytmusicBackoffUntil = 0
   resolutionPromises.clear()
-  try {
-    localStorage.removeItem(STREAM_CACHE_KEY)
-    localStorage.removeItem(TRANSLATION_CACHE_KEY)
-    localStorage.removeItem(LYRIC_CACHE_KEY)
-    localStorage.removeItem(LIBRARY_CACHE_KEY)
-  } catch {
-    /* ignore */
+  let cleared = true
+  for (const key of [STREAM_CACHE_KEY, TRANSLATION_CACHE_KEY, LYRIC_CACHE_KEY]) {
+    try { localStorage.removeItem(key) } catch { cleared = false }
   }
+  return cleared
 }
 
 const SEED_TRACKS = [

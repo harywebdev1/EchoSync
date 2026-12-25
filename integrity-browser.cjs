@@ -2,7 +2,7 @@ const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const { fixtureState, installFixtures } = require('./integrity-fixtures.cjs')
 const APP_URL = process.env.ECHOSYNC_URL || 'http://127.0.0.1:5173'
-const CHROME_PATH = process.env.CHROME_PATH || 'C:/Users/haryw/AppData/Local/ms-playwright/chromium-1234/chrome-win64/chrome.exe'
+const CHROME_PATH = process.env.CHROME_PATH || (require('node:fs').existsSync('C:/Program Files/Google/Chrome/Application/chrome.exe') ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined)
 let passed = 0
 
 ;(async () => {

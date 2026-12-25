@@ -180,27 +180,15 @@ export function usePlaybackEngine({
     }
     recoveryRef.current.active = false
   }
-  const skippingTrackRef = useRef(null)
-  useEffect(()=>{skippingTrackRef.current=null},[track?.id])
-  function advanceToNextTrack(failedId) {
-    if(queueIdsRef.current[currentIndexRef.current]!==failedId || skippingTrackRef.current===failedId)return
-    skippingTrackRef.current=failedId;failedTrackIdsRef.current.add(failedId)
+  const failedSelectionRef = useRef(null)
+  useEffect(()=>{failedSelectionRef.current=null},[track?.id])
+  function stopFailedTrack(failedId) {
+    if(queueIdsRef.current[currentIndexRef.current]!==failedId || failedSelectionRef.current===failedId)return
+    failedSelectionRef.current=failedId;failedTrackIdsRef.current.add(failedId)
     setBuffering(false);setStreamRecovering(false)
     const roomId=activeRoomRef.current
     const owner=!roomId || (canControlRoom && roomClockRef.current.lastActorId===currentUser?.id)
-    if(owner && isPlayingRef.current && !sleepPausedRef.current){
-      const ids=queueIdsRef.current
-      for(let index=currentIndexRef.current+1;index<ids.length;index++){
-        if(failedTrackIdsRef.current.has(ids[index]))continue
-        const candidate=libraryRef.current[ids[index]] || SEED_BY_ID[ids[index]]
-        if(!candidate || !isFullLengthTrack(candidate))continue
-        const ready=stageTrack(candidate) || candidate
-        currentIndexRef.current=index
-        startPlaybackAt(index,ready)
-        ensurePlayable(candidate).catch(()=>advanceToNextTrack(candidate.id))
-        return
-      }
-    }
+    clearStallTimer();clearAdvanceCheck()
     if (isPlayingRef.current) setStoppedId(failedId)
     audioRef.current?.pause();youtubeRef.current?.pauseVideo()
     setIsPlaying(false);isPlayingRef.current=false
@@ -271,7 +259,7 @@ export function usePlaybackEngine({
       }
       setBuffering(false); setStreamRecovering(false)
       setLibrary(previous => ({ ...previous, [id]: { ...previous[id], status:'error' } }))
-      advanceToNextTrack(id)
+      stopFailedTrack(id)
     }
     frameCallbacksRef.current = {
         onDuration:total => {
@@ -1000,7 +988,7 @@ export function usePlaybackEngine({
     } catch {
       const fallback = await iframeCandidate(candidate,0,!options.preload)
       if (fallback) return fallback
-      if (!options.preload && queueIdsRef.current[currentIndexRef.current] === candidate.id) advanceToNextTrack(candidate.id)
+      if (!options.preload && queueIdsRef.current[currentIndexRef.current] === candidate.id) stopFailedTrack(candidate.id)
       if (!options.preload) setLibrary((previous) => ({
         ...previous,
         [candidate.id]: {
@@ -1135,7 +1123,7 @@ export function usePlaybackEngine({
     invalidateRecovery()
     if (stoppedId && stoppedId === track?.id) {
       retryRef.current = {id:null}
-      skippingTrackRef.current = null
+      failedSelectionRef.current = null
       failedTrackIdsRef.current.clear()
       setStoppedId(null)
       const savedPosition = getPlaybackTime() || progressRef.current
@@ -1168,11 +1156,11 @@ export function usePlaybackEngine({
       isPlayingRef.current=next;frameState.current.playing=next;setIsPlaying(next)
       if(roomPlaybackActive){setRoomClock({isPlaying:next});announce({isPlaying:next,time:roomClockTime()})}
       if(!next){audioRef.current?.pause();youtubeRef.current?.pauseVideo();return}
-      skippingTrackRef.current=null;failedTrackIdsRef.current.delete(track.id)
+      failedSelectionRef.current=null;failedTrackIdsRef.current.delete(track.id)
       const candidateId=track.id
       const playable = await ensurePlayable(track)
       if (queueIdsRef.current[currentIndexRef.current]!==candidateId || !isPlayingRef.current) return
-      if (!playable) return advanceToNextTrack(candidateId)
+      if (!playable) return stopFailedTrack(candidateId)
       startPlaybackAt(currentIndexRef.current, playable)
       return
     }
@@ -1499,15 +1487,16 @@ export function usePlaybackEngine({
     // A slow link buffers for seconds before the first frame. Give the initial
     // load a generous grace period and only swap sources when a stream that
     // was already playing stops making progress.
-    const grace = 4000
+    const grace = audio?.currentTime > 0 ? 8000 : 15000
+    const source = audio?.src
     const mark = Number(audio?.currentTime) || 0
     stallTimerRef.current = setTimeout(() => {
       stallTimerRef.current = null
       const element = audioRef.current
-      if (!element || element.paused) return
+      if (!element || element !== audio || element.src !== source || element.paused || !isPlayingRef.current || activeBackendRef.current !== 'audio') return
       const advanced = (Number(element.currentTime) || 0) > mark + 0.05
       if (!element.error && advanced) {
-        handleAudioBuffering()
+        setBuffering(false)
         return
       }
       recoverCurrentStream('stalled', { fast: true, force: true })
@@ -1547,13 +1536,14 @@ export function usePlaybackEngine({
         setLibrary(previous=>({...previous,[current.id]:resolved}))
       }
       if(queueIdsRef.current[currentIndexRef.current]!==current.id || sleepPausedRef.current)return false
-      if(!resolved){advanceToNextTrack(current.id);return false}
-      pendingSeekRef.current=resumeTime;updatePlaybackProgress(resumeTime)
+      if(!resolved){stopFailedTrack(current.id);return false}
+      const target = roomPlaybackActive ? roomClockTime() : resumeTime
+      pendingSeekRef.current=target;updatePlaybackProgress(target)
       setSeekSignal(value=>value+1);setDuration(resolved.duration||current.duration||0)
       isPlayingRef.current=wasPlaying;setIsPlaying(wasPlaying)
       return true
     } catch {
-      if (currentRequest()) advanceToNextTrack(current.id)
+      if (currentRequest()) stopFailedTrack(current.id)
       return false
     } finally {
       if (generation === recoveryGeneration.current) {

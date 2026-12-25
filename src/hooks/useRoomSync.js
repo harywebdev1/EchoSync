@@ -91,6 +91,8 @@ export function useRoomSync({
 }) {
   const lastAppliedVersionRef = useRef({})
   const localActionGraceUntilRef = useRef({})
+  const joinTimerRef = useRef(null)
+  useEffect(() => () => clearTimeout(joinTimerRef.current), [])
   const nudgeTimerRef = useRef(null)
   const lastHeartbeatRef = useRef(0)
   function nextCommand(roomId) {
@@ -125,7 +127,7 @@ export function useRoomSync({
   }
 
   function requestRoomSync(roomId) {
-    if (!roomId) return
+    if (!roomId || activeRoomRef.current !== roomId) return
     channelRef.current?.postMessage({
       type: 'join-sync-request',
       roomId,
@@ -222,7 +224,8 @@ export function useRoomSync({
     if (clock.isPlaying) setJoinPill(null)
     setView('room')
     viewRef.current = 'room'
-    setTimeout(() => requestRoomSync(roomId), 120)
+    clearTimeout(joinTimerRef.current)
+    joinTimerRef.current = setTimeout(() => requestRoomSync(roomId), 120)
   }
 
   function advanceRoomClock({ broadcast = true } = {}) {
@@ -360,7 +363,7 @@ export function useRoomSync({
     const correction = driftCorrection(getPlaybackTime(), target, { loaded: previousTrackId !== (roomQueue[index] || data.trackId), explicit: !data.heartbeat && (data.command === 'SEEK' || data.type === 'FORCE_RESYNC') })
     clearTimeout(nudgeTimerRef.current)
     if (audioRef.current) audioRef.current.playbackRate = 1
-    if (correction.seek) {
+    if (correction.seek || (drift > 1 && (youtubeRef.current?.active || !nextPlaying))) {
       pendingSeekRef.current = target
       setSeekSignal((value) => value + 1)
     } else if (nextPlaying && audioRef.current && !youtubeRef.current?.active) {

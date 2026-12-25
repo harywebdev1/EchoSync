@@ -21,3 +21,5 @@ playwright/.cache/
 *.webm
 *.log
 *.tmp
+
+desktop.ini

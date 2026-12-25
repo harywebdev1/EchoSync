@@ -4,3 +4,13 @@ node_modules/
 .cloud-provision.local
 performance-results.local/
 supabase/.temp/
+
+dist/
+*.log
+*.md
+*.cjs
+*.local
+*RESULTS.json
+docs/
+desktop.ini
+supabase/

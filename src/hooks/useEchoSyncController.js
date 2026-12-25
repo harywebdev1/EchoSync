@@ -71,7 +71,6 @@ import {
   readStorage,
   formatBytes,
   clearPlaybackCaches,
-  buildInitialLibrary,
   persistTrackArtwork,
   replaceTrackArtwork,
   fetchArtworkFallback,
@@ -2949,16 +2948,12 @@ export function useEchoSyncController() {
   }
 
   function clearAllCaches() {
-    clearPlaybackCaches()
+    const cleared = clearPlaybackCaches()
     clearPreloadSession()
-    setLibrary(() => mergeLikedTracks(
-      buildInitialLibrary(),
-      readUserValue(LIKES_KEY, currentUserId, []),
-    ).library)
     setCacheRevision((value) => value + 1)
     setLyrics({ status: 'idle' })
     setLyricsRefresh((value) => value + 1)
-    showToast('Stream, lyric, and translation caches cleared')
+    showToast(cleared ? 'Stream, lyric, and translation caches cleared' : 'Some saved cache entries could not be cleared')
   }
 
   function clearHistory() {

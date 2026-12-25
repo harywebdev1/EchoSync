@@ -156,7 +156,7 @@ export function FullScreenPlayer({
     if (mobileTab !== 'related') return
     let active = true
     setRelated(null)
-    Promise.all([fetchYtRadio(track?.videoId),fetchYtArtist({name:track?.artist})]).then(([songs,artist])=>{
+    Promise.all([fetchYtRadio(track?.videoId).catch(()=>[]),fetchYtArtist({name:track?.artist}).catch(()=>null)]).then(([songs,artist])=>{
       if(active)setRelated({songs:songs.filter(item=>item.videoId!==track?.videoId),artists:artist?.relatedArtists || []})
     }).catch(()=>{if(active)setRelated({songs:[],artists:[]})})
     return ()=>{active=false}
@@ -239,7 +239,7 @@ export function FullScreenPlayer({
                   <ListMusic />
                   {queueCount > 0 && <SoloQueueBadge count={queueCount} />}
                 </button>
-                <button className={`like-btn ${liked.includes(track?.id) ? 'liked' : ''}`} onClick={() => onLike(track)} aria-label="Like track"><Heart /></button>
+                <button className={`like-btn ${liked.includes(track?.id) ? 'liked' : ''}`} onClick={() => onLike(track)} aria-label="Like track" aria-pressed={liked.includes(track?.id)}><Heart /></button>
                 <button className="icon-btn" onClick={() => onAddToPlaylist(track)} aria-label="Add to playlist" title="Add to playlist"><ListPlus /></button>
                 {track?.videoId && <button className="text-btn" onClick={()=>onShare(track)}>Share</button>}
                 <div className="volume-box">
