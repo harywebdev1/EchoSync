@@ -11,7 +11,7 @@
     <style>
       html{background:#030303}
       html[data-theme=light]{background:#fafafa}
-      .boot{position:fixed;inset:0;overflow:hidden;background:#09090d;color:#1b1b21;padding:0 4vw 0 8vw}
+      .boot{position:fixed;z-index:2147483647;inset:0;overflow:hidden;background:#09090d;color:#1b1b21;padding:0 4vw 0 8vw}
       [data-theme=light] .boot{background:#fafafa;color:#e6e6eb}
       .boot i{display:block;border-radius:99px;background:currentColor}
       .boot header{height:11vh;display:flex;justify-content:space-between;align-items:center}
@@ -29,13 +29,13 @@
     <title>EchoSync — Social listening rooms</title>
   </head>
   <body>
-    <div id="root">
-      <div class="boot" role="status" aria-label="Loading EchoSync">
+    <div class="boot" role="status" aria-label="Loading EchoSync">
         <header><i></i><i></i><i></i></header>
         <i></i><section><i></i><i></i><i></i><i></i></section><i></i>
         <footer><i></i><i></i><i></i><i></i><i></i><i></i></footer>
-      </div>
     </div>
+    <script>performance.mark('skeleton-start')</script>
+    <div id="root" inert></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

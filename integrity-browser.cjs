@@ -80,7 +80,20 @@ let passed = 0
           const board = page.locator('.mix-board').first()
           await board.waitFor()
           const bounds = await board.boundingBox()
-          await page.waitForTimeout(800)
+          const boot = page.locator('.boot')
+          await boot.waitFor()
+          assert.ok(await page.locator('#root').evaluate(node=>node.inert))
+          if (reducedMotion==='no-preference') {
+            await page.waitForFunction(()=>{
+              const node=document.querySelector('.boot')
+              return node && +getComputedStyle(node).opacity < .98 && +getComputedStyle(node).opacity > .02
+            })
+          }
+          await page.waitForFunction(()=>!document.querySelector('.boot'))
+          const elapsed = await page.evaluate(()=>performance.now()-performance.getEntriesByName('skeleton-start')[0].startTime)
+          console.log(width,reducedMotion,Math.round(elapsed),'ms')
+          assert.ok(elapsed>=2480)
+          assert.equal(await page.locator('#root').evaluate(node=>node.inert),false)
           const after = await board.boundingBox()
           assert.ok(Math.abs(bounds.height-after.height)<2 && Math.abs(bounds.y-after.y)<2, JSON.stringify({width,bounds,after}))
           const animations = await page.evaluate(()=>window.entriesSeen.filter(name=>name==='glide-in'))
