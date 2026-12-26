@@ -24,6 +24,7 @@ export async function createYouTubeBridge({ host, videoId, state, onDuration, on
   const YT = await warmYouTubeApi()
   let disposed = false, verified = false, apiReady = false, ended = false, awaitingMedia = false, player
   let lastTime = 0, lastAdvanceAt = Date.now(), loadedVideoId = videoId
+  let verifiedDuration = 0
   let waiting = false
   let retried = false
   let watchdog
@@ -56,8 +57,9 @@ export async function createYouTubeBridge({ host, videoId, state, onDuration, on
   const validate = () => {
     if (!apiReady || disposed || awaitingMedia) return false
     const total = Number(player.getDuration())
-    if (!Number.isFinite(total) || total <= 0) return false
+    if (!Number.isFinite(total) || total <= 0) return verified
     if (total < 60) { fail('short'); return false }
+    verifiedDuration = total
     if (!verified) {
       clearTimeout(watchdog)
       verified = true
@@ -92,7 +94,7 @@ export async function createYouTubeBridge({ host, videoId, state, onDuration, on
       }
     } else { lastAdvanceAt=Date.now(); lastTime=Number(player.getCurrentTime()) || 0 }
     if (!desired.playing && status === 1) player.pauseVideo()
-    onProgress(Number(player.getCurrentTime()) || 0, Number(player.getDuration()))
+    onProgress(Number(player.getCurrentTime()) || 0, verifiedDuration)
   }, 250)
   // Only the handshake needs a timer. Verified playback is monitored by progress.
   arm(15000)
@@ -110,7 +112,7 @@ export async function createYouTubeBridge({ host, videoId, state, onDuration, on
         if (event.data === 1 && state().playing) { ended = false; onPlaying() }
         if (event.data === 0 && !ended && state().playing) {
           const position = Math.max(lastTime, Number(player.getCurrentTime()) || 0)
-          if (position < Number(player.getDuration()) - 2) { fail('interrupted'); return }
+          if (position < verifiedDuration - 2) { fail('interrupted'); return }
           ended = true
           onEnded()
         }
@@ -130,7 +132,7 @@ export async function createYouTubeBridge({ host, videoId, state, onDuration, on
     },
     get ready() { return verified && !disposed },
     getCurrentTime: () => verified ? Number(player.getCurrentTime()) || 0 : 0,
-    getDuration: () => verified ? Number(player.getDuration()) || 0 : 0,
+    getDuration: () => verified && !disposed ? verifiedDuration : 0,
     getPlaybackRate: () => Number(player.getPlaybackRate?.()) || 1,
     playVideo: () => { if (apiReady && !disposed) { if (verified) player.unMute(); player.playVideo(); arm() } },
     pauseVideo: () => { if (apiReady) player.pauseVideo(); clearTimeout(watchdog) },

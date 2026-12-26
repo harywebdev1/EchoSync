@@ -12,22 +12,27 @@ export function evictPreloadedTrack(id) {
   const url=readyTracks.get(id)?.track?.streamUrl
   readyTracks.delete(id)
   resolvedTracks.delete(id)
-  if(url)warmAudio.delete(url)
+  if (url) releaseWarmAudio(url)
+}
+
+function releaseWarmAudio(url) {
+  const audio = warmAudio.get(url)
+  if (!audio) return
+  warmAudio.delete(url)
+  try {
+    audio.pause()
+    audio.removeAttribute('src')
+    audio.load()
+  } catch { /* Detached audio may already be unavailable. */ }
 }
 
 function trimWarmAudio() {
-  while (warmAudio.size > MAX_WARM_TRACKS) {
-    const [key, audio] = warmAudio.entries().next().value || []
-    if (!key) break
-    try {
-      audio.pause()
-      audio.removeAttribute('src')
-      audio.load()
-    } catch {
-      /* ignore */
-    }
-    warmAudio.delete(key)
-  }
+  while (warmAudio.size > MAX_WARM_TRACKS) releaseWarmAudio(warmAudio.keys().next().value)
+}
+
+function rememberReady(id, entry) {
+  readyTracks.set(id, entry)
+  while (readyTracks.size > 10) evictPreloadedTrack(readyTracks.keys().next().value)
 }
 
 function warmStream(url) {
@@ -42,7 +47,7 @@ function warmStream(url) {
     trimWarmAudio()
     return audio
   } catch {
-    /* prewarming is best-effort */
+    releaseWarmAudio(url)
   }
 }
 
@@ -51,13 +56,21 @@ export function preloadTrack(track, { resolve, force = false } = {}) {
   if (!id || id === 'empty' || /^http/i.test(id)) return Promise.resolve(null)
   if (readyTracks.has(id) && !getPreloadedTrack(id)) resolvedTracks.delete(id)
   if (!force && resolvedTracks.has(id)) return resolvedTracks.get(id)
+  if (force) evictPreloadedTrack(id)
   const task = Promise.resolve()
     .then(() => (typeof resolve === 'function' ? resolve(track) : track))
     .then((resolved) => {
+      if (resolvedTracks.get(id) !== task) return null
       const candidate = resolved && typeof resolved === 'object' ? resolved : track
       if (candidate?.streamUrl && !candidate.preview) {
         const audio = warmStream(candidate.streamUrl)
+        if (!audio) {
+          resolvedTracks.delete(id)
+          return candidate
+        }
+        const ownsAudio = () => resolvedTracks.get(id) === task && warmAudio.get(candidate.streamUrl) === audio
         const confirm = () => {
+          if (!ownsAudio()) return
           if (!Number.isFinite(audio?.duration) || audio.duration < 60) { resolvedTracks.delete(id); return }
           let expiresAt = Date.now() + 10 * 60_000
           try {
@@ -66,14 +79,13 @@ export function preloadTrack(track, { resolve, force = false } = {}) {
             const signedExpiry = Number(stream.searchParams.get('expire')) * 1000
             if (signedExpiry) expiresAt = Math.min(expiresAt, signedExpiry - 60000)
           } catch { /* Relative native streams use the bounded cache lifetime. */ }
-          readyTracks.set(id, { track: { ...candidate, duration: audio.duration }, expiresAt })
-          while (readyTracks.size > 10) readyTracks.delete(readyTracks.keys().next().value)
+          rememberReady(id, { track: { ...candidate, duration: audio.duration }, expiresAt })
         }
         if (audio?.readyState >= 1) confirm()
         else audio?.addEventListener('loadedmetadata', confirm, { once:true })
-        audio?.addEventListener('error', () => { readyTracks.delete(id); resolvedTracks.delete(id); warmAudio.delete(candidate.streamUrl) }, { once:true })
+        audio?.addEventListener('error', () => { if (ownsAudio()) { evictPreloadedTrack(id); releaseWarmAudio(candidate.streamUrl) } }, { once:true })
       }
-      if (!candidate?.streamUrl && candidate?.youtubeVideoId)readyTracks.set(id,{track:candidate,expiresAt:Date.now()+10*60000})
+      if (!candidate?.streamUrl && candidate?.youtubeVideoId) rememberReady(id,{track:candidate,expiresAt:Date.now()+10*60000})
       if (!resolved?.streamUrl && !resolved?.youtubeVideoId && resolvedTracks.get(id) === task) resolvedTracks.delete(id)
       return candidate || null
     })
@@ -103,14 +115,5 @@ export function preloadCandidateAt(queue, index, resolve) {
 export function clearPreloadSession() {
   readyTracks.clear()
   resolvedTracks.clear()
-  warmAudio.forEach((audio) => {
-    try {
-      audio.pause()
-      audio.removeAttribute('src')
-      audio.load()
-    } catch {
-      /* ignore */
-    }
-  })
-  warmAudio.clear()
+  for (const url of warmAudio.keys()) releaseWarmAudio(url)
 }

@@ -92,20 +92,23 @@ module.exports=async function verifyIframeFallback({browser,check,open}){
     assert.ok(Date.now()-start<1200,'Known-video playback waited for the native probe instead of starting in parallel')
     assert.equal(await page.locator('.es-toast-message').filter({hasText:/unavailable/}).count(),0)
   })
-  await check('IFrame boundary: exhausted sources stop quietly after one finite queue traversal',{},async page=>{
+  await check('IFrame boundary: exhausted sources stop on the selected song with an explicit retry',{},async page=>{
     await installOfficialPlayerDouble(page.context(),{fail:true})
     await page.addInitScript(()=>{const rooms=JSON.parse(localStorage.getItem('echosync_rooms_v3'));rooms[0].trackIds=['chaleya','excuses'];localStorage.setItem('echosync_rooms_v3',JSON.stringify(rooms))})
-    await open(page);await page.getByRole('button',{name:/Integrity Room/}).first().click();await page.locator('.room-head').waitFor();await page.locator('.player-dock .dock-play').click()
-    await page.waitForFunction(()=>window.__playerDouble.length>=2&&window.__playerDouble.at(-1).options.videoId==='excusesXXXX'&&window.__playerDouble.every(player=>player.status===2)).catch(async error=>{console.log('SKIP_DIAGNOSTIC',await page.evaluate(()=>({players:window.__playerDouble.map(p=>({id:p.options.videoId,status:p.status})),root:document.querySelector('[data-testid=audio-root]')?.dataset.trackId,rooms:JSON.parse(localStorage.getItem('echosync_rooms_v3')),snapshots:Object.keys(localStorage).filter(key=>/room.*state/i.test(key)).map(key=>[key,localStorage.getItem(key)])})));throw error})
+    await open(page);await open.room(page);await page.locator('.room-head').waitFor();await page.locator('.player-dock .dock-play').click()
+    await page.locator('.player-dock .dock-play[aria-label="Retry playback"]').waitFor()
+    assert.equal(await page.getByTestId('audio-root').getAttribute('data-track-id'),'chaleya')
     assert.equal(await page.locator('.es-toast-message').filter({hasText:/Audio stream unavailable/}).count(),0)
     assert.ok(await page.evaluate(()=>window.__playerDouble.length<=8),'Recovery must not loop through exhausted tracks')
     assert.equal(await page.getByTestId('root-audio').evaluate(node=>node.paused),true)
   })
-  await check('IFrame boundary: blocked primary and alternate auto-skip to the next room track',{},async page=>{
+  await check('IFrame boundary: blocked primary and alternate preserve the room selection',{},async page=>{
     await installOfficialPlayerDouble(page.context(),{blockedIds:['chaleyaXXXX','goodXXXXXXX']})
     await page.addInitScript(()=>{const rooms=JSON.parse(localStorage.getItem('echosync_rooms_v3'));rooms[0].trackIds=['chaleya','excuses'];localStorage.setItem('echosync_rooms_v3',JSON.stringify(rooms))})
-    await open(page);await page.getByRole('button',{name:/Integrity Room/}).first().click();await page.locator('.room-head').waitFor();await page.locator('.player-dock .dock-play').click()
-    await page.waitForFunction(()=>{const p=window.__playerDouble.at(-1);return p?.options.videoId==='excusesXXXX'&&p.status===1&&!p.muted&&p.time>.1})
+    await open(page);await open.room(page);await page.locator('.room-head').waitFor();await page.locator('.player-dock .dock-play').click()
+    await page.locator('.player-dock .dock-play[aria-label="Retry playback"]').waitFor()
+    assert.equal(await page.getByTestId('audio-root').getAttribute('data-track-id'),'chaleya')
+    assert.equal(await page.evaluate(()=>window.__playerDouble.some(p=>p.options.videoId==='excusesXXXX')),false)
     assert.equal(await page.locator('.es-toast-message').filter({hasText:/Audio stream unavailable/}).count(),0)
   })
   await check('IFrame boundary: failed native URL cannot bounce back from the iframe recovery path',{},async page=>{
@@ -115,8 +118,10 @@ module.exports=async function verifyIframeFallback({browser,check,open}){
     await page.context().route('**/*',route=>{const url=new URL(route.request().url());const media=url.pathname==='/api/media'&&url.searchParams.has('url')?new URL(url.searchParams.get('url')):url;if(media.pathname==='/integrity/bad.wav'){badRequests++;return route.fulfill({status:503,body:'controlled native source failure'})}return route.fallback()})
     await page.addInitScript(()=>{const rooms=JSON.parse(localStorage.getItem('echosync_rooms_v3'));rooms[0].trackIds=['chaleya','excuses'];localStorage.setItem('echosync_rooms_v3',JSON.stringify(rooms))})
     await page.addInitScript(()=>{const library=JSON.parse(localStorage.getItem('echosync.library.v1'));library.chaleya.track={...library.chaleya.track,streamUrl:'https://aac.saavncdn.com/integrity/bad.wav?seconds=180',status:'ready',needsHydration:false};localStorage.setItem('echosync.library.v1',JSON.stringify(library))})
-    await open(page);await page.getByRole('button',{name:/Integrity Room/}).first().click();await page.locator('.room-head').waitFor();await page.locator('.player-dock .dock-play').click()
-    await page.waitForFunction(()=>{const p=window.__playerDouble.at(-1);return p?.options.videoId==='excusesXXXX'&&p.status===1&&!p.muted&&p.time>.1})
+    await open(page);await open.room(page);await page.locator('.room-head').waitFor();await page.locator('.player-dock .dock-play').click()
+    await page.locator('.player-dock .dock-play[aria-label="Retry playback"]').waitFor()
+    assert.equal(await page.getByTestId('audio-root').getAttribute('data-track-id'),'chaleya')
+    assert.equal(await page.evaluate(()=>window.__playerDouble.some(p=>p.options.videoId==='excusesXXXX')),false)
     assert.ok(badRequests>0,'The native source must actually fail in this scenario')
     assert.equal(await page.locator('.es-toast-message').filter({hasText:/Audio stream unavailable/}).count(),0)
   })
@@ -135,7 +140,7 @@ module.exports=async function verifyIframeFallback({browser,check,open}){
   await check('IFrame boundary: reused player validates the next media before unmuting',{},async page=>{
     await installOfficialPlayerDouble(page.context(),{shortNext:true})
     await page.addInitScript(()=>{const rooms=JSON.parse(localStorage.getItem('echosync_rooms_v3'));rooms[0].trackIds=['chaleya','excuses'];localStorage.setItem('echosync_rooms_v3',JSON.stringify(rooms))})
-    await open(page);await page.getByRole('button',{name:/Integrity Room/}).first().click();await page.locator('.room-head').waitFor()
+    await open(page);await open.room(page);await page.locator('.room-head').waitFor()
     await page.locator('.player-dock .dock-play').click();await playing(page)
     await page.evaluate(()=>{const player=window.__playerDouble.at(-1);player.time=player.total-.01})
     await page.waitForFunction(()=>window.__playerDouble.some(p=>p.total===30))
@@ -166,7 +171,7 @@ module.exports=async function verifyIframeFallback({browser,check,open}){
           }
         })
         await open(page)
-        await page.getByRole('button',{name:/Integrity Room/}).first().click()
+        await open.room(page)
         await page.locator('.room-head').waitFor()
       }
       await admin.locator('.player-dock .dock-play').click()
@@ -199,9 +204,10 @@ module.exports=async function verifyIframeFallback({browser,check,open}){
     await page.addInitScript(()=>{const ids=Object.keys(JSON.parse(localStorage.getItem('echosync.library.v1'))).slice(0,5);localStorage.setItem('echosync_playlists_v1',JSON.stringify({integrity:[{id:'phase1',name:'Phase One Collection',visibility:'public',trackIds:ids}]}))})
     const base=process.env.ECHOSYNC_URL||'http://127.0.0.1:5173'
     await page.goto(base+'/playlist/phase1',{waitUntil:'domcontentloaded'});await page.locator('.public-playlist').waitFor();await page.waitForFunction(()=>document.title==='Phase One Collection - EchoSync')
+    await page.locator('.boot').waitFor({state:'detached'})
     const names=await page.locator('.public-playlist button[aria-label^="Play "]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')))
     assert.equal(names.length,5)
-    for(const name of names){const at=Date.now();await page.getByRole('button',{name,exact:true}).click();await playing(page);const ms=Date.now()-at;assert.ok(ms<2500,'Controlled start exceeded 2.5s: '+ms);console.log('PHASE1_CONTROLLED',JSON.stringify({width,song:name,path:'iframe-double',ms}));await page.waitForFunction(title=>document.title.startsWith('▶ '+title+' • '),name.slice(5))}
+    for(const name of names){const at=Date.now();await page.getByRole('button',{name,exact:true}).click();await playing(page);const ms=Date.now()-at;assert.ok(ms<2500,'Controlled start exceeded 2.5s: '+ms);console.log('PHASE1_CONTROLLED',JSON.stringify({width,song:name,path:'iframe-double',ms}));await page.waitForFunction(title=>document.title.startsWith('▶ '+title+' • '),name.slice(5));if(width<=960)await page.getByRole('button',{name:'Close full player',exact:true}).click()}
     if(process.env.ECHOSYNC_PHASE1_SCREENSHOTS)await page.screenshot({path:'tmp-phase1-playing-'+width+'.png'})
     await page.evaluate(()=>window.__sessionActions.pause());await page.waitForFunction(()=>document.title==='Phase One Collection - EchoSync')
     assert.equal(await page.locator('.es-toast-message').filter({hasText:/unavailable|blocked|error|failed/i}).count(),0)
@@ -210,15 +216,15 @@ module.exports=async function verifyIframeFallback({browser,check,open}){
     await page.goto(base+'/@integrity',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.title==='Integrity Tester (@integrity) - EchoSync')
     await page.goto(base+'/library',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.title==='Library - EchoSync')
     await page.goto(base+'/',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.title==='EchoSync')
-    await page.locator('.canonical-search input').fill('Phase title');await page.waitForFunction(()=>document.title==='Phase title - Search - EchoSync')
+    await page.locator('.boot').waitFor({state:'detached'});await page.keyboard.press('Control+k');await page.locator('.canonical-search input').fill('Phase title');await page.waitForFunction(()=>document.title==='Phase title - Search - EchoSync')
   })
 
-  await check('Phase 1: mid-song stall retries after four seconds and visibility resumes blocked autoplay',{},async page=>{
+  await check('Phase 1: mid-song stall retries after the buffering grace period and visibility resumes blocked autoplay',{},async page=>{
     await installOfficialPlayerDouble(page.context(),{blockedIds:['unusedXXXX1']});await open(page)
     await page.getByRole('button',{name:'Play Chaleya',exact:true}).first().click();await playing(page)
     const at=Date.now();await page.evaluate(()=>{const p=window.__playerDouble.at(-1);p.time=105;p.status=3})
     await page.waitForFunction(()=>{const p=window.__playerDouble.at(-1);return p.options.videoId==='goodXXXXXXX' && !p.muted && p.status===1 && p.time>=105},{timeout:10000})
-    assert.ok(Date.now()-at>=3900);assert.ok(Date.now()-at<7000)
+    assert.ok(Date.now()-at>=14500);assert.ok(Date.now()-at<19000)
     await page.evaluate(()=>{const p=window.__playerDouble.at(-1);p.pauseVideo();p.options.events.onAutoplayBlocked()})
     await page.waitForFunction(()=>navigator.mediaSession.playbackState==='paused')
     await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
@@ -278,8 +284,8 @@ module.exports=async function verifyIframeFallback({browser,check,open}){
   await check('ATV recovery: permanent startup stall stops after one same-ID retry',{},async page=>{
     await installOfficialPlayerDouble(page.context(),{stall:true})
     await page.addInitScript(()=>{const rooms=JSON.parse(localStorage.getItem('echosync_rooms_v3'));rooms[0].trackIds=['chaleya'];localStorage.setItem('echosync_rooms_v3',JSON.stringify(rooms))})
-    await open(page);await page.getByRole('button',{name:/Integrity Room/}).first().click();await page.locator('.room-head').waitFor();await page.locator('.player-dock .dock-play').click()
-    await page.waitForFunction(()=>window.__playerDouble.length===2 && navigator.mediaSession.playbackState==='paused')
+    await open(page);await open.room(page);await page.locator('.room-head').waitFor();await page.locator('.player-dock .dock-play').click()
+    await page.waitForFunction(()=>window.__playerDouble.length===2 && navigator.mediaSession.playbackState==='paused',null,{timeout:36000})
     assert.equal(await page.locator('.es-toast-message').filter({hasText:/error|failed|unavailable/i}).count(),0)
   })
 

@@ -2954,9 +2954,7 @@ input[type="range"] {
   overflow: hidden;
 }
 .skeleton-sidebar {
-  position: relative;
-  grid-column: 1;
-  grid-row: 1;
+  position: fixed;
   left: 0;
   top: 0;
   bottom: 0;

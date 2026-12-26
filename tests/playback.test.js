@@ -1,3 +1,4 @@
+import { preloadTrack, getPreloadedTrack, clearPreloadSession, evictPreloadedTrack } from '../src/services/preloadManager.js'
 import { createYoutubeAudioHandler } from '../server/youtubeAudio.js'
 import { createApiResolver, proxyMedia } from '../src/platform/api.js'
 import { createWebMediaSession } from '../src/platform/web/mediaSession.js'
@@ -20,7 +21,7 @@ async function setup(t) {
   class Player {
     constructor(_, options) { events = options.events }
     getCurrentTime() { return model.time }
-    getDuration() { return 180 }
+    getDuration() { return model.duration ?? 180 }
     getPlayerState() { return model.status }
     seekTo(time) { model.time = time }
     playVideo() { calls.push('play') }
@@ -251,4 +252,49 @@ test('packaged audio lookup preflight only accepts configured origins', async ()
     assert.equal(res.statusCode, allowed ? 204 : 405)
     assert.equal(headers['Access-Control-Allow-Origin'], allowed ? origin : undefined)
   }
+})
+
+test('a lost duration cannot disable the stall check after validation', async t => {
+  const {model, calls, tick, bridge} = await setup(t)
+  model.duration = 0
+  model.status = 3
+  tick(16000)
+  assert.deepEqual(calls,['waiting','stalled'])
+  assert.equal(bridge.active,false)
+})
+
+test('a late preload cannot repopulate a signed-out session or replace a fresh result', async () => {
+  let finish
+  const start = () => preloadTrack({id:'pending'}, {resolve:()=>new Promise(resolve=>{finish=resolve})})
+  const old = start()
+  await Promise.resolve()
+  clearPreloadSession()
+  finish({youtubeVideoId:'old'})
+  assert.equal(await old,null)
+  assert.equal(getPreloadedTrack('pending'),null)
+  const stale = start()
+  await Promise.resolve()
+  await preloadTrack({id:'pending',youtubeVideoId:'fresh'},{force:true})
+  finish({youtubeVideoId:'stale'})
+  await stale
+  assert.equal(getPreloadedTrack('pending').youtubeVideoId,'fresh')
+  for(let i=0;i<20;i++) await preloadTrack({id:String(i),youtubeVideoId:'fixture'})
+  assert.equal(getPreloadedTrack('pending'),null)
+  clearPreloadSession()
+})
+
+test('evicting a warmed track releases the media resource', async t => {
+  const prior = globalThis.Audio
+  t.after(()=>{clearPreloadSession(); if(prior)globalThis.Audio=prior;else delete globalThis.Audio})
+  let released = false
+  globalThis.Audio = class extends EventTarget {
+    readyState=1
+    duration=90
+    pause() {}
+    removeAttribute(){this.src=''}
+    load(){if(!this.src)released=true}
+  }
+  await preloadTrack({id:'warm',streamUrl:'blob:local'})
+  evictPreloadedTrack('warm')
+  assert.equal(released,true)
 })

@@ -577,10 +577,11 @@ export function useEchoSyncController() {
   const lyricsKey = track?.id || 'empty'
 
   useEffect(() => {
-    startNetworkMonitor()
+    return startNetworkMonitor()
   }, [])
 
   useEffect(() => {
+    setLeavePrompt(previous => previous?.roomId === activeRoomId ? previous : null)
     activeRoomRef.current = activeRoomId
   }, [activeRoomId])
 
@@ -1785,7 +1786,7 @@ export function useEchoSyncController() {
     const ownerId = activeRoom.ownerId || activeRoom.createdBy
     if (roles[currentUserId] === 'admin' && currentUserId !== ownerId) delete roles[currentUserId]
     if (ownerId) roles[ownerId] = roles[ownerId] || 'admin'
-    if (assigneeId) roles[assigneeId] = 'admin'
+    if (assigneeId && members.includes(assigneeId)) roles[assigneeId] = 'admin'
     if (members.length && !members.some((id) => roles[id] === 'admin')) roles[members[0]] = 'admin'
     const nextRoom = { ...activeRoom, members, roles }
     setRooms((previous) => previous.map((room) => (room.id === roomId ? nextRoom : room)))
@@ -3329,6 +3330,7 @@ export function useEchoSyncController() {
     replayGuestPreview,
     prefetchTrack,
     leavePrompt,
+    dismissLeavePrompt: () => setLeavePrompt(null),
     requestLeaveRoom,
     confirmLeaveRoom, keepRoomInBackground,
     inRoom,

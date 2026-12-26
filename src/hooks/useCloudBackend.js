@@ -10,14 +10,24 @@ export function useCloudBackend(options) {
   const epoch=useRef(0), seenOwn=useRef(''), dirty=useRef(false)
   const ownSignature=data=>cloudFingerprint({likes:data.profile?.liked_tracks,taste:data.profile?.taste_profile,privacy:data.profile?.privacy_settings,recent:data.profile?.activity_status?.recent,playlists:[...(data.playlists||[])].sort((a,b)=>a.id.localeCompare(b.id)).map(p=>({id:p.id,name:p.name,description:p.description||'',visibility:p.visibility,tracks:p.tracks}))})
   if(!migration.current)migration.current=(options.currentUser?.cloud?{likes:[],playlists:[],taste:{},library:{}}:options.legacyMigration?.() || {likes:options.liked.map(id=>options.library[id]||{id}),playlists:options.playlists,taste:options.tasteProfile,library:options.library})
+  const requested = useRef(null)
   async function accept(session) {
     const user=session?.user
-    if(!user){epoch.current++;if(applied.current){applied.current=null;setReadyId(null);latest.current.onSignedOut()}else latest.current.clearLocalIdentity();return}
+    if (requested.current !== user?.id) {
+      requested.current = user?.id
+      epoch.current++
+    }
+    const ticket = epoch.current
+    if(!user){if(applied.current){applied.current=null;setReadyId(null);latest.current.onSignedOut()}else latest.current.clearLocalIdentity();return}
     if(applied.current===user.id)return
-    if(pending.current){await pending.current.catch(()=>{});if(applied.current===user.id)return}
-    const ticket=++epoch.current
+    while (pending.current) {
+      await pending.current.catch(()=>{})
+      if (!mounted.current || ticket !== epoch.current || applied.current === user.id) return
+    }
     pending.current=(async()=>{
-      const client=await getSupabaseClient(),adapter=createCloudAdapter(client);adapterRef.current=adapter
+      const client=await getSupabaseClient()
+      if (!mounted.current || ticket !== epoch.current) return
+      const adapter=createCloudAdapter(client);adapterRef.current=adapter
       if(!migrationDone.current&&!latest.current.currentUser?.cloud){const o=latest.current;migration.current={...migration.current,likes:[...(migration.current?.likes||[]),...o.liked.map(id=>o.library[id]||{id})],taste:mergeMigrationTaste(migration.current?.taste,o.tasteProfile),library:o.library,playlists:o.playlists.length?o.playlists:migration.current?.playlists||[]}}
       const data=await adapter.hydrate(user,migration.current)
       if(!mounted.current || ticket!==epoch.current)return
@@ -27,22 +37,41 @@ export function useCloudBackend(options) {
       applied.current=user.id
       latest.current.onHydrate(user,data)
       setReadyId(user.id)
-    })().catch(error=>{if(mounted.current)latest.current.showToast('Cloud sign-in could not load your library: '+error.message);throw error}).finally(()=>{pending.current=null})
+    })().catch(error=>{if(mounted.current && ticket===epoch.current)latest.current.showToast('Cloud sign-in could not load your library: '+error.message);throw error}).finally(()=>{pending.current=null})
     return pending.current
   }
   useEffect(()=>{
     mounted.current=true
     if(!configured)return
-    let subscription
+    let subscription, timer, disposed = false, observed = false
     getSupabaseClient().then(async client=>{
-      if(!mounted.current)return
+      if(disposed)return
       adapterRef.current=createCloudAdapter(client)
-      const auth=client.auth.onAuthStateChange((event,session)=>{setTimeout(()=>{if(mounted.current)accept(session).then(()=>{if(event==='PASSWORD_RECOVERY')latest.current.onPasswordRecovery?.()}).catch(()=>{})},0)})
+      const auth=client.auth.onAuthStateChange((event,session)=>{
+        if (disposed) return
+        observed = true
+        clearTimeout(timer)
+        timer = setTimeout(async () => {
+          if (disposed) return
+          try {
+            await accept(session)
+            if (!disposed && event === 'PASSWORD_RECOVERY' && applied.current === session?.user?.id) latest.current.onPasswordRecovery?.()
+          } catch { /* accept reports active-account failures */ }
+        }, 0)
+      })
       subscription=auth.data?.subscription
-      const result=await client.auth.getSession();if(result.error)throw result.error
+      const result=await client.auth.getSession()
+      if (disposed || observed) return
+      if(result.error)throw result.error
       await accept(result.data?.session)
-    }).catch(error=>{if(mounted.current)latest.current.showToast('Cloud connection unavailable: '+error.message)})
-    return ()=>{mounted.current=false;subscription?.unsubscribe()}
+    }).catch(error=>{if(!disposed)latest.current.showToast('Cloud connection unavailable: '+error.message)})
+    return ()=>{
+      disposed = true
+      mounted.current = false
+      epoch.current++
+      clearTimeout(timer)
+      subscription?.unsubscribe()
+    }
   },[configured])
   const saveQueue=useRef(Promise.resolve()), saveTimer=useRef(null), saveVersion=useRef(0)
   const [retry,setRetry]=useState(0)

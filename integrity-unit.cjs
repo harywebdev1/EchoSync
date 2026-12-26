@@ -507,6 +507,74 @@ const artistPayload = {
       for (const [ms, tone] of [[0, 'good'], [299, 'good'], [300, 'fair'], [1000, 'fair'], [1001, 'poor'], [4200, 'poor']]) assert.equal(room.getDriftTone(ms), tone)
     })
 
+    await check('cloud hydration ignores sign-out races and detached auth listeners', async () => {
+      const effects = [], hydrated = [], observers = []
+      let resolveHydration, detached = 0
+      const client = { auth:{
+        onAuthStateChange(fn) {
+          observers.push(fn)
+          return {data:{subscription:{unsubscribe(){ detached++ }}}}
+        },
+        getSession: async () => ({data:{session:null}}),
+      }}
+      const adapter = {
+        authenticate: async (_, id) => ({session:{user:{id}}}),
+        hydrate: () => new Promise(resolve => { resolveHydration = resolve }),
+      }
+      const scope = vm.createContext({
+        useState:value=>[value,()=>{}], useRef:current=>({current}), useEffect:fn=>effects.push(fn),
+        getSupabaseClient:async()=>client, isSupabaseConfigured:()=>true,
+        createCloudAdapter:()=>adapter, cloudFingerprint:JSON.stringify, setTimeout, clearTimeout,
+      })
+      vm.runInContext(read('src/hooks/useCloudBackend.js').replace(/^import .*\n/gm, '').replaceAll('export ', ''),scope)
+      const cloud = scope.useCloudBackend({currentUser:{cloud:true}, clearLocalIdentity(){}, showToast:assert.fail,
+        onHydrate:user=>hydrated.push(user.id)})
+      const flush = () => new Promise(resolve=>setImmediate(resolve))
+      effects[0]()()
+      const cleanup = effects[0]()
+      await flush()
+      assert.equal(observers.length, 1)
+      const first = cloud.auth('login','first')
+      await flush()
+      const second = cloud.auth('login','second')
+      await flush()
+      observers[0]('SIGNED_OUT',null)
+      await new Promise(resolve=>setTimeout(resolve,5))
+      resolveHydration({profile:{}})
+      await Promise.all([first,second])
+      assert.deepEqual(hydrated,[])
+      const last = cloud.auth('login','last')
+      await flush()
+      resolveHydration({profile:{}})
+      await last
+      assert.deepEqual(hydrated,['last'])
+      cleanup()
+      assert.equal(detached,1)
+    })
+
+    await check('network monitor serializes probes and releases both intervals on teardown', async () => {
+      const intervals = new Set(), probes = []
+      let closed = false
+      const scope = vm.createContext({
+        window:{}, document:{visibilityState:'visible'}, navigator:{}, performance, AbortController,
+        setTimeout, clearTimeout, apiUrl:path=>path, setLiveTelemetry(){},
+        setInterval:fn=>{intervals.add(fn);return fn}, clearInterval:fn=>intervals.delete(fn),
+        BroadcastChannel:class { close(){closed=true} },
+        fetch:(_, {signal})=>new Promise((resolve,reject)=>{
+          probes.push(signal)
+          signal.addEventListener('abort',()=>reject(Error('cancelled')))
+        }),
+      })
+      vm.runInContext(read('src/services/networkMonitor.js').replace(/^import .*\n/gm, '').replaceAll('export ', ''), scope)
+      const stop = scope.startNetworkMonitor()
+      assert.equal(intervals.size,2)
+      await scope.pingProxy()
+      assert.equal(probes.length,1)
+      stop()
+      assert.ok(closed && probes[0].aborted)
+      assert.equal(intervals.size,0)
+    })
+
     await check('quota retry preserves all user data, returns failure, and calls the injected notifier', () => {
       let calls = 0, permanent = false
       const failures = []

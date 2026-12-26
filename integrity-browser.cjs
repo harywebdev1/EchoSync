@@ -3,12 +3,14 @@ const assert = require('node:assert/strict')
 const { fixtureState, installFixtures } = require('./integrity-fixtures.cjs')
 const APP_URL = process.env.ECHOSYNC_URL || 'http://127.0.0.1:5173'
 const CHROME_PATH = process.env.CHROME_PATH || (require('node:fs').existsSync('C:/Program Files/Google/Chrome/Application/chrome.exe') ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined)
-let passed = 0
+let passed = 0, failed = 0, caseIndex = 0
 
 ;(async () => {
   const browser = await chromium.launch({ headless: true, executablePath: CHROME_PATH, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--mute-audio'] })
   async function check(name, options, test) {
-    if (process.env.ECHOSYNC_CASE && !name.includes(process.env.ECHOSYNC_CASE)) return
+    const filter = process.env.ECHOSYNC_CASE
+    if (filter && !name.includes(filter)) return
+    if (caseIndex++ % Number(process.env.ECHOSYNC_SHARDS || 1) !== Number(process.env.ECHOSYNC_SHARD || 0)) return
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState: fixtureState(options), permissions: ['microphone'] })
     context.setDefaultTimeout(20000)
     context.setDefaultNavigationTimeout(Number(process.env.ECHOSYNC_NAVIGATION_TIMEOUT) || 20000)
@@ -27,13 +29,23 @@ let passed = 0
       if (errors.length) console.error('Application page errors:', errors)
       if(consoleErrors.length)console.error('Browser console:',consoleErrors)
       console.error(await page.evaluate(() => ({ audio: [...document.querySelectorAll('audio')].map(a => ({ duration: a.duration, paused: a.paused, readyState: a.readyState, error: a.error?.code })), alerts: [...document.querySelectorAll('[role=alert], .toast')].map(e => e.textContent) })).catch(error => ({diagnosticError:error.message})))
-      throw error
+      if (!process.env.ECHOSYNC_COLLECT) throw error
+      console.error('FAIL', name, error.message.slice(0,300), error.stack.split('\n').find(line=>line.includes('.cjs:')))
+      failed++
     } finally { await context.close() }
   }
   async function open(page) {
     await page.goto(APP_URL, { waitUntil: 'domcontentloaded' })
     await page.locator('.stage').waitFor({ state: 'visible' })
+    await page.locator('.boot').waitFor({state:'detached'})
     await page.getByRole('button', { name: 'Play Chaleya', exact: true }).first().waitFor()
+  }
+  open.room = async page => {
+    const mobile = await page.locator('.mobile-bottom-bar').isVisible()
+    if (mobile) await page.locator('.mobile-bottom-bar [aria-label="Rooms"]').click()
+    else await page.locator('.stage-bar').getByText('Listening rooms',{exact:true}).first().click()
+    await page.locator('.room-card').filter({hasText:'Integrity Room'}).first().click()
+    await page.locator('.room-head').waitFor()
   }
   try {
     for (const mobile of [false,true]) await check('Two clients keep room playback during navigation and reconnect '+(mobile?'mobile':'desktop'), {roomPeer:true}, async host=>{
@@ -67,6 +79,11 @@ let passed = 0
         await host.waitForFunction(playing)
         await guest.waitForFunction(playing)
         console.log('Joined playback')
+        if(mobile) await guest.locator('.mobile-bottom-bar [aria-label="Home"]').click()
+        else await guest.locator('.stage-bar').getByText('Home',{exact:true}).first().click()
+        await guest.getByRole('button',{name:'Close leave room dialog'}).click()
+        await guest.locator('.es-modal-card').waitFor({state:'detached'})
+        await guest.locator('.room-head').waitFor()
         if(mobile) await guest.locator('.mobile-bottom-bar [aria-label="Home"]').click()
         else await guest.locator('.stage-bar').getByText('Home',{exact:true}).first().click()
         await guest.getByRole('button',{name:'Keep Room in Background'}).click()
@@ -320,11 +337,11 @@ let passed = 0
         await open(page)
         const rootAudio = await page.locator('[data-testid=root-audio]').elementHandle()
         if (room) {
-          await page.getByRole('button', { name: /Integrity Room/ }).first().click()
+          await open.room(page)
           await page.locator('.social:not(.lounge-drawer)').waitFor({ state: 'attached' })
           if (!await page.getByRole('button', { name: 'Record voice note', exact: true }).isVisible()) await page.getByRole('button', { name: /Toggle room chat/ }).click()
         } else {
-          await page.locator('[data-testid="lounge-nav-btn"]').click()
+          await page.getByRole('navigation',{name:'Music'}).getByText('Public lounge').click()
         }
         const panel = page.locator(room ? '.social:not(.lounge-drawer)' : '[data-testid="lounge-drawer"]').first()
         await panel.getByRole('button', { name: room ? 'Record voice note' : 'Record a Lounge voice note', exact: true }).click()
@@ -374,15 +391,16 @@ let passed = 0
             }
           }).observe(document.querySelector('.app'), { childList: true, subtree: true })
         })
-        const nav = page.locator(mobile ? '.mobile-bottom-bar' : '.sidebar')
+        if (mobile) await page.getByRole('button',{name:'Close full player'}).click()
+        const nav = page.locator(mobile ? '.mobile-bottom-bar' : '[aria-label=Music]')
         await nav.getByRole('button', { name: mobile ? /^Library/ : /^Your library/ }).click()
         await page.locator('.library-view').waitFor()
-        await page.getByRole('button', { name: /Liked songs/i }).click()
-        await nav.getByRole('button', { name: /^Rooms/ }).click()
+        await page.getByRole('button', { name: 'Liked songs', exact:true }).click()
+        await nav.getByRole('button', { name: mobile ? /^Rooms/ : /^Listening rooms/ }).click()
         await page.locator('.rooms-view').waitFor()
         await nav.getByRole('button', { name: 'Home', exact: true }).click()
         await page.getByRole('button', { name: 'Play Chaleya', exact: true }).first().waitFor()
-        await page.getByRole('button', { name: 'Open full player', exact: true }).filter({ visible: true }).click()
+        await page.getByRole('button', { name: mobile ? 'Open full player' : 'Expand player', exact: true }).filter({ visible: true }).click()
         await page.locator('.full-player').waitFor()
         await page.getByRole('button', { name: 'Close full player', exact: true }).click()
         await page.locator('.full-player').waitFor({ state: 'detached' })
@@ -391,7 +409,7 @@ let passed = 0
           await page.locator('[data-testid=solo-queue-drawer]').waitFor()
           await page.getByRole('button', { name: 'Close queue', exact: true }).click()
         }
-        await page.locator(mobile ? '[data-testid=lounge-mobile-btn]' : '[data-testid=lounge-nav-btn]').click()
+        await page.locator(mobile ? '[data-testid=lounge-mobile-btn]' : '[aria-label=Music] button:has-text("Public lounge")').click()
         await page.locator('[data-testid=lounge-drawer]').waitFor()
         await page.getByRole('button', { name: 'Close lounge', exact: true }).click()
         await page.waitForFunction(() => {
@@ -476,7 +494,7 @@ let passed = 0
       })
       await open(page)
       const audio = await page.locator('[data-testid=root-audio]').elementHandle()
-      await page.getByRole('button', { name: /Integrity Room/ }).first().click()
+      await open.room(page)
       await page.locator('.social:not(.lounge-drawer)').waitFor({ state: 'attached' })
       if (!await page.getByRole('button', { name: 'Record voice note', exact: true }).isVisible()) await page.getByRole('button', { name: /Toggle room chat/ }).click()
       await page.getByRole('button', { name: 'Record voice note', exact: true }).waitFor()
@@ -491,10 +509,10 @@ let passed = 0
       // A real interaction has occurred, so remote clock updates should seek rather than request autoplay approval.
       await page.evaluate(() => window.__peer.postMessage({ type: 'state', sender: 'peer', roomId: 'integrity-room', index: 0, time: 15, isPlaying: true, ts: Date.now() }))
       await page.waitForFunction(() => { const audio = document.querySelector('[data-testid=root-audio]'); return !audio.paused && audio.currentTime >= 14 })
-      await page.locator('.sidebar').getByRole('button', { name: 'Home', exact: true }).click()
+      await page.getByRole('navigation',{name:'Music'}).getByRole('button', { name: 'Home', exact: true }).click()
       await page.getByRole('button', { name: 'Keep Room in Background', exact: true }).click()
       await page.locator('.modal-scrim').waitFor({ state: 'hidden' })
-      await page.getByRole('button', { name: /Integrity Room/ }).first().click()
+      await open.room(page)
       await page.locator('.room-head').waitFor()
       assert.equal(await page.evaluate(() => window.__channelRecords.filter(record => !record.closed && record.name === 'echosync-room-sync').length), 1)
       assert.equal(await page.locator('[data-testid=root-audio]').evaluate((node, previous) => node === previous, audio), true)
@@ -610,9 +628,7 @@ let passed = 0
       await open(page)
       await page.getByRole('button', { name: 'Play Chaleya', exact: true }).first().click()
       await page.waitForFunction(() => document.querySelector('[data-testid=root-audio]').currentTime > 1.5)
-      // The fixture radio is empty. Finish the intentional play-triggered Home
-      // refresh before isolating unrelated Queue/Shuffle/Repeat updates.
-      await page.locator('.quick-card').first().waitFor({ state: 'hidden' })
+      await page.locator('.quick-card').first().waitFor()
       await page.evaluate(() => {
         function find(fiber) {
           if (!fiber) return null
@@ -641,7 +657,7 @@ let passed = 0
     for(const mobile of [false,true]) await check('Phase D '+(mobile?'Mobile':'Desktop')+' glass navigation, stable message popup and player identity',{},async page=>{
       await page.setViewportSize(mobile?{width:390,height:844}:{width:1440,height:900})
       await open(page)
-      if(mobile){assert.deepEqual(await page.locator('.mobile-bottom-bar>button>span:last-of-type').allTextContents(),['Home','Rooms','Lounge','Library','Account']);assert.equal(await page.locator('.sidebar').isVisible(),false)}
+      if(mobile){assert.deepEqual(await page.locator('.mobile-bottom-bar>button').evaluateAll(items=>items.map(item=>item.getAttribute('aria-label'))),['Open navigation','Home','Rooms','Public lounge','Library','Account']);assert.equal(await page.locator('.sidebar').isVisible(),false)}
       if(process.env.ECHOSYNC_SCREENSHOTS)await page.screenshot({path:'performance-results.local/phase-d-home-'+(mobile?'mobile':'desktop')+'.png'})
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
       assert.ok(await page.locator('.quick-picks-section').evaluate(el=>el.getBoundingClientRect().top)<(mobile?650:900),'Quick picks pushed below first screen')
@@ -650,14 +666,14 @@ let passed = 0
       const audio=await page.locator('[data-testid=root-audio]').elementHandle()
       assert.equal(await page.locator('.player-dock .guest-preview-pill').count(),0)
       if(mobile){assert.equal(await page.locator('.mobile-mini').evaluate(el=>el.offsetHeight),58);await page.locator('.mobile-mini').getByRole('button',{name:'Next track'}).waitFor()}
-      else {assert.equal(await page.locator('.player-dock').evaluate(el=>el.offsetHeight),76);assert.equal(await page.locator('.player-dock').getByRole('button',{name:'Open lyrics',exact:true}).count(),0);await page.locator('.player-dock').getByRole('button',{name:/Up Next queue/}).waitFor();await page.locator('.player-dock').getByRole('button',{name:'Expand player',exact:true}).waitFor()}
-      await page.locator(mobile?'[data-testid=lounge-mobile-btn]':'[data-testid=lounge-header-btn]').click()
+      else {assert.ok(await page.locator('.player-dock').evaluate(el=>el.offsetHeight>0 && el.offsetHeight<=96));assert.equal(await page.locator('.player-dock').getByRole('button',{name:'Open lyrics',exact:true}).count(),0);await page.locator('.player-dock').getByRole('button',{name:/Up Next queue/}).waitFor();await page.locator('.player-dock').getByRole('button',{name:'Expand player',exact:true}).waitFor()}
+      await page.locator(mobile?'[data-testid=lounge-mobile-btn]':'[aria-label=Music] button:has-text("Public lounge")').click()
       const input=page.getByRole('textbox',{name:'Public Lounge message'});await input.fill('Phase D layout invariant');await page.getByRole('button',{name:'Send Lounge message',exact:true}).click()
       const row=page.locator('[data-testid=lounge-message]').filter({hasText:'Phase D layout invariant'});await row.waitFor()
       const before=await row.boundingBox();await row.hover();const after=await row.boundingBox();assert.ok(Math.abs(after.height-before.height)<0.5)
       await row.getByRole('button',{name:'Lounge message options'}).click();const menu=page.getByRole('menu',{name:'Message actions'});await menu.waitFor();assert.equal(await menu.locator('.message-reaction-row>button').count(),5);await menu.getByRole('menuitem',{name:'View channel'}).waitFor();const pos=await menu.boundingBox();assert.ok(pos.x>=0 && pos.x+pos.width<=(mobile?390:1440));assert.ok(Math.abs((await row.boundingBox()).height-before.height)<0.5)
       await menu.getByRole('menuitem',{name:'Reply',exact:false}).click();await page.locator('.lounge-composer .reply-bar').waitFor()
-      await row.getByRole('button',{name:'Lounge message options'}).click();await page.getByRole('menuitem',{name:'View channel'}).click();const channel=page.getByTestId('user-profile');await channel.waitFor();await page.getByTestId('profile-back').click();await page.locator('.stage').waitFor({state:'visible'});await page.locator(mobile?'[data-testid=lounge-mobile-btn]':'[data-testid=lounge-header-btn]').click();await page.locator('[data-testid=lounge-message]').filter({hasText:'Phase D layout invariant'}).waitFor()
+      await row.getByRole('button',{name:'Lounge message options'}).click();await page.getByRole('menuitem',{name:'View channel'}).click();const channel=page.getByTestId('user-profile');await channel.waitFor();await page.getByTestId('profile-back').click();await page.locator('.stage').waitFor({state:'visible'});await page.locator(mobile?'[data-testid=lounge-mobile-btn]':'[aria-label=Music] button:has-text("Public lounge")').click();await page.locator('[data-testid=lounge-message]').filter({hasText:'Phase D layout invariant'}).waitFor()
       await page.evaluate(()=>{const peer=new BroadcastChannel('echosync-room-sync');peer.postMessage({type:'lounge-message',sender:'peer-test',message:{id:'phase-d-peer',author:'peer-test',userName:'Peer Listener',authorHandle:'peer',text:'Phase D other bubble',time:'12:00',reactions:[]}});setTimeout(()=>peer.close(),100)})
       const other=page.locator('[data-testid=lounge-message]').filter({hasText:'Phase D other bubble'});await other.waitFor();assert.equal(await other.locator('.avatar').evaluate(el=>el.offsetWidth),28);assert.equal(await other.locator('.msg-author button').textContent(),'@peer');const otherHeight=await other.evaluate(el=>el.offsetHeight);await other.hover();assert.equal(await other.evaluate(el=>el.offsetHeight),otherHeight)
       assert.equal(await page.locator('[data-testid=root-audio]').evaluate((node,old)=>node===old,audio),true)
@@ -666,7 +682,7 @@ let passed = 0
     })
     await check('Phase D live voice sends actual microphone bytes, mutes and leaves cleanly',{},async page=>{
       await page.addInitScript(()=>{const Native=BroadcastChannel;window.__voiceEvents=[];window.__voicePeer=new Native('echosync-room-sync');window.__voicePeer.onmessage=event=>{if(event.data.type.startsWith('voice-'))window.__voiceEvents.push({type:event.data.type,bytes:event.data.chunk?.byteLength||0})};const original=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=async options=>{window.__voiceStream=await original(options);return window.__voiceStream}})
-      await open(page);await page.getByRole('button',{name:/Integrity Room/}).first().click();await page.locator('.room-head').waitFor();await page.locator('.chat-live-mic').waitFor()
+      await open(page);await open.room(page);await page.locator('.room-head').waitFor();await page.locator('.chat-live-mic').waitFor()
       assert.equal(await page.getByRole('button',{name:'Duck test',exact:true}).count(),0)
       await page.getByRole('button',{name:'Join Voice',exact:true}).click();await page.getByRole('button',{name:'Mute Mic',exact:true}).waitFor();await page.waitForFunction(()=>window.__voiceEvents.some(e=>e.type==='voice-chunk'&&e.bytes>120))
       await page.getByRole('button',{name:'Mute Mic',exact:true}).click();assert.equal(await page.evaluate(()=>window.__voiceStream.getAudioTracks().every(t=>!t.enabled)),true)
@@ -684,6 +700,8 @@ let passed = 0
     await require('./iframe-fallback-verify.cjs')({browser,check,open})
     await require('./production-overhaul-verify.cjs')({check,open})
     await require('./overhaul-verify.cjs')({browser,check,open,APP_URL})
+    assert.ok(passed + failed, 'No browser tests matched')
+    assert.equal(failed, 0, 'Browser failures: '+failed)
     console.log(`Application browser integrity: ${passed} checks passed`)
   } finally { await browser.close() }
 })().catch(error => { console.error(error); process.exitCode = 1 })

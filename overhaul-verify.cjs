@@ -106,7 +106,6 @@ module.exports = async function verifyOverhaul({ browser, check, open, APP_URL }
         const root = await page.getByTestId('root-audio').elementHandle()
         assert.ok(await page.locator('.dock-copy .artist-links').evaluate((el) => el.scrollHeight <= 24))
         if (width <= 768) {
-          await page.locator('.mobile-mini [aria-label="Open full player"]').click()
           await page.locator('.full-player').waitFor()
           assert.ok(
             await page.locator('.full-player').evaluate((el) => el.getBoundingClientRect().height <= innerHeight)
@@ -130,7 +129,7 @@ module.exports = async function verifyOverhaul({ browser, check, open, APP_URL }
         await page.getByTestId('home-v2').waitFor()
         if (width <= 768)
           await page.locator('.mobile-bottom-bar').getByRole('button', { name: 'Account', exact: true }).click()
-        else await page.locator('.sidebar .profile').click()
+        else await page.getByRole('navigation',{name:'Music'}).getByRole('button',{name:'Account',exact:true}).click()
         await page.getByTestId('user-profile').waitFor()
         assert.match(page.url(), /\/@integrity/)
         await geometry(page, '.channel-song-row')
@@ -159,10 +158,7 @@ module.exports = async function verifyOverhaul({ browser, check, open, APP_URL }
           await page.locator('.mobile-bottom-bar').getByRole('button', { name: 'Rooms', exact: true }).click()
           await page.locator('.room-card').filter({ hasText: 'Integrity Room' }).click()
         } else
-          await page
-            .getByRole('button', { name: /Integrity Room/ })
-            .first()
-            .click()
+          await open.room(page)
         await page.locator('.room-head').waitFor()
         await geometry(page, '.room-queue .queue-row')
         assert.equal(await page.getByTestId('root-audio').evaluate((el, old) => el === old, root), true)
@@ -235,10 +231,7 @@ module.exports = async function verifyOverhaul({ browser, check, open, APP_URL }
           })
         })
         await open(p)
-        await p
-          .getByRole('button', { name: /Integrity Room/ })
-          .first()
-          .click()
+        await open.room(p)
         await p.locator('.room-head').waitFor()
       }
       await admin.locator('.player-dock .dock-play').click()

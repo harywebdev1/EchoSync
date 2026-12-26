@@ -114,8 +114,10 @@ export function useRoomSync({
   }
   useEffect(() => () => {
     clearTimeout(nudgeTimerRef.current)
+    clearTimeout(typingClearRef.current)
     if (audioRef.current) audioRef.current.playbackRate = 1
   }, [activeRoomId])
+  useEffect(() => { setTyping({}) }, [activeRoomId])
   function broadcastRoom(room) {
     if (!room) return
     const previous = roomsRef.current.find(item => item.id === room.id)
@@ -696,6 +698,7 @@ export function useRoomSync({
           setTyping((previous) => ({ ...previous, [data.roomId]: data.userId }))
           typingClearRef.current = setTimeout(() => {
             setTyping((previous) => {
+              if (previous[data.roomId] !== data.userId) return previous
               const next = { ...previous }
               delete next[data.roomId]
               return next
@@ -703,6 +706,7 @@ export function useRoomSync({
           }, 2400)
         } else {
           setTyping((previous) => {
+            if (previous[data.roomId] !== data.userId) return previous
             const next = { ...previous }
             delete next[data.roomId]
             return next

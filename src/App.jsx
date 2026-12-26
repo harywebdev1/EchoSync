@@ -2,7 +2,7 @@ import {LazyMotion,MotionConfig} from 'framer-motion'
 import {StageScroll} from './components/shell/StageScroll'
 import { useDocumentTitle } from './hooks/useDocumentTitle.js'
 import { makeLazySurface } from './components/shell/LazySurface.jsx'
-import { useRef, useCallback, useState, useEffect } from 'react'
+import { useRef, useCallback, useState, useEffect, useLayoutEffect } from 'react'
 import { useEchoSyncController } from './hooks/useEchoSyncController.js'
 import { SocialContext } from './components/social/SocialContext.jsx'
 import { ArtworkContext } from './components/Cover'
@@ -109,7 +109,7 @@ export default function App() {
     previewCard,
     setPreviewCard,
     replayGuestPreview,
-    leavePrompt,
+    leavePrompt, dismissLeavePrompt,
     requestLeaveRoom,
     confirmLeaveRoom, keepRoomInBackground,
     navigateView,
@@ -142,10 +142,7 @@ export default function App() {
     activeRoom,
     activePlaylistId,
     recent,
-    dailyFeed,
-    dailyStatus,
     tasteProfile,
-    refreshDailyFeed,
     playSoloTrack,
     playPlaylist,
     toggleLike,
@@ -355,6 +352,19 @@ export default function App() {
     return result
   }
   const playSelection = presentTrack(playSoloTrack)
+  // Keep the catalog memoized without capturing old queue or room commands.
+  const actions = {
+    onNavigate: navigateView, onBrowse: openSearchExperience, onQueue: queueSoloTrack,
+    onStartRadio: presentTrack(startTasteRadio), onPlayTrack: playSelection,
+    onOpenArtist: openArtistProfile, onPrefetch: prefetchTrack, onPlayPlaylist: playPlaylist,
+    onLike: toggleLike, onCreatePlaylist: createPlaylist, onOpenPlaylist: openPlaylist,
+    onCreateRoom: requestCreateRoom, onJoinCode: requestJoinCode,
+  }
+  const latestHome = useRef(actions)
+  useLayoutEffect(() => { latestHome.current = actions })
+  const [homeActions] = useState(() => Object.fromEntries(
+    Object.keys(actions).map(key => [key, (...args) => latestHome.current[key](...args)])
+  ))
   const openFullPlayer = useCallback(() => setFullPlayer(true), [setFullPlayer])
   const toggleMute = useCallback(() => setMuted(value => !value), [setMuted])
   const closeQueue = useCallback(() => setQueueOpen(false), [setQueueOpen])
@@ -487,28 +497,14 @@ export default function App() {
                 )}
 
                 {view === 'home' && (
-                <HomeView onNavigate={navigateView} onBrowse={openSearchExperience} dynamicCatalogTracks={dynamicCatalogTracks} onQueue={queueSoloTrack} onStartRadio={presentTrack(startTasteRadio)}
+                <HomeView {...homeActions}
+                  dynamicCatalogTracks={dynamicCatalogTracks}
                   currentUser={currentUser}
                   library={library}
                   liked={likedSet}
                   recentIds={recent}
                   playlists={playlists}
-                  dailyFeed={dailyFeed}
-                  dailyStatus={dailyStatus}
                   tasteProfile={tasteProfile}
-                  onRefreshDaily={refreshDailyFeed}
-                  roomCount={rooms.length}
-                  onPlayTrack={playSelection}
-                  onOpenArtist={openArtistProfile}
-                  onPrefetch={prefetchTrack}
-                  onPlayPlaylist={playPlaylist}
-                  onLike={toggleLike}
-                  onAddToPlaylist={requestAddToPlaylist}
-                  onSearch={openSearchExperience}
-                  onCreatePlaylist={createPlaylist}
-                  onOpenPlaylist={openPlaylist}
-                  onCreateRoom={requestCreateRoom}
-                  onJoinCode={requestJoinCode}
                 />
               )}
 
@@ -869,12 +865,12 @@ export default function App() {
           />
         )}
 
-        {leavePrompt && activeRoom && (
+        {leavePrompt && activeRoom && leavePrompt.roomId === activeRoom.id && (
           <LeaveRoomModal
             prompt={leavePrompt}
             room={activeRoom}
             members={memberIndex}
-            onClose={() => setLeavePrompt(null)}
+            onClose={dismissLeavePrompt}
             onAssignLeave={confirmLeaveRoom}
             onKeepBackground={keepRoomInBackground}
           />
