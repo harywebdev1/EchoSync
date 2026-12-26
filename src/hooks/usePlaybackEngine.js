@@ -1158,7 +1158,11 @@ export function usePlaybackEngine({
       const next=!isPlayingRef.current
       userToggleLockUntilRef.current=Date.now()+350
       isPlayingRef.current=next;frameState.current.playing=next;setIsPlaying(next)
-      if(roomPlaybackActive){setRoomClock({isPlaying:next});announce({isPlaying:next,time:roomClockTime()})}
+      if(roomPlaybackActive){
+        const time=roomClockTime()
+        setRoomClock({time,isPlaying:next})
+        announce({isPlaying:next,time})
+      }
       if(!next){audioRef.current?.pause();youtubeRef.current?.pauseVideo();return}
       failedSelectionRef.current=null;failedTrackIdsRef.current.delete(track.id)
       const candidateId=track.id

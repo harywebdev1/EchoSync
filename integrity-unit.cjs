@@ -570,6 +570,38 @@ const artistPayload = {
       assert.ok(reads <= 14, 'line matching must remain logarithmic')
     })
 
+    await check('cloud reconnect restores a paused clock and ignores delayed responses after switching rooms',async()=>{
+      const {createRealtimeTransport}=await import('./src/cloud/realtimeTransport.js')
+      const pending=[],errors=[],states=[]
+      const client={
+        auth:{onAuthStateChange:()=>({}),getSession:async()=>({data:{session:{user:{id:'listener'}}}})},
+        rpc:async()=>({data:null}),
+        channel:()=>({on(){},subscribe(){}}),removeChannel(){},
+        from:()=>({select:()=>({eq:(_,roomId)=>({maybeSingle:()=>new Promise(resolve=>pending.push({roomId,resolve}))})})})
+      }
+      const transport=createRealtimeTransport({getClient:async()=>client,configured:true,Broadcast:null,onError:e=>errors.push(e)})
+      transport.onmessage=({data})=>{if(data.type==='state')states.push(data)}
+      const settle=()=>new Promise(resolve=>setImmediate(resolve))
+      const row={data:{playback_clock:{time:32,isPlaying:false,ts:1234,stateVersion:12}}}
+      try {
+        await settle()
+        await transport.setContext({roomId:'first',userId:'listener'})
+        const outdated=transport.refreshClock('first')
+        await settle()
+        await transport.setContext({roomId:'second',userId:'listener'})
+        pending.shift().resolve(row)
+        await outdated
+        assert.equal(states.length,0)
+        const current=transport.refreshClock('second')
+        await settle()
+        assert.equal(pending[0].roomId,'second')
+        pending.shift().resolve(row)
+        await current
+        assert.deepEqual(states.map(s=>[s.roomId,s.time,s.isPlaying]),[['second',32,false]])
+        assert.deepEqual(errors,[])
+      } finally {transport.close()}
+    })
+
     await check('room wall clock, drift units and inclusive 1000ms boundary', () => {
       const clock = { roomId: 'room', time: 10, updatedAt: 1000, isPlaying: true }
       assert.equal(room.getLiveRoomPosition(clock, 2500), 11.5)

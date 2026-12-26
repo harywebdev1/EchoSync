@@ -36,6 +36,74 @@ let passed = 0
     await page.getByRole('button', { name: 'Play Chaleya', exact: true }).first().waitFor()
   }
   try {
+    for (const mobile of [false,true]) await check('Two clients keep room playback during navigation and reconnect '+(mobile?'mobile':'desktop'), {roomPeer:true}, async host=>{
+      const guestContext=await browser.newContext({storageState:fixtureState({roomPeer:true,activeUser:'peer'}),viewport:mobile?{width:390,height:844}:{width:1440,height:900}})
+      try {
+        await installFixtures(guestContext)
+        const guest=await guestContext.newPage()
+        let offline=false
+        for(const [page,peer] of [[host,guest],[guest,host]]) {
+          page.setDefaultTimeout(6500)
+          await page.exposeFunction('relay',async data=>{
+            if(!offline && !peer.isClosed()) await peer.evaluate(d=>window.syncChannel?.dispatchEvent(new MessageEvent('message',{data:d})),data).catch(()=>{})
+          })
+          await page.addInitScript(()=>{
+            window.BroadcastChannel=class extends BroadcastChannel {
+              constructor(name){super(name);if(name==='echosync-room-sync')window.syncChannel=this}
+              postMessage(data){if(this===window.syncChannel)void window.relay(data)}
+            }
+          })
+        }
+        for(const page of [host,guest]){
+          await open(page)
+          if (mobile && page===guest) await page.locator('.mobile-bottom-bar [aria-label="Rooms"]').click()
+          else await page.locator('.stage-bar').getByText('Listening rooms',{exact:true}).first().click()
+          await page.locator('.room-card').filter({hasText:'Integrity Room'}).first().click()
+          await page.locator('.room-head').waitFor()
+        }
+        const transport=host.locator('.dock-play:visible').first()
+        if(await host.evaluate(()=>document.querySelector('[data-testid=root-audio]').paused)) await transport.click()
+        const playing=()=>!document.querySelector('[data-testid=root-audio]').paused && document.querySelector('[data-testid=root-audio]').currentTime>.2
+        await host.waitForFunction(playing)
+        await guest.waitForFunction(playing)
+        console.log('Joined playback')
+        if(mobile) await guest.locator('.mobile-bottom-bar [aria-label="Home"]').click()
+        else await guest.locator('.stage-bar').getByText('Home',{exact:true}).first().click()
+        await guest.getByRole('button',{name:'Keep Room in Background'}).click()
+        await guest.locator('.home-view').waitFor()
+        const seek=host.getByLabel('Seek playback',{exact:true}).first()
+        await seek.focus()
+        await seek.evaluate(input=>{
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'32')
+          input.dispatchEvent(new Event('change',{bubbles:true}))
+          input.dispatchEvent(new Event('input',{bubbles:true}))
+        })
+        await host.waitForFunction(()=>document.querySelector('audio').currentTime>=30)
+        await guest.waitForFunction(()=>document.querySelector('audio').currentTime>=30)
+        console.log('Seek synchronized')
+        await transport.click()
+        await guest.waitForFunction(()=>document.querySelector('[data-testid=root-audio]').paused)
+        await transport.click()
+        await guest.waitForFunction(playing)
+        console.log('Resumed on Home')
+        offline=true
+        await transport.click()
+        await host.waitForFunction(()=>document.querySelector('[data-testid=root-audio]').paused)
+        await host.waitForTimeout(350)
+        offline=false
+        await guest.evaluate(()=>window.dispatchEvent(new Event('online')))
+        await guest.waitForFunction(()=>document.querySelector('[data-testid=root-audio]').paused)
+        console.log('Recovered missed pause')
+        const positions=await Promise.all([host,guest].map(page=>page.evaluate(()=>document.querySelector('audio').currentTime)))
+        assert.ok(Math.abs(positions[0]-positions[1])<.25,JSON.stringify(positions))
+        await guest.evaluate(()=>window.syncChannel.dispatchEvent(new MessageEvent('message',{data:{
+          type:'state',command:'PLAY',sender:'late',roomId:'integrity-room',index:0,
+          isPlaying:true,stateVersion:1,ts:1,time:0,lastActorId:'integrity'
+        }})))
+        await guest.waitForTimeout(300)
+        assert.ok(await guest.evaluate(()=>document.querySelector('audio').paused))
+      } finally {await guestContext.close()}
+    })
     await check('Surface transitions and profile layouts', {multiArtist:true}, async page=>{
       page.setDefaultTimeout(4500)
       await page.addInitScript(()=>localStorage.setItem('echosync_playlists_v1',JSON.stringify({integrity:[{id:'mix-1',name:'Long playlist title for overflow checking',trackIds:['chaleya','excuses'],visibility:'private'}]})))

@@ -106,8 +106,9 @@ export function useRoomSync({
   function acceptCommand(data) {
     const roomId = data.roomId || data.room?.id
     const previous = lastAppliedVersionRef.current[roomId]
-    if (previous && compareCommands(data, previous) < 0) return false
-    if (data.heartbeat && (Date.now() < (localActionGraceUntilRef.current[roomId] || 0) || (previous && commandStamp(data).actor !== commandStamp(previous).actor))) return false
+    const order = previous ? compareCommands(data, previous) : 1
+    if (order < 0 || (order === 0 && Number(data.ts) < Number(previous.ts))) return false
+    if (data.heartbeat && order === 0 && (Date.now() < (localActionGraceUntilRef.current[roomId] || 0) || (previous && commandStamp(data).actor !== commandStamp(previous).actor))) return false
     lastAppliedVersionRef.current[roomId] = data
     return true
   }
@@ -126,7 +127,7 @@ export function useRoomSync({
     channelRef.current?.postMessage({ type: roleChanged ? 'ROLE_UPDATE' : 'room-updated', command: roleChanged ? 'ROLE_CHANGE' : 'QUEUE_UPDATE', sender: tabIdRef.current, roomId: room.id, room: next, ...stamp })
   }
 
-  function requestRoomSync(roomId) {
+  function requestRoomSync(roomId, { reconnect = false } = {}) {
     if (!roomId || activeRoomRef.current !== roomId) return
     channelRef.current?.postMessage({
       type: 'join-sync-request',
@@ -134,6 +135,10 @@ export function useRoomSync({
       sender: tabIdRef.current,
       ts: Date.now(),
     })
+    if (reconnect) {
+      channelRef.current?.refreshClock?.(roomId)
+      return
+    }
     const stored = loadRoomStateSnapshot()
     if (stored?.roomId === roomId && stored.ts && Date.now() - stored.ts < 15000) {
       applyRemoteState(stored)
@@ -340,7 +345,8 @@ export function useRoomSync({
     if (index !== currentIndexRef.current) {
       setCurrentByRoom((previous) => ({ ...previous, [data.roomId]: index }))
     }
-    if (viewRef.current !== 'room' || sleepPausedRef.current) return
+    // Room playback stays active while browsing Home, Library and profiles.
+    if (sleepPausedRef.current) return
     const indexChanged = index !== currentIndexRef.current
     if (indexChanged) {
       updatePlaybackProgress(0)
@@ -363,12 +369,13 @@ export function useRoomSync({
     const correction = driftCorrection(getPlaybackTime(), target, { loaded: previousTrackId !== (roomQueue[index] || data.trackId), explicit: !data.heartbeat && (data.command === 'SEEK' || data.type === 'FORCE_RESYNC') })
     clearTimeout(nudgeTimerRef.current)
     if (audioRef.current) audioRef.current.playbackRate = 1
-    if (correction.seek || (drift > 1 && (youtubeRef.current?.active || !nextPlaying))) {
+    // Paused audio cannot converge with a rate adjustment.
+    if (correction.seek || (!nextPlaying && drift > 0.12) || (drift > 1 && youtubeRef.current?.active)) {
       pendingSeekRef.current = target
       setSeekSignal((value) => value + 1)
     } else if (nextPlaying && audioRef.current && !youtubeRef.current?.active) {
       audioRef.current.playbackRate = correction.rate
-      if (correction.rate !== 1) nudgeTimerRef.current = setTimeout(() => { if (audioRef.current) audioRef.current.playbackRate = 1 }, 1500)
+      if (correction.rate !== 1) nudgeTimerRef.current = setTimeout(() => { if (audioRef.current) audioRef.current.playbackRate = 1 }, 4500)
     }
     setIsPlaying(nextPlaying)
     if (nextPlaying) setJoinPill(null)
@@ -385,12 +392,24 @@ export function useRoomSync({
     }
     sample()
     const timer = setInterval(sample, 1500)
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') sample()
+    let lastRequest = 0
+    const reconnect = () => {
+      if (activeRoomRef.current !== activeRoomId || sleepPausedRef.current) return
+      sample()
+      if (Date.now() - lastRequest < 1000) return
+      lastRequest = Date.now()
+      requestRoomSync(activeRoomId, { reconnect: true })
     }
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') reconnect()
+    }
+    window.addEventListener('online', reconnect)
+    window.addEventListener('pageshow', reconnect)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       clearInterval(timer)
+      window.removeEventListener('online', reconnect)
+      window.removeEventListener('pageshow', reconnect)
       document.removeEventListener('visibilitychange', onVisibility)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -718,7 +737,7 @@ export function useRoomSync({
       // Passive controllers never replace the authoritative clock with local audio.
       const clock = roomClockRef.current
       if (!clock.isPlaying) return
-      if (roomControlRef.current && clock.lastActorId === currentUserRef.current?.id && Date.now() - lastHeartbeatRef.current >= 10000) {
+      if (roomControlRef.current && clock.lastActorId === currentUserRef.current?.id && Date.now() - lastHeartbeatRef.current >= 5000) {
         lastHeartbeatRef.current = Date.now()
         announce({ heartbeat: true })
       }

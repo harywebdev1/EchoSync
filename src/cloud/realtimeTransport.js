@@ -10,7 +10,7 @@ export function createRealtimeTransport({ channelName='echosync-room-sync', Broa
   let closed=false, client, adapter, authSubscription, serial=Promise.resolve(), prioritySerial=Promise.resolve(), context={}, channels=new Map(), generation=0
   const presenceByTopic=new Map(), tracked=new Map(), connected=new Set()
   const seen=new Set(), callbacks=new Set(), pendingMessages=new Set(), pendingRooms=new Set()
-  const result={onmessage:null,postMessage,close,setContext,subscribe(fn){callbacks.add(fn);return ()=>callbacks.delete(fn)},flush:()=>Promise.all([serial,prioritySerial])}
+  const result={onmessage:null,postMessage,close,setContext,refreshClock,subscribe(fn){callbacks.add(fn);return ()=>callbacks.delete(fn)},flush:()=>Promise.all([serial,prioritySerial])}
   function receive(data) {
     if(closed||!data)return
     if(data._eventId){if(seen.has(data._eventId))return;seen.add(data._eventId);if(seen.size>2000)seen.delete(seen.values().next().value)}
@@ -38,6 +38,21 @@ export function createRealtimeTransport({ channelName='echosync-room-sync', Broa
     if(roomId)commandVersions.set(roomId,Math.max(commandVersions.get(roomId)||0,Number(data.stateVersion)||0))
     if(!configured || data.type!=='ROLE_UPDATE')local?.postMessage(data)
     if(configured) { const publish=async()=>{await ready;if(!client)return; const session=await client.auth.getSession();if(session.error)throw session.error;if(!session.data?.session){if(!['channel-profile','member-telemetry'].includes(data.type))throw new Error('Sign in to sync with the cloud');return} if(owner && session.data.session.user.id!==owner)throw new Error('Account changed before sync; action was not sent');await adapter.publish(data,getContext().library||{});if(data.message?.id)pendingMessages.delete(data.message.id);if(data.type==='room-added')pendingRooms.delete(data.room?.id)};if(priority)prioritySerial=prioritySerial.then(publish).then(()=>{if(data.type==='ROLE_UPDATE')local?.postMessage(data)}).catch(fail);else enqueue(publish)}
+  }
+  // Paused rooms do not emit heartbeats. Recover the last persisted command
+  // even if the host disconnected while this listener was offline.
+  async function refreshClock(roomId) {
+    if (!configured || !roomId || context.roomId !== roomId) return
+    const ticket = generation
+    try {
+      await ready
+      if (!client || closed || ticket !== generation) return
+      const {data,error} = await client.from('rooms').select('playback_clock').eq('id',roomId).maybeSingle()
+      if (error) throw error
+      const clock = data?.playback_clock
+      if (!clock?.ts || closed || ticket !== generation || context.roomId !== roomId) return
+      receive({...clock,type:'state',roomId,sender:'cloud-db',_eventId:undefined,heartbeat:false})
+    } catch (error) { if (!closed) fail(error) }
   }
   async function refresh() {
     if(closed||!adapter)return
