@@ -1,3 +1,5 @@
+import { watchStall } from '../services/stallWatch.js'
+import { playbackFadeGain } from '../core/playbackFade.js'
 import { buildSoloPlayOrder } from '../core/soloQueue.js'
 import { waitForMediaReady } from '../services/mediaReady.js'
 import { alternateVideoIds } from '../core/playbackCandidates.js'
@@ -101,9 +103,6 @@ export function usePlaybackEngine({
     queueIdsRef,
     currentIndexRef,
     lastPauseAtRef,
-    crossfadeLockRef,
-    fadeFrameRef,
-    crossfadeGainRef,
     stallTimerRef,
     recoveryRef,
     roomQueueRef,
@@ -390,23 +389,17 @@ export function usePlaybackEngine({
     playAttemptIdRef.current += 1
     clearAdvanceCheck()
     clearStallTimer()
-    if (fadeFrameRef.current) cancelAnimationFrame(fadeFrameRef.current)
     audioRef.current?.pause()
     youtubeRef.current?.pauseVideo()
     isPlayingRef.current = false
     setIsPlaying(false)
     setBuffering(false)
     setStreamRecovering(false)
-    crossfadeLockRef.current = false
-    crossfadeGainRef.current = 1
     setCrossfadeGain(1)
   })
 
   function setSleepTimer(mode) {
     if (mode === 'end-of-track') {
-      if (fadeFrameRef.current) cancelAnimationFrame(fadeFrameRef.current)
-      crossfadeLockRef.current = false
-      crossfadeGainRef.current = 1
       setCrossfadeGain(1)
     }
     selectSleepTimer(mode)
@@ -1404,84 +1397,40 @@ export function usePlaybackEngine({
     if (candidate && total-audio.currentTime<=15) preloadCandidateAt([candidate], 0, item=>ensurePlayable(item,{preload:true}))
   }
 
+  const fadeEnabled = settings.crossfade && !inRoom && !sleepTimer.endOfTrack &&
+    repeatMode !== 'one' && queueIds.length > 0 &&
+    (currentIndex + 1 < queueIds.length || repeatMode === 'all' || radioActive.current)
+
   function maybeCrossfade(audio) {
-    if (document.hidden) return
-    if (sleepTimer.endOfTrack) return
-    if (!settings.crossfade || inRoom || crossfadeLockRef.current || !audio || !queueIds.length) return
-    if (repeatMode === 'one') return
-    if (currentIndex + 1 >= queueIds.length && repeatMode !== 'all' && !radioActive.current) return
-    const seconds = Math.max(0, Number(settings.crossfadeSeconds) || 0)
-    if (seconds < 1) return
-    const total = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : duration
-    if (!total) return
-    const remaining = total - audio.currentTime
-    if (remaining <= 0 || remaining > seconds) return
-
-    crossfadeLockRef.current = true
-    const startLevel = audio.volume
-    const startedAt = performance.now()
-    const fadeMs = Math.max(250, Math.min(remaining * 1000, seconds * 1000))
-
-    const applyLevel = (level) => {
-      const safe = Math.max(0, Math.min(1, level))
-      audio.volume = safe
-    }
-
-    const tick = (now) => {
-      const ratio = Math.min(1, (now - startedAt) / fadeMs)
-      applyLevel(startLevel * (1 - ratio))
-      if (ratio < 1) {
-        fadeFrameRef.current = requestAnimationFrame(tick)
-        return
-      }
-      fadeFrameRef.current = null
-      audio.pause()
-      setCrossfadeGain(0)
-      crossfadeGainRef.current = 0
-      Promise.resolve(nextTrack()).finally(() => {
-        setTimeout(() => {
-          setCrossfadeGain(1)
-          crossfadeGainRef.current = 1
-          crossfadeLockRef.current = false
-        }, 120)
-      })
-    }
-    if (fadeFrameRef.current) cancelAnimationFrame(fadeFrameRef.current)
-    fadeFrameRef.current = requestAnimationFrame(tick)
+    if (!fadeEnabled || document.hidden) return
+    const gain = playbackFadeGain(audio.currentTime, audio.duration, Number(settings.crossfadeSeconds))
+    if (gain !== crossfadeGain) setCrossfadeGain(gain)
   }
 
   function clearStallTimer() {
     if (stallTimerRef.current) {
-      clearTimeout(stallTimerRef.current)
+      stallTimerRef.current()
       stallTimerRef.current = null
     }
   }
 
   function handleAudioBuffering() {
     if (activeBackendRef.current !== 'audio') return
-    if (!track?.streamUrl || !isPlayingRef.current) return
+    if (!audioRef.current || !track?.streamUrl || !isPlayingRef.current) return
     // A network stalled event can arrive while buffered audio is still playing.
     if (audioRef.current?.readyState >= 3 && !audioRef.current.error) return
     setBuffering(true)
     if (stallTimerRef.current) return
     const audio = audioRef.current
-    // A slow link buffers for seconds before the first frame. Give the initial
-    // load a generous grace period and only swap sources when a stream that
-    // was already playing stops making progress.
-    const grace = audio?.currentTime > 0 ? 8000 : 15000
-    const source = audio?.src
-    const mark = Number(audio?.currentTime) || 0
-    stallTimerRef.current = setTimeout(() => {
-      stallTimerRef.current = null
-      const element = audioRef.current
-      if (!element || element !== audio || element.src !== source || element.paused || !isPlayingRef.current || activeBackendRef.current !== 'audio') return
-      const advanced = (Number(element.currentTime) || 0) > mark + 0.05
-      if (!element.error && advanced) {
-        setBuffering(false)
-        return
-      }
-      recoverCurrentStream('stalled', { fast: true, force: true })
-    }, grace)
+    const source = audio.src
+    stallTimerRef.current = watchStall(audio,
+      () => audioRef.current === audio && audio.src === source &&
+        isPlayingRef.current && activeBackendRef.current === 'audio',
+      status => {
+        stallTimerRef.current = null
+        if (status === 'playing') setBuffering(false)
+        if (status === 'stalled') recoverCurrentStream('stalled', { fast: true, force: true })
+      })
   }
 
   function handleAudioReady() {
@@ -1993,12 +1942,8 @@ export function usePlaybackEngine({
   }, [shuffleEnabled, soloQueue.length, roomPlaybackActive])
 
   useEffect(() => {
-    if (fadeFrameRef.current) cancelAnimationFrame(fadeFrameRef.current)
-    fadeFrameRef.current = null
-    crossfadeLockRef.current = false
-    crossfadeGainRef.current = 1
     setCrossfadeGain(1)
-  }, [track?.id])
+  }, [track?.id, fadeEnabled, settings.crossfadeSeconds, frameActive])
 
   useEffect(() => {
     const audio = audioRef.current
@@ -2163,10 +2108,6 @@ export function usePlaybackEngine({
   useEffect(() => {
     const stopBackgroundFade = () => {
       if (!document.hidden) return
-      if (fadeFrameRef.current) cancelAnimationFrame(fadeFrameRef.current)
-      fadeFrameRef.current = null
-      crossfadeLockRef.current = false
-      crossfadeGainRef.current = 1
       setCrossfadeGain(1)
     }
     document.addEventListener('visibilitychange', stopBackgroundFade)
@@ -2206,7 +2147,6 @@ export function usePlaybackEngine({
       playRequestRef.current.seq += 1
       clearAdvanceCheck()
       clearStallTimer()
-      if (fadeFrameRef.current) cancelAnimationFrame(fadeFrameRef.current)
       audio?.pause()
     }
   }, [])

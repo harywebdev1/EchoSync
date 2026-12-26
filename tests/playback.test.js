@@ -1,3 +1,5 @@
+import { watchStall } from '../src/services/stallWatch.js'
+import { playbackFadeGain } from '../src/core/playbackFade.js'
 import { createRemoteVoice } from '../src/services/remoteVoice.js'
 import { buildSoloPlayOrder } from '../src/core/soloQueue.js'
 import { getEventListeners } from 'node:events'
@@ -127,4 +129,36 @@ test('late voice cleanup cannot remove a restarted stream', t => {
   assert.equal(entries['r:u'], fresh)
   voice.cleanupAllRemoteVoice()
   assert.deepEqual(entries,{})
+})
+
+test('fade follows media position through stalls, seeks and natural end', () => {
+  assert.deepEqual([90, 98, 98, 98, 40, 99, 100].map(time => playbackFadeGain(time, 100, 4)),
+    [1, 0.5, 0.5, 0.5, 1, 0.25, 0])
+  assert.equal(playbackFadeGain(99, Infinity, 4), 1)
+  assert.equal(playbackFadeGain(99, NaN, 4), 1)
+  assert.equal(playbackFadeGain(99, 100, 0), 1)
+})
+
+test('a short burst followed by another stall still triggers one recovery', t => {
+  t.mock.timers.enable({apis:['setTimeout']})
+  const audio = { currentTime: 4, readyState: 2 }
+  const events = []
+  const start = () => watchStall(audio, () => true, status => events.push(status))
+  start()
+  audio.currentTime = 4.2
+  t.mock.timers.tick(8000)
+  assert.deepEqual(events, [])
+  t.mock.timers.tick(8000)
+  assert.deepEqual(events, ['stalled'])
+  const cancel = start()
+  audio.currentTime = 5
+  t.mock.timers.tick(8000)
+  cancel()
+  t.mock.timers.tick(8000)
+  assert.deepEqual(events, ['stalled'])
+  start()
+  audio.readyState = 4
+  audio.currentTime = 6
+  t.mock.timers.tick(8000)
+  assert.deepEqual(events, ['stalled', 'playing'])
 })

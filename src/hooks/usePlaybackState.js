@@ -35,9 +35,6 @@ const handleEndedRef = useRef(null)
 const hasInteractedRef = useRef(false)
 const stallTimerRef = useRef(null)
 const recoveryRef = useRef({ id: '', at: 0, active: false })
-const crossfadeGainRef = useRef(1)
-const crossfadeLockRef = useRef(false)
-const fadeFrameRef = useRef(null)
 const soloSnapshotRef = useRef({ track: null, currentTime: 0, isPlaying: false, queue: [], index: 0 })
 const soloResumeRef = useRef(null)
 const soloQueueRef = useRef([])
@@ -87,9 +84,6 @@ const playRequestRef = useRef({ seq: 0, id: '' })
     hasInteractedRef,
     stallTimerRef,
     recoveryRef,
-    crossfadeGainRef,
-    crossfadeLockRef,
-    fadeFrameRef,
     soloSnapshotRef,
     soloResumeRef,
     soloQueueRef,
