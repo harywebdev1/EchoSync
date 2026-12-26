@@ -26,12 +26,14 @@ import {
 import { playbackProgressStore, setLiveTelemetry } from '../state/playbackStore'
 import { preloadQueueWindow, preloadCandidateAt, getPreloadedTrack, evictPreloadedTrack } from '../services/preloadManager'
 import { useEffect, useRef, useState } from 'react'
-import { useMediaSession, publishMediaSessionPosition } from './useMediaSession.js'
+import { webMediaSession } from '../platform/web/mediaSession.js'
+import { useMediaSession } from './useMediaSession.js'
 
 const GUEST_PREVIEW_SECONDS = 30
 export const GUEST_PREVIEW_BANNER = 'Sign in to hear full tracks.'
 
 export function usePlaybackEngine({
+    mediaSession = webMediaSession,
   state: {
     setIsPlaying,
     setBuffering,
@@ -275,7 +277,7 @@ export function usePlaybackEngine({
         onProgress:(time,total) => {
           if (cancelled || activeBackendRef.current !== 'iframe') return
           if (guestPreviewRef.current && time >= GUEST_PREVIEW_SECONDS) { youtubeRef.current?.pauseVideo(); updatePlaybackProgress(GUEST_PREVIEW_SECONDS); openPreviewGate(); return }
-          learnListening(time); updatePlaybackProgress(time); publishMediaSessionPosition(time,total)
+          learnListening(time); updatePlaybackProgress(time); mediaSession?.position(time,total)
         },
         onEnded:() => { if (!cancelled && activeBackendRef.current === 'iframe') handleEndedRef.current?.() }, onError:fail,
         onBlocked:() => { if (!cancelled && activeBackendRef.current === 'iframe') { resumeOnVisibleRef.current=isPlayingRef.current;setIsPlaying(false);isPlayingRef.current=false;setBuffering(false);setStreamRecovering(false) } },
@@ -1873,7 +1875,7 @@ export function usePlaybackEngine({
               openPreviewGate()
               return
             }
-            publishMediaSessionPosition(time, audio.duration, audio.playbackRate)
+            mediaSession?.position(time, audio.duration, audio.playbackRate)
             if (Number.isFinite(audio.duration) && audio.duration > 0 && audio.buffered.length) {
               const end = audio.buffered.end(audio.buffered.length - 1)
               setLiveTelemetry({ bufferedPct: Math.min(100, Math.round((end / audio.duration) * 100)) })
@@ -2140,6 +2142,7 @@ export function usePlaybackEngine({
   }, [])
   // Read native position only after the source/seek effects above have applied.
   useMediaSession({
+    session: mediaSession,
     track, isPlaying, duration, canControl,
     commands: {
       play: () => { if (!isPlayingRef.current) return togglePlay() },

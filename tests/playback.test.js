@@ -1,3 +1,4 @@
+import { createWebMediaSession } from '../src/platform/web/mediaSession.js'
 import { sharedLookup } from '../src/services/sharedLookup.js'
 import { watchStall } from '../src/services/stallWatch.js'
 import { playbackFadeGain } from '../src/core/playbackFade.js'
@@ -195,4 +196,35 @@ test('slow lookup survives one deadline and releases the last waiter', async t =
   assert.equal(pool.size, 0)
   await assert.rejects(sharedLookup(pool, 'bad', 100, async () => { throw Error('offline') }))
   assert.equal(pool.size, 0)
+})
+
+test('partial OS control support and stale callbacks cannot disrupt playback', () => {
+  assert.equal(createWebMediaSession(null), null)
+  const actions = new Map()
+  let calls = 0
+  const host = {
+    setActionHandler(name, fn) {
+      if (name === 'seekto' || (!fn && name === 'play')) throw Error('unsupported')
+      actions.set(name, fn)
+    },
+    setPositionState(value) { this.position = value },
+  }
+  const session = createWebMediaSession(host, class {
+    constructor(data) {
+      if (data.artwork?.length) throw Error('bad cover')
+      Object.assign(this, data)
+    }
+  })
+  const stop = session.bind({ play: () => calls++, seekto() {}, pause() {} })
+  actions.get('play')()
+  stop()
+  actions.get('play')()
+  assert.equal(calls, 1)
+  assert.equal(actions.get('pause'), null)
+  session.metadata({ title: 'Test', cover: 'invalid' })
+  assert.equal(host.metadata.title, 'Test')
+  session.position(120, 90, 0)
+  assert.deepEqual(host.position, {duration:90, position:90, playbackRate:1})
+  session.position()
+  assert.equal(host.position, undefined)
 })
