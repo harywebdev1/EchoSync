@@ -365,7 +365,7 @@ export function SettingsModal({
                 <p>Resolved streams, lyrics, translations, and listening history live on this device.</p>
               </div>
               <div className="cache-grid">
-                <div><HardDrive /><strong>{cacheInfo.size}</strong><span>Total cache size</span></div>
+                <div><HardDrive /><strong>{cacheInfo.size}</strong><span>Estimated local data</span></div>
                 <div><AudioLines /><strong>{cacheInfo.streams}</strong><span>Cached streams</span></div>
                 <div><Clock3 /><strong>{cacheInfo.history}</strong><span>Listening history</span></div>
               </div>

@@ -148,6 +148,14 @@ let passed = 0
           const board = page.locator('.mix-board').first()
           await board.waitFor()
           const bounds = await board.boundingBox()
+          const artwork = await board.locator('.spotlight').first().evaluate(async card => {
+            const image = new Image()
+            image.src = getComputedStyle(card, '::before').backgroundImage.split('"')[1]
+            await image.decode()
+            return [image.naturalWidth, image.naturalHeight, performance.getEntriesByName(image.src)[0]?.encodedBodySize]
+          })
+          assert.deepEqual(artwork.slice(0,2), [808,712])
+          assert.ok(artwork[2] > 0 && artwork[2] < 80000, 'spotlight asset budget: '+artwork[2])
           const boot = page.locator('.boot')
           await boot.waitFor()
           assert.ok(await page.locator('#root').evaluate(node=>node.inert))
@@ -179,7 +187,7 @@ let passed = 0
       await page.locator('.quick-card').first().waitFor()
       await page.locator('.home-mix-card').first().waitFor()
       await page.evaluate(() => document.fonts.ready)
-      const sizes = [[1920,1080],[1366,768],[1440,900],[1280,720],[1024,650],[961,600],[820,1024],[844,390],[667,375],[568,320],[430,932],[390,844],[360,640],[320,568]]
+      const sizes = [[767,900],[768,900],[769,900],[959,900],[960,900],[1050,900],[1051,900],[1052,900],[1920,1080],[1366,768],[1440,900],[1280,720],[1024,650],[961,600],[820,1024],[844,390],[667,375],[568,320],[430,932],[390,844],[360,640],[320,568]]
       async function resize(width,height) {
         await page.setViewportSize({width,height})
         await page.waitForFunction((wide) => {

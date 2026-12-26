@@ -2895,6 +2895,7 @@ export function useEchoSyncController() {
   })
 
   const cacheInfo = useMemo(() => {
+    if (!settingsOpen) return null
     let bytes = 0
     const keys = [
       STREAM_CACHE_KEY,
@@ -2916,13 +2917,9 @@ export function useEchoSyncController() {
       }
     })
     const streams = readStorage(STREAM_CACHE_KEY, {})
-    const libraryCache = readStorage(LIBRARY_CACHE_KEY, {})
-    const translations = readStorage(TRANSLATION_CACHE_KEY, {})
     return {
       size: formatBytes(bytes),
-      streams: Object.keys(streams.streams || {}).length,
-      library: Object.keys(libraryCache || {}).length,
-      translations: Object.keys(translations || {}).length,
+      streams: Object.keys(streams?.streams || {}).length,
       history: Math.max(0, recent.length),
     }
   }, [cacheRevision, settingsOpen, recent.length])

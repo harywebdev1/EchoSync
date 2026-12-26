@@ -1,9 +1,9 @@
+import { waitForMediaReady } from '../services/mediaReady.js'
 import { alternateVideoIds } from '../core/playbackCandidates.js'
 import { useSleepTimer } from './useSleepTimer.js'
 import {
   clearResolvedStream,
   evictLibraryEntry,
-  RESUME_RELOAD_TIMEOUT,
   RESUME_ADVANCE_TIMEOUT,
   seededShuffle,
   SOLO_ROOM_ID,
@@ -474,27 +474,6 @@ export function usePlaybackEngine({
       clearTimeout(advanceCheckRef.current)
       advanceCheckRef.current = null
     }
-  }
-
-  function waitForMediaReady(audio, timeout = RESUME_RELOAD_TIMEOUT) {
-    return new Promise((resolve) => {
-      let settled = false
-      const finish = (ready) => {
-        if (settled) return
-        settled = true
-        clearTimeout(timer)
-        audio.removeEventListener('loadedmetadata', onReady)
-        audio.removeEventListener('canplay', onReady)
-        audio.removeEventListener('error', onError)
-        resolve(ready)
-      }
-      const onReady = () => finish(true)
-      const onError = () => finish(false)
-      const timer = setTimeout(() => finish(false), timeout)
-      audio.addEventListener('loadedmetadata', onReady, { once: true })
-      audio.addEventListener('canplay', onReady, { once: true })
-      audio.addEventListener('error', onError, { once: true })
-    })
   }
 
   async function retryDirectUrl(audio, sourceUrl, resumeTime, attemptId) {
@@ -2257,7 +2236,6 @@ export function usePlaybackEngine({
     sleepTimer, setSleepTimer,
     safeAudioPlay,
     clearAdvanceCheck,
-    waitForMediaReady,
     retryDirectUrl,
     scheduleAdvanceCheck,
     getPlaybackTime,

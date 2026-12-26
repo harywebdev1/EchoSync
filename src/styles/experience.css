@@ -349,10 +349,9 @@
   padding: 0;
 }
 .spotlight:before {
-  background: url("../assets/portrait-reference.jpg") 83.9% 31.6% / 396% 365% no-repeat;
+  background: url("../assets/spotlight.webp") center / 100% 100% no-repeat;
   bottom: auto;
   height: 100%;
-  background-size: 396% 365%;
 }
 .spotlight .panel-action,
 .spot-list button {

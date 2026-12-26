@@ -49,3 +49,9 @@ Run desktop keyboard and mobile touch checks for search, room, chat, profile, se
 - Review overlapping 768, 960 and 1051px rules across mobile-responsive.css, interaction.css, layout.css and playback-layout.css. Test one pixel either side of each breakpoint before consolidating shared spacing and layout rules.
 
 Release only after build, strict lint and unused-code checks, integrity tests, browser regressions, staging recovery and physical phone checks pass. Record skipped cases explicitly. Keep cloud changes independently reversible and verify backup recovery before modifying persistent data.
+
+### Phase 5 release checkpoint
+
+- Replaced the 1,956,171-byte reference with its visible 51,982-byte WebP crop. Local dist fell from 3,684,604 to 1,780,318 bytes. Decoded pixels fell from 8.32 million to 575,296. SSIM against the source crop was 0.9955. Chrome startup tests now enforce the dimensions and an 80 KB encoded resource budget.
+- Deferred storage estimates to open settings. Extracted the media readiness timeout into src/services/mediaReady.js with listener cleanup tests. No persistent data changes.
+- Chrome fixtures covered 22 viewport sizes, mobile history, startup and reduced motion. No physical-device, staging recovery or live multi-device verification in this pass. Further controller splitting and CSS consolidation remain open.

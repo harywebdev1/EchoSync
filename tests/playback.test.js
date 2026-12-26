@@ -1,3 +1,5 @@
+import { getEventListeners } from 'node:events'
+import { waitForMediaReady } from '../src/services/mediaReady.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createYouTubeBridge } from '../src/services/youtubePlayer.js'
@@ -72,4 +74,18 @@ test('natural ending advances once', async t=>{
   events.onStateChange({data:0})
   events.onStateChange({data:0})
   assert.deepEqual(calls,['ended'])
+})
+
+test('media retry releases all listeners on success, failure and timeout', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const audio = new EventTarget()
+  for (const event of ['loadedmetadata', 'canplay', 'error', 'timeout']) {
+    const result = waitForMediaReady(audio)
+    if (event === 'timeout') t.mock.timers.tick(1500)
+    else audio.dispatchEvent(new Event(event))
+    assert.equal(await result, event === 'loadedmetadata' || event === 'canplay')
+    for (const type of ['loadedmetadata', 'canplay', 'error']) {
+      assert.equal(getEventListeners(audio, type).length, 0)
+    }
+  }
 })
