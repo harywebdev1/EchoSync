@@ -491,7 +491,7 @@ const artistPayload = {
     await check('RTT 100→160→120 gives jitter 0→60→40; drift remains 0/140/1800/4200', async () => {
       let now = 0, latency = 100, snapshot = {}
       const probes = []
-      const scope = vm.createContext({ window: {}, document: { visibilityState: 'visible' }, navigator: {}, performance: { now: () => now }, AbortController, setTimeout, clearTimeout,
+      const scope = vm.createContext({ apiUrl: (await import('./src/platform/api.js')).apiUrl, window: {}, document: { visibilityState: 'visible' }, navigator: {}, performance: { now: () => now }, AbortController, setTimeout, clearTimeout,
         fetch: async (url, options) => { probes.push({ url, method: options.method }); now += latency; return { ok: true } }, setLiveTelemetry: patch => { snapshot = { ...snapshot, ...patch } }, liveTelemetryStore: { get: () => snapshot } })
       vm.runInContext(read('src/services/networkMonitor.js').replace(/^import .*\n/gm, '').replaceAll('export ', ''), scope)
       for (const [rtt, jitter] of [[100, 0], [160, 60], [120, 40]]) { latency = rtt; await scope.pingProxy(); assert.equal(snapshot.jitterMs, jitter) }

@@ -1,3 +1,4 @@
+import { apiUrl, proxyMedia } from '../platform/api.js'
 import { memo, createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { AudioLines } from 'lucide-react'
 import { initials, resolveTrackArtwork, trackArtworkSources } from '../lib/media'
@@ -10,12 +11,12 @@ export const Cover = memo(function Cover({ track, size = 'cover-size-sm', classN
   const signature = JSON.stringify(trackArtworkSources(track))
   const sources = useMemo(() => {
     const originals = JSON.parse(signature)
-    return [...originals, ...originals.filter(url => /^https:\/\//.test(url)).map(url => `/api/media?url=${encodeURIComponent(url)}`)]
+    return [...new Set([...originals.map(apiUrl), ...originals.filter(url => /^https:\/\//.test(url)).map(proxyMedia)])]
   }, [signature])
   const key = `${track?.id}:${signature}`
   const [attempt, setAttempt] = useState({ key, index: 0, fallback: null })
   const state = attempt.key === key ? attempt : { key, index: 0, fallback: null }
-  const imageSrc = sources[state.index] || state.fallback
+  const imageSrc = sources[state.index] || apiUrl(state.fallback)
   const attempted = useRef('')
   useEffect(() => {
     if (imageSrc || !track?.id || attempted.current === key || typeof artwork.fallback !== 'function') return

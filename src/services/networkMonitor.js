@@ -1,3 +1,4 @@
+import { apiUrl } from '../platform/api.js'
 import { setLiveTelemetry } from '../state/playbackStore'
 
 const PING_INTERVAL_MS = 2000
@@ -60,7 +61,7 @@ async function pingProxy() {
   const timeout = setTimeout(() => controller.abort(), 4000)
   const startedAt = performance.now()
   try {
-    const response = await fetch(`/api/media?_ping=${Date.now()}`, {
+    const response = await fetch(apiUrl(`/api/media?_ping=${Date.now()}`), {
       method: 'OPTIONS',
       cache: 'no-store',
       signal: controller.signal,

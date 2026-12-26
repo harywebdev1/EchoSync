@@ -1,3 +1,5 @@
+import { createYoutubeAudioHandler } from '../server/youtubeAudio.js'
+import { createApiResolver, proxyMedia } from '../src/platform/api.js'
 import { createWebMediaSession } from '../src/platform/web/mediaSession.js'
 import { sharedLookup } from '../src/services/sharedLookup.js'
 import { watchStall } from '../src/services/stallWatch.js'
@@ -227,4 +229,26 @@ test('partial OS control support and stale callbacks cannot disrupt playback', (
   assert.deepEqual(host.position, {duration:90, position:90, playbackRate:1})
   session.position()
   assert.equal(host.position, undefined)
+})
+
+test('packaged API routes preserve media queries and leave external resources untouched', () => {
+  const native = createApiResolver('https://api.example.test/')
+  const path = proxyMedia('https://cdn.example.test/file?a=1&b=2')
+  assert.equal(createApiResolver()(path), path)
+  assert.equal(native(path), 'https://api.example.test/api/media?url=https%3A%2F%2Fcdn.example.test%2Ffile%3Fa%3D1%26b%3D2')
+  assert.equal(native(native(path)), native(path))
+  for (const resource of ['blob:x', '/assets/test.webp', 'https://example.test/api/x']) assert.equal(native(resource), resource)
+  for (const bad of ['http://example.test', 'https://a:b@example.test', 'https://example.test/path', 'https://example.test?q=1']) assert.throws(() => createApiResolver(bad))
+})
+
+test('packaged audio lookup preflight only accepts configured origins', async () => {
+  const handler = createYoutubeAudioHandler({origins:'https://localhost, null, *'})
+  for (const origin of ['https://localhost','https://localhost.example.test','null','*']) {
+    const headers = {}
+    const res = {setHeader(key,value) { headers[key] = value }, end() {}}
+    await handler({method:'OPTIONS',headers:{origin}}, res)
+    const allowed = origin === 'https://localhost'
+    assert.equal(res.statusCode, allowed ? 204 : 405)
+    assert.equal(headers['Access-Control-Allow-Origin'], allowed ? origin : undefined)
+  }
 })

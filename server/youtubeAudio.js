@@ -69,8 +69,20 @@ export async function extractYouTubeAudio(videoId, {clientFactory=youtubeClient,
   return task
 }
 
-export function createYoutubeAudioHandler({ resolve = extractYouTubeAudio, timeoutMs = 3500 } = {}) {
+export function createYoutubeAudioHandler({ resolve = extractYouTubeAudio, timeoutMs = 3500, origins = process.env.NATIVE_APP_ORIGINS || '' } = {}) {
+  const allowed = new Set(origins.split(',').map(value => value.trim()).filter(value => value && value !== 'null' && value !== '*'))
   return async function youtubeAudioHandler(req, res) {
+    const origin = req.headers?.origin
+    if (allowed.has(origin)) {
+      res.setHeader('Vary', 'Origin')
+      res.setHeader('Access-Control-Allow-Origin', origin)
+      res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS')
+      if (req.method === 'OPTIONS') {
+        res.statusCode = 204
+        res.end()
+        return
+      }
+    }
     res.setHeader('Content-Type', 'application/json; charset=utf-8')
     res.setHeader('Cache-Control', 'no-store')
     const fail = (status, error) => { if (!res.destroyed) { res.statusCode = status; res.end(JSON.stringify({ error })) } }

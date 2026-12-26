@@ -1,3 +1,4 @@
+import { apiUrl, proxyMedia } from '../platform/api.js'
 import { sharedLookup } from '../services/sharedLookup.js'
 import { isFreshLoungeMessage } from '../core/loungeExpiry.js'
 import { isCloudVoiceUrl, isSupabaseConfigured } from './supabaseClient.js'
@@ -129,10 +130,7 @@ function trimBoundedSet(set, limit = MAX_SESSION_IDS) {
 }
 
 
-function mediaProxyUrl(url) {
-  if (!url || url.startsWith('/api/')) return url
-  return `/api/media?url=${encodeURIComponent(url)}`
-}
+const mediaProxyUrl = proxyMedia
 
 const AVATAR_PRESETS = [
   { id: 'rose', av1: '#eda272', av2: '#a14e58' },
@@ -572,6 +570,7 @@ function safeText(value, fallback = '') {
 function safeMediaUrl(value) {
   const text = safeText(value)
   if (!/^(https?:\/\/|blob:|\/api\/media\?)/i.test(text)) return null
+  if (text.startsWith('/api/')) return apiUrl(text)
   return text.replace(/^http:\/\//i, 'https://')
 }
 
@@ -680,8 +679,8 @@ function paletteFromTrack(track) {
 function artworkImageSource(cover) {
   const normalized = normalizeArtworkUrl(cover)
   if (!normalized) return null
-  if (normalized.startsWith('data:') || normalized.startsWith('blob:') || normalized.startsWith('/')) return normalized
-  return `/api/media?url=${encodeURIComponent(normalized)}`
+  if (normalized.startsWith('data:') || normalized.startsWith('blob:') || normalized.startsWith('/')) return apiUrl(normalized)
+  return proxyMedia(normalized)
 }
 
 function loadArtworkCanvasSource(source) {
@@ -1304,7 +1303,7 @@ async function fetchJson(url, options = {}) {
   externalSignal?.addEventListener('abort',abortExternal,{once:true})
   const timer = setTimeout(() => controller.abort(), timeout)
   try {
-    const response = await fetch(url, { ...rest, credentials: 'omit', signal: controller.signal })
+    const response = await fetch(apiUrl(url), { ...rest, credentials: 'omit', signal: controller.signal })
     if (!response.ok) {
       if (!url.startsWith('/api/') && (response.status === 401 || response.status === 403)) deadMirrors.add(mirrorKey)
       const error = new Error(`Request failed (${response.status})`)
