@@ -406,6 +406,21 @@ let passed = 0
         }), { sameNode: true, connected: true, sameSource: true, paused: false, removals: 0, interruptions: [] })
       })
     }
+    await check('Rapid track selection keeps the last choice playing', {}, async page => {
+      await open(page)
+      await page.locator('.boot').waitFor({state:'detached'})
+      const play = name => page.getByRole('button', {name:'Play '+name, exact:true}).first().click()
+      await play('Chaleya')
+      await play('Kesariya')
+      const start = Date.now()
+      await page.waitForFunction(() => {
+        const audio = document.querySelector('[data-testid=root-audio]')
+        return document.title.includes('Kesariya') && !audio.paused && audio.currentTime > 0.1
+      })
+      console.log('Fixture playback after second click', Date.now()-start, 'ms')
+      await page.waitForFunction(()=>document.querySelector('[data-testid=root-audio]').currentTime > 5)
+      assert.ok((await page.title()).includes('Kesariya'))
+    })
     await check('Media Session actions use current playback commands and retain the root audio node', {}, async page => {
       await page.addInitScript(() => {
         window.__mediaActions = {}

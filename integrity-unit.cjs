@@ -370,6 +370,7 @@ const artistPayload = {
       const requests = []
       const cache = new Map()
       const scope = vm.createContext({
+        sharedLookup: (await import('./src/services/sharedLookup.js')).sharedLookup,
         encodeURIComponent,
         safeText: (value, fallback = '') => (typeof value === 'string' ? value.trim() || fallback : fallback),
         mediaProxyUrl: url => url && !url.startsWith('/api/') ? `/api/media?url=${encodeURIComponent(url)}` : url,

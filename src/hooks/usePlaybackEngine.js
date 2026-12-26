@@ -14,9 +14,7 @@ import {
   isFullLengthTrack,
   isPreviewTrack,
   saveLibraryEntry,
-  withTimeout,
   resolveFullTrack,
-  resolveByMetadata,
   resolveVideoId,
   fetchYtSearch,
   fetchYtAlternatives,
@@ -199,7 +197,7 @@ export function usePlaybackEngine({
     if(alternateCacheRef.current.has(key))return alternateCacheRef.current.get(key)
     let matches=await fetchYtAlternatives(candidate).catch(()=>[])
     const verified=matches.length>0
-    if(!matches.length)matches=await withTimeout(fetchYtSearch(candidate.title+' '+candidate.artist+' audio',20,{fresh:true}),4000,'Alternate lookup').catch(()=>[])
+    if(!matches.length)matches=await fetchYtSearch(candidate.title+' '+candidate.artist+' audio',20,{fresh:true,timeout:4000}).catch(()=>[])
     const result={matches,verified}
     if(matches.length){alternateCacheRef.current.set(key,result);if(alternateCacheRef.current.size>32)alternateCacheRef.current.delete(alternateCacheRef.current.keys().next().value)}
     return result
@@ -307,7 +305,7 @@ export function usePlaybackEngine({
   async function iframeCandidate(candidate, resumeTime = 0, publish = true, preferAtv = false) {
     if (!isFullLengthTrack(candidate)) return null
     const known = candidate.youtubeVideoId || candidate.videoId || (String(candidate.id).startsWith('yt-') ? candidate.id.slice(3) : '')
-    let videoId = /^[A-Za-z0-9_-]{11}$/.test(known) ? known : await withTimeout(resolveVideoId(candidate),3500,'Video lookup timed out').catch(() => '')
+    let videoId = /^[A-Za-z0-9_-]{11}$/.test(known) ? known : await resolveVideoId(candidate,3500).catch(() => '')
     if(preferAtv || blockedVideoIdsRef.current.has(videoId)){
       const {matches}=await recordingAlternatives(candidate)
       const ids=alternateVideoIds({...candidate,altVideoIds:[]},matches,blockedVideoIdsRef.current,5)
@@ -918,24 +916,14 @@ export function usePlaybackEngine({
     }
 
     try {
-      let resolved = null
-      const nativeTask=resolveFullTrack(candidate,{forceRefresh,budget:14000})
-      try {
-        resolved = await withTimeout(
-          nativeTask,
-          options.preload ? 14000 : candidate.youtubeVideoId ? 0 : 1200,
-          'Primary stream lookup timed out',
-        )
-      } catch {
-        resolved = null
-      }
-      if (!resolved?.streamUrl && !candidate.youtubeVideoId) {
-        resolved = await withTimeout(
-          resolveByMetadata(candidate, { forceRefresh }),
-          fast ? 2600 : 9000,
-          'Fallback stream lookup timed out',
-        )
-      }
+      const resolved = await resolveFullTrack(candidate, {
+        forceRefresh,
+        budget: options.preload ? 14000 : fast ? 2600 : 3500,
+        onVideoId(id) {
+          // Keep the catalog match for fallback even if the native request times out.
+          candidate = { ...candidate, youtubeVideoId: id }
+        },
+      })
       if (!resolved?.streamUrl) {
         throw new Error('No playable source')
       }

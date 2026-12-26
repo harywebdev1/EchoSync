@@ -1,3 +1,4 @@
+import { sharedLookup } from '../services/sharedLookup.js'
 import { isFreshLoungeMessage } from '../core/loungeExpiry.js'
 import { isCloudVoiceUrl, isSupabaseConfigured } from './supabaseClient.js'
 import { createStorageAdapter } from '../core/storageAdapter.js'
@@ -772,19 +773,6 @@ async function extractArtworkPalette(cover) {
   }
 }
 
-function withTimeout(promise, ms, message = 'Request timed out') {
-  let timer
-  return Promise.race([
-    Promise.resolve(promise),
-    new Promise((_, reject) => {
-      timer = setTimeout(() => {
-        const error = new Error(message)
-        error.timeout = true
-        reject(error)
-      }, ms)
-    }),
-  ]).finally(() => clearTimeout(timer))
-}
 
 function likedTrackId(value) {
   if (typeof value === 'string') return safeText(value)
@@ -1464,7 +1452,7 @@ async function fetchYtSearch(query, limit = 40, options = {}) {
   const cached = !options.fresh && cachedSearchEntry('ytmusic', trimmed, limit)
   if (cached) return cached
   try {
-    const key = trimmed.toLowerCase() + ':' + limit
+    const key = trimmed.toLowerCase() + ':' + limit + ':' + (options.timeout || 7000)
     let task = !options.signal && ytSearchInflight.get(key)
     if (!task) {
       task = fetchYtmusic({ action:'search', q:trimmed, limit }, {timeout:options.timeout || 7000, signal:options.signal})
@@ -1561,16 +1549,15 @@ function isFullLengthTrack(track) {
 
 const youtubeAudioInflight = new Map()
 
-async function getYouTubeAudio(videoId) {
+async function getYouTubeAudio(videoId, budget = 14000) {
   const id = safeText(videoId)
   if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return null
   const cached = cachedResolvedStream(`yt:${id}`)
   if (cached?.streamUrl) return cached
-  if (youtubeAudioInflight.has(id)) return youtubeAudioInflight.get(id)
-  const task = (async () => {
+  return sharedLookup(youtubeAudioInflight, id, budget, async signal => {
     try {
-      const data = await fetchJson(`/api/youtube-audio?videoId=${encodeURIComponent(id)}`, { timeout: 14000 })
-      if (!data?.url) return null
+      const data = await fetchJson(`/api/youtube-audio?videoId=${encodeURIComponent(id)}`, { timeout: 14000, signal })
+      if (signal.aborted || !data?.url) return null
       const result = {
         streamUrl: mediaProxyUrl(data.url),
         quality: data.bitrate ? `${Math.round(Number(data.bitrate) / 1000)} kbps` : 'Audio',
@@ -1583,12 +1570,8 @@ async function getYouTubeAudio(videoId) {
       return result
     } catch {
       return null
-    } finally {
-      youtubeAudioInflight.delete(id)
     }
-  })()
-  youtubeAudioInflight.set(id, task)
-  return task
+  })
 }
 
 // Synchronous read used by the optimistic player: a hovered card resolves its
@@ -1659,13 +1642,13 @@ function rankYtCandidates(candidates, seed) {
     .sort((a, b) => b.score - a.score)
 }
 
-async function resolveVideoId(track) {
+async function resolveVideoId(track, timeout = 7000) {
   if (!track) return ''
   const known = safeText(track.youtubeVideoId || track.videoId)
   if (/^[A-Za-z0-9_-]{11}$/.test(known)) return known
   const query = `${safeText(track.searchTitle || track.title)} ${safeText(track.artist)}`.trim()
   if (!query) return ''
-  const songs = await fetchYtSearch(query, 10, { fresh: true }).catch(() => [])
+  const songs = await fetchYtSearch(query, 10, { fresh: true, timeout }).catch(() => [])
   const ranked = rankYtCandidates(songs, track)
   return (ranked[0]?.track || songs[0])?.videoId || ''
 }
@@ -1675,7 +1658,7 @@ async function directStreamFor(videoId, budget = DIRECT_STREAM_BUDGET) {
   const cached = cachedResolvedStream(`yt:${videoId}`)
   if (cached?.streamUrl) return cached
   try {
-    return await withTimeout(getYouTubeAudio(videoId), budget, 'Direct stream budget')
+    return await getYouTubeAudio(videoId, budget)
   } catch {
     return null
   }
@@ -1713,22 +1696,18 @@ async function resolveFullTrack(candidate, options = {}) {
     cacheResolvedStream(candidate.id, ready)
     return ready
   }
-  const videoId = await resolveVideoId(candidate)
+  const budget = options.budget ?? DIRECT_STREAM_BUDGET
+  const started = Date.now()
+  const videoId = await resolveVideoId(candidate, Math.min(budget, 7000))
   if (!videoId) return null
-  const streamInfo = await directStreamFor(videoId, options.budget ?? DIRECT_STREAM_BUDGET)
+  options.onVideoId?.(videoId)
+  const streamInfo = await directStreamFor(videoId, budget - (Date.now() - started))
   if (!streamInfo?.streamUrl || (Number(streamInfo.duration) > 0 && Number(streamInfo.duration) < 60)) return null
   const ready = readyYtTrack(candidate, streamInfo, videoId)
   cacheResolvedStream(candidate.id, ready)
   return ready
 }
 
-async function resolveByMetadata(candidate, options = {}) {
-  if (!candidate) return null
-  return resolveFullTrack({
-    ...candidate,
-    searchTitle: candidate.searchTitle || candidate.title,
-  }, options)
-}
 
 const resolutionPromises = new Map()
 
@@ -2195,7 +2174,6 @@ export {
   loadArtworkCanvasSource,
   paletteFromArtworkPixels,
   extractArtworkPalette,
-  withTimeout,
   likedTrackId,
   likedIdsFrom,
   mergeLikedTracks,
@@ -2250,7 +2228,6 @@ export {
   searchEverything,
   isFullLengthTrack,
   resolveFullTrack,
-  resolveByMetadata,
   resolutionPromises,
   prepareLyricsData,
   normalizeLyricData,

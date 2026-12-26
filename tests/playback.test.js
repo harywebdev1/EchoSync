@@ -1,3 +1,4 @@
+import { sharedLookup } from '../src/services/sharedLookup.js'
 import { watchStall } from '../src/services/stallWatch.js'
 import { playbackFadeGain } from '../src/core/playbackFade.js'
 import { createRemoteVoice } from '../src/services/remoteVoice.js'
@@ -161,4 +162,37 @@ test('a short burst followed by another stall still triggers one recovery', t =>
   audio.currentTime = 6
   t.mock.timers.tick(8000)
   assert.deepEqual(events, ['stalled', 'playing'])
+})
+
+test('slow lookup survives one deadline and releases the last waiter', async t => {
+  t.mock.timers.enable({apis:['setTimeout']})
+  const pool = new Map()
+  const pending = []
+  const load = signal => new Promise(resolve => pending.push({signal,resolve}))
+  const first = sharedLookup(pool, 'track', 100, load)
+  const second = sharedLookup(pool, 'track', 300, load)
+  await Promise.resolve()
+  assert.equal(pending.length, 1)
+  t.mock.timers.tick(100)
+  assert.equal(await first, null)
+  assert.equal(pending[0].signal.aborted, false)
+  pending[0].resolve('ready')
+  assert.equal(await second, 'ready')
+  assert.equal(pool.size, 0)
+  const stale = sharedLookup(pool, 'track', 100, load)
+  await Promise.resolve()
+  t.mock.timers.tick(100)
+  assert.equal(await stale, null)
+  assert.equal(pending[1].signal.aborted, true)
+  const retry = sharedLookup(pool, 'track', 300, load)
+  pending[1].resolve('late')
+  await Promise.resolve()
+  const other = sharedLookup(pool, 'other', 100, async () => 'other')
+  assert.equal(await other, 'other')
+  assert.equal(pool.size, 1)
+  pending[2].resolve('fresh')
+  assert.equal(await retry, 'fresh')
+  assert.equal(pool.size, 0)
+  await assert.rejects(sharedLookup(pool, 'bad', 100, async () => { throw Error('offline') }))
+  assert.equal(pool.size, 0)
 })
