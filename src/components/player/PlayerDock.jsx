@@ -82,6 +82,7 @@ export const PlayerDock = memo(function PlayerDock({
             className={`like-btn dock-like ${liked.includes(track?.id) ? 'liked' : ''}`}
             onClick={() => onLike(track)}
             aria-label="Like track"
+            aria-pressed={liked.includes(track?.id)}
           >
             <Heart />
           </button>

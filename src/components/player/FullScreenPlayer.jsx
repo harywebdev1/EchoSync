@@ -2,7 +2,7 @@ import {usePlayerSwipe} from './usePlayerSwipe'
 import { ArrowUp, ArrowDown, X as RemoveIcon } from 'lucide-react'
 import { fetchYtRadio, fetchYtArtist } from '../../lib/appServices.js'
 import { UniversalTrackRow } from '../ui/UniversalTrackRow.jsx'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Heart,
   Play,
@@ -141,6 +141,40 @@ export function FullScreenPlayer({
     media.addEventListener('change', sync)
     return () => media.removeEventListener('change', sync)
   }, [])
+  const playerRef = useRef(null)
+  useEffect(() => {
+    const node = playerRef.current
+    const previous = document.activeElement
+    node.querySelector('.fp-head button')?.focus({preventScroll:true})
+    return () => {
+      if (!node.isConnected && previous?.isConnected) previous.focus({preventScroll:true})
+    }
+  }, [])
+  function containFocus(event) {
+    if (event.key !== 'Tab' || !event.currentTarget.contains(event.target)) return
+    const controls = [...event.currentTarget.querySelectorAll('button,input,a[href],[tabindex]')]
+      .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length)
+    const first = controls[0], last = controls.at(-1)
+    if (event.target === (event.shiftKey ? first : last)) {
+      event.preventDefault()
+      ;(event.shiftKey ? last : first).focus()
+    }
+  }
+  function navigateQueue() {
+    setMobileTab("queue")
+    playerRef.current.querySelector("#fp-tab-queue")?.focus()
+  }
+  function navigateTabs(event) {
+    const items = [...event.currentTarget.querySelectorAll('[role=tab]')]
+    const index = items.indexOf(event.target)
+    const next = {Home:0, End:items.length-1, ArrowRight:(index+1)%items.length,
+      ArrowLeft:(index+items.length-1)%items.length}[event.key]
+    if (!Number.isInteger(next)) return
+    event.preventDefault()
+    event.stopPropagation()
+    items[next].focus()
+    items[next].click()
+  }
   const panel = wide && mobileTab === 'player' ? 'queue' : mobileTab
   const tabs = {queue:'Up Next',lyrics:'Lyrics',related:'Related'}
   const swipe=usePlayerSwipe({onNext,onPrev,up:()=>setMobileTab('queue'),down:onClose})
@@ -162,7 +196,7 @@ export function FullScreenPlayer({
     return ()=>{active=false}
   },[mobileTab,track?.videoId,track?.artist])
   return (
-    <div className="full-player">
+    <div className="full-player" ref={playerRef} role="dialog" aria-modal="true" aria-label="Now playing" onKeyDown={containFocus}>
       {track?.cover && <div className="fp-bg" style={{ backgroundImage: `url(${track.cover})` }} />}
       <div className="fp-scrim" />
       <div className="fp-inner">
@@ -175,14 +209,14 @@ export function FullScreenPlayer({
           <div className="head-spacer" />
         </header>
 
-        <div className="fp-mobile-tabs" role="tablist" aria-label="Player panels">
+        <div className="fp-mobile-tabs" role="tablist" onKeyDown={navigateTabs} aria-label="Player panels">
           {Object.entries(wide ? tabs : {player:'Player',...tabs}).map(([key,label])=>(
-            <button key={key} role="tab" aria-selected={panel===key} className={panel===key?'active':''} onClick={()=>setMobileTab(key)}>{label}</button>
+            <button key={key} role="tab" tabIndex={panel===key?0:-1} id={"fp-tab-"+key} aria-selected={panel===key} className={panel===key?'active':''} onClick={()=>setMobileTab(key)}>{label}</button>
           ))}
         </div>
 
         <div className="fp-body" data-mobile-tab={panel}>
-          <div className="fp-left">
+          <div className="fp-left" role={wide?undefined:"tabpanel"} aria-labelledby={wide?undefined:"fp-tab-player"}>
             <div className="fp-art-slot">
               <div {...swipe} className="fp-art-wrap" key={track?.id}>
                 <Cover track={track} size="" playing={isPlaying} />
@@ -231,7 +265,7 @@ export function FullScreenPlayer({
               <div className="fp-bottom-row">
                 <button
                   className="icon-btn fp-queue-btn"
-                  onClick={()=>wide ? onToggleQueue() : setMobileTab('queue')}
+                  onClick={()=>wide ? onToggleQueue() : navigateQueue()}
                   aria-label={`Up Next queue, ${queueCount} tracks`}
                   title={inRoom ? 'Room queue' : 'Playback queue'}
 

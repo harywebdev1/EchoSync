@@ -7,8 +7,7 @@ export function ModalShell({ children, onClose, size = '' }) {
   const onCloseRef = useRef(onClose)
   const previousFocusRef = useRef(
     typeof document !== 'undefined' &&
-      document.activeElement instanceof HTMLElement &&
-      !document.activeElement.closest('[role="dialog"]')
+      document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null
   )

@@ -900,7 +900,7 @@ export function useEchoSyncController() {
     const onKeyDown = (event) => {
       if (((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') || (event.key === '/' && !event.ctrlKey && !event.metaKey && !/INPUT|TEXTAREA|SELECT/.test(event.target?.tagName) && !event.target?.isContentEditable)) {
         event.preventDefault()
-        openSearchExperience()
+        if (!fullPlayer && !document.querySelector('[aria-modal="true"]')) openSearchExperience()
       }
       if (event.key === 'Escape') {
         if (searchOpen) closeSearchExperience()
