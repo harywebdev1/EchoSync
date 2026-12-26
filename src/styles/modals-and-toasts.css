@@ -429,10 +429,7 @@
     transform 0.3s var(--ease);
 }
 
-.create-room-card::after {
-  display: none;
-}
-
+.create-room-card::after,
 .create-room-card::before {
   display: none;
 }

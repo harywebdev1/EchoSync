@@ -42,10 +42,7 @@
   font-size: 12px;
 }
 
-.profile > svg {
-  color: var(--muted);
-}
-
+.profile > svg,
 .now-artist .album {
   color: var(--muted);
 }
@@ -642,10 +639,7 @@
     grid-template-columns: 31px minmax(0, 1fr) 28px;
   }
 
-  .playlist-search-row .dur {
-    display: none;
-  }
-
+  .playlist-search-row .dur,
   .playlist-global-search {
     display: none;
   }
@@ -2438,10 +2432,7 @@
   border-radius: 10px;
 }
 
-.library-row .num {
-  display: none;
-}
-
+.library-row .num,
 .library-row .album {
   display: none;
 }
@@ -2530,10 +2521,7 @@
   line-height: 1;
 }
 
-.playlist-detail-head {
-  min-width: 0;
-}
-
+.playlist-detail-head,
 .artist-name,
 .channel-name {
   min-width: 0;

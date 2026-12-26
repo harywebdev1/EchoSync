@@ -2183,17 +2183,11 @@
 }
 
 .bubble-meta,
-.chat-day span {
-  font-size: 12px;
-}
-
+.chat-day span,
 .msg-system,
 .reply-quote strong,
 .reply-quote span,
-.reply-bar strong {
-  font-size: 12px;
-}
-
+.reply-bar strong,
 .mention-option strong,
 .mention-option small {
   font-size: 12px;

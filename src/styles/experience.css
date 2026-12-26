@@ -399,9 +399,7 @@
   background-color: var(--bg);
 }
 @media (max-width: 960px) {
-  .mix-panel strong svg {
-    display: none;
-  }
+  .mix-panel strong svg,
   .together strong button {
     display: none;
   }

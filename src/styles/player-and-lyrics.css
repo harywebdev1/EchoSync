@@ -902,10 +902,7 @@
     display: none;
   }
 
-  .dock-buttons {
-    gap: 6px;
-  }
-
+  .dock-buttons,
   .dock-actions {
     gap: 6px;
   }
@@ -1206,22 +1203,13 @@
     padding: 8px 10px;
   }
 
-  .queue-right {
-    display: none;
-  }
-
-  .queue-row .queue-dur {
-    display: none;
-  }
-
+  .queue-right,
+  .queue-row .queue-dur,
   .queue-more {
     display: none;
   }
 
-  .queue-copy strong {
-    font-size: 12px;
-  }
-
+  .queue-copy strong,
   .queue-copy span {
     font-size: 12px;
   }
@@ -2992,9 +2980,7 @@ input[type="range"] {
     min-height: 58px;
     bottom: 56px;
   }
-  .skeleton-sidebar {
-    display: none;
-  }
+  .skeleton-sidebar,
   .skeleton-dock {
     display: none;
   }

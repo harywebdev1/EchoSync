@@ -465,15 +465,7 @@ html {
 .page-sub,
 .rc-sub,
 .playlist-detail-copy > p,
-.channel-empty-note {
-  display: -webkit-box;
-  max-width: 100%;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
+.channel-empty-note,
 .room-title {
   display: -webkit-box;
   max-width: 100%;

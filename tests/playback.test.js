@@ -1,3 +1,5 @@
+import { createRemoteVoice } from '../src/services/remoteVoice.js'
+import { buildSoloPlayOrder } from '../src/core/soloQueue.js'
 import { getEventListeners } from 'node:events'
 import { waitForMediaReady } from '../src/services/mediaReady.js'
 import { test } from 'node:test'
@@ -88,4 +90,41 @@ test('media retry releases all listeners on success, failure and timeout', async
       assert.equal(getEventListeners(audio, type).length, 0)
     }
   }
+})
+
+test('seeded queue keeps current track first without duplicates', () => {
+  const ids = ['a', 'b', 'c', 'b', null, 'd']
+  const order = buildSoloPlayOrder(ids, 'c', 42)
+  assert.equal(order[0], 'c')
+  assert.deepEqual(order, buildSoloPlayOrder(ids, 'c', 42))
+  assert.deepEqual(order.sort(), ['a','b','c','d'])
+})
+
+test('late voice cleanup cannot remove a restarted stream', t => {
+  t.mock.timers.enable({apis:['setTimeout']})
+  const previous = globalThis.Audio
+  t.after(() => { if (previous) globalThis.Audio = previous
+    else delete globalThis.Audio })
+  globalThis.Audio = class extends EventTarget {
+    pause() {}
+    removeAttribute() {}
+    load() {}
+  }
+  const entries = {}
+  const voice = createRemoteVoice({
+    remoteAudioQueueRef:{current:{entries}}, activeRoomRef:{current:'r'},
+    tabIdRef:{current:'local'}, remoteVoiceTimersRef:{current:{}}, setRemoteVoice() {}
+  })
+  const packet = {roomId:'r', userId:'u', sender:'remote'}
+  voice.pushRemoteAudioChunk(packet)
+  const old = entries['r:u']
+  voice.stopRemoteAudio('r','u')
+  voice.pushRemoteAudioChunk(packet)
+  const fresh = entries['r:u']
+  assert.notEqual(old, fresh)
+  old.audio.dispatchEvent(new Event('ended'))
+  t.mock.timers.tick(1500)
+  assert.equal(entries['r:u'], fresh)
+  voice.cleanupAllRemoteVoice()
+  assert.deepEqual(entries,{})
 })

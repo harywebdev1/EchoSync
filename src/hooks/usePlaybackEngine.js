@@ -1,3 +1,4 @@
+import { buildSoloPlayOrder } from '../core/soloQueue.js'
 import { waitForMediaReady } from '../services/mediaReady.js'
 import { alternateVideoIds } from '../core/playbackCandidates.js'
 import { useSleepTimer } from './useSleepTimer.js'
@@ -5,7 +6,6 @@ import {
   clearResolvedStream,
   evictLibraryEntry,
   RESUME_ADVANCE_TIMEOUT,
-  seededShuffle,
   SOLO_ROOM_ID,
   SEED_BY_ID,
   sanitizeTrack,
@@ -530,14 +530,6 @@ export function usePlaybackEngine({
     playbackProgressStore.set(safe)
   }
 
-  function buildSoloPlayOrder(ids, currentId, shuffle = false) {
-    const clean = [...new Set((ids || []).filter(Boolean))]
-    if (!shuffle) return clean
-    const hasCurrent = currentId && clean.includes(currentId)
-    const rest = hasCurrent ? clean.filter((id) => id !== currentId) : clean
-    const shuffled = seededShuffle(rest, shuffleSeedRef.current)
-    return hasCurrent ? [currentId, ...shuffled] : shuffled
-  }
 
   function commitSoloQueue(nextIds, options = {}) {
     const clean = [...new Set((nextIds || []).filter(Boolean))]
@@ -548,7 +540,7 @@ export function usePlaybackEngine({
         const known = options.order.filter((id) => clean.includes(id))
         nextOrder = [...known, ...clean.filter((id) => !known.includes(id))]
       } else if (options.shuffle) {
-        nextOrder = buildSoloPlayOrder(clean, currentId, true)
+        nextOrder = buildSoloPlayOrder(clean, currentId, shuffleSeedRef.current)
       } else {
         const previous = soloPlayOrderRef.current.filter((id) => clean.includes(id))
         nextOrder = [...previous, ...clean.filter((id) => !previous.includes(id))]
@@ -578,7 +570,7 @@ export function usePlaybackEngine({
     const currentId = track?.id
     shuffleSeedRef.current += 1
     if (nextEnabled) {
-      const order = buildSoloPlayOrder(soloQueue, currentId, true)
+      const order = buildSoloPlayOrder(soloQueue, currentId, shuffleSeedRef.current)
       setSoloPlayOrder(order)
       setSettings((previous) => ({ ...previous, shuffleEnabled: true }))
       setCurrentByRoom((previous) => ({
@@ -604,7 +596,7 @@ export function usePlaybackEngine({
     }
     const currentId = track?.id
     shuffleSeedRef.current += 1
-    const order = buildSoloPlayOrder(soloQueue, currentId, true)
+    const order = buildSoloPlayOrder(soloQueue, currentId, shuffleSeedRef.current)
     setSoloPlayOrder(order)
     if (!shuffleEnabled) setSettings((previous) => ({ ...previous, shuffleEnabled: true }))
     setCurrentByRoom((previous) => ({
@@ -2240,7 +2232,6 @@ export function usePlaybackEngine({
     scheduleAdvanceCheck,
     getPlaybackTime,
     updatePlaybackProgress,
-    buildSoloPlayOrder,
     commitSoloQueue,
     cycleRepeatMode,
     toggleShuffleMode,

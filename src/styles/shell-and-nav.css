@@ -1426,10 +1426,7 @@
 .now-foot,
 .fp-sync,
 .invite-search-row em,
-.added-tag {
-  font-size: 12px;
-}
-
+.added-tag,
 .modal-head .eyebrow {
   font-size: 12px;
 }
@@ -1505,11 +1502,7 @@
 }
 
 .icon-btn,
-.like-btn {
-  min-width: 36px;
-  min-height: 36px;
-}
-
+.like-btn,
 .volume-box .icon-btn,
 .lyrics-track .icon-btn,
 .reply-bar .icon-btn,
@@ -1569,10 +1562,7 @@
   height: 17px;
 }
 
-.mobile-mini {
-  display: none;
-}
-
+.mobile-mini,
 .mobile-bottom-bar {
   display: none;
 }
@@ -1873,10 +1863,7 @@ textarea {
 
   .stage-bar .mobile-brand .brand-name,
   .stage-bar .mobile-menu-btn,
-  .stage-bar .stage-crumb {
-    display: none;
-  }
-
+  .stage-bar .stage-crumb,
   .stage-actions > :not(.account-mobile) {
     display: none;
   }

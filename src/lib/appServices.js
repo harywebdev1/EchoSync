@@ -127,20 +127,6 @@ function trimBoundedSet(set, limit = MAX_SESSION_IDS) {
   }
 }
 
-function seededShuffle(items, seed = 0) {
-  const result = [...items]
-  let state = (Number(seed) || 0) ^ 0x9e3779b9
-  for (let index = result.length - 1; index > 0; index -= 1) {
-    state = Math.imul(state ^ (state >>> 15), 1 | state)
-    state ^= state + Math.imul(state ^ (state >>> 7), 61 | state)
-    const random = ((state ^ (state >>> 14)) >>> 0) / 4294967296
-    const swap = Math.floor(random * (index + 1))
-    const value = result[index]
-    result[index] = result[swap]
-    result[swap] = value
-  }
-  return result
-}
 
 function mediaProxyUrl(url) {
   if (!url || url.startsWith('/api/')) return url
@@ -2153,7 +2139,6 @@ export {
   RESUME_ADVANCE_TIMEOUT,
   rememberBoundedId,
   trimBoundedSet,
-  seededShuffle,
   mediaProxyUrl,
   AVATAR_PRESETS,
   ROOM_GRADIENTS,

@@ -192,16 +192,8 @@
     margin-right: 14px;
   }
 
-  .auth-modal-copy {
-    padding-left: 14px;
-    padding-right: 14px;
-  }
-
-  .auth-modal-head {
-    padding-left: 14px;
-    padding-right: 14px;
-  }
-
+  .auth-modal-copy,
+  .auth-modal-head,
   .modal-auth .auth-legal {
     padding-left: 14px;
     padding-right: 14px;
@@ -217,10 +209,7 @@
     margin-left: 0;
   }
 
-  .chat-live-mic .voice-note {
-    display: none;
-  }
-
+  .chat-live-mic .voice-note,
   .recording-hint {
     display: none;
   }
@@ -303,14 +292,8 @@
     font-size: 14px;
   }
 
-  .dock-copy span {
-    font-size: 12px;
-  }
-
-  .library-row .dur {
-    font-size: 12px;
-  }
-
+  .dock-copy span,
+  .library-row .dur,
   .toast {
     font-size: 12px;
   }
@@ -419,10 +402,7 @@
     height: 34px;
   }
 
-  .quick-copy strong {
-    font-size: 12px;
-  }
-
+  .quick-copy strong,
   .quick-copy span {
     font-size: 12px;
   }
@@ -443,10 +423,7 @@
     display: none;
   }
 
-  .quick-copy strong {
-    font-size: 12px;
-  }
-
+  .quick-copy strong,
   .quick-copy span {
     font-size: 12px;
   }
@@ -815,10 +792,7 @@
     opacity: 1;
   }
 
-  .chat-live-mic .voice-note {
-    display: none;
-  }
-
+  .chat-live-mic .voice-note,
   .voice-row .voice-note {
     display: none;
   }
@@ -2108,10 +2082,7 @@
     scrollbar-width: thin;
   }
 
-  .fp-body[data-mobile-tab="player"] .fp-right {
-    display: none;
-  }
-
+  .fp-body[data-mobile-tab="player"] .fp-right,
   .fp-body[data-mobile-tab="lyrics"] .fp-left {
     display: none;
   }
