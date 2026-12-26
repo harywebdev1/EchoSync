@@ -483,6 +483,16 @@ function clearPlaybackCaches() {
   for (const key of [STREAM_CACHE_KEY, TRANSLATION_CACHE_KEY, LYRIC_CACHE_KEY]) {
     try { localStorage.removeItem(key) } catch { cleared = false }
   }
+  try {
+    const raw = localStorage.getItem(LIBRARY_CACHE_KEY)
+    if (raw) {
+      const saved = JSON.parse(raw)
+      for (const entry of Object.values(saved)) {
+        if (entry?.track?.streamUrl) entry.track = withoutStream(entry.track)
+      }
+      localStorage.setItem(LIBRARY_CACHE_KEY, JSON.stringify(saved))
+    }
+  } catch { cleared = false }
   return cleared
 }
 
@@ -892,16 +902,31 @@ function notifyStorageFailure() {
   }
 }
 
+function withoutStream(track) {
+  return { ...track, streamUrl: null, status: track.youtubeVideoId ? 'ready' : 'pending' }
+}
+
 function loadLibraryCache() {
   const cache = readStorage(LIBRARY_CACHE_KEY, {})
+  const referenced = new Set()
+  for (const key of [PLAYLISTS_KEY, RECENT_KEY, LIKES_KEY]) {
+    for (const items of Object.values(readStorage(key, {}) || {})) {
+      if (!Array.isArray(items)) continue
+      for (const item of items) {
+        if (key === PLAYLISTS_KEY) {
+          if (Array.isArray(item?.trackIds)) for (const id of item.trackIds) referenced.add(id)
+        } else referenced.add(item?.id || item)
+      }
+    }
+  }
   const now = Date.now()
   const valid = {}
   Object.entries(cache).forEach(([id, entry]) => {
     if (!entry?.savedAt || !entry.track || isPreviewTrack(entry.track)) return
-    const maxAge = entry.track.streamUrl || entry.track.youtubeVideoId
-      ? LIBRARY_STREAM_TTL
-      : 1000 * 60 * 60 * 24 * 30
-    if (now - entry.savedAt < maxAge) valid[id] = sanitizeTrack(entry.track)
+    const age = now - entry.savedAt
+    if (age >= 30 * 86400000 && !referenced.has(id)) return
+    const track = sanitizeTrack(entry.track)
+    valid[id] = age >= LIBRARY_STREAM_TTL && track.streamUrl ? withoutStream(track) : track
   })
   return valid
 }

@@ -423,6 +423,26 @@ const artistPayload = {
       assert.deepEqual(scope.rank([], seed), [])
     })
 
+    await check('playlist and history metadata outlive temporary streams and cache clearing',()=>{
+      const old=Date.now()-40*86400000
+      const entry=id=>({savedAt:old,track:{id,title:'Saved '+id,streamUrl:'expired'}})
+      const data={library:{one:entry('one'),two:entry('two'),unused:entry('unused')},lists:{user:[{trackIds:['one']}]},history:{user:['two']}}
+      const scope=vm.createContext({LIBRARY_CACHE_KEY:'library',PLAYLISTS_KEY:'lists',RECENT_KEY:'history',LIKES_KEY:'likes',LIBRARY_STREAM_TTL:2700000,
+        readStorage:(key,fallback)=>data[key]??fallback,isPreviewTrack:()=>false,sanitizeTrack:t=>t})
+      vm.runInContext(section(app,'function withoutStream(', 'function buildInitialLibrary()'),scope)
+      const restored=scope.loadLibraryCache()
+      assert.equal(restored.one?.title,'Saved one')
+      assert.equal(restored.two?.streamUrl,null)
+      assert.equal(restored.unused,undefined)
+      Object.assign(scope,{streamCache:{},resolutionPromises:new Map(),STREAM_CACHE_KEY:'streams',TRANSLATION_CACHE_KEY:'translations',LYRIC_CACHE_KEY:'lyrics',
+        localStorage:{getItem:k=>JSON.stringify(data[k]),setItem:(k,v)=>{data[k]=JSON.parse(v)},removeItem:k=>{delete data[k]}}})
+      vm.runInContext(section(app,'function clearPlaybackCaches()', 'const SEED_TRACKS ='),scope)
+      assert.equal(scope.clearPlaybackCaches(),true)
+      assert.equal(data.library.one.track.streamUrl,null)
+      assert.equal(scope.loadLibraryCache().one.title,'Saved one')
+      scope.localStorage.removeItem=()=>{throw Error('storage unavailable')}
+      assert.equal(scope.clearPlaybackCaches(),false)
+    })
     await check('preview cache cleanup retains saved song identity and metadata for full-stream hydration',()=>{
       const library={saved:{savedAt:Date.now(),track:{id:'saved',title:'My saved song',artist:'Artist',duration:30,fullDuration:30,quality:'30s',preview:true,streamUrl:'https://example.test/preview/a.m4a'}}}
       const scope=vm.createContext({streamCache:{searches:{},streams:{}},LIBRARY_CACHE_KEY:'library',readStorage:()=>library,writeStorage(){},persistStreamCache(){}})
@@ -568,6 +588,34 @@ const artistPayload = {
       const many = new Proxy(Array.from({ length: 8192 }, (_, time) => ({ time })), { get(target, key) { if (/^\d+$/.test(String(key))) reads++; return target[key] } })
       assert.equal(lrc.findActiveLyricLine(many, 4000), 4000)
       assert.ok(reads <= 14, 'line matching must remain logarithmic')
+    })
+
+    await check('an older cloud save cannot acknowledge a newer edit or cross accounts', async()=>{
+      const body=section(read('src/hooks/useCloudBackend.js'),'    if(!configured||!readyId','  },[retry,configured')
+      const ref=current=>({current})
+      const user={id:'listener'},timers=[],writes=[]
+      let release
+      const scope=vm.createContext({
+        configured:true,readyId:user.id,options:{currentUser:user},latest:ref({currentUser:user}),
+        saveQueue:ref(Promise.resolve()),saveTimer:ref(null),mounted:ref(true),dirty:ref(false),
+        saveVersion:ref(0),epoch:ref(1),applied:ref(user.id),seenOwn:ref(null),ownSignature:data=>data,
+        setTimeout:fn=>timers.push(fn),clearTimeout(){},libraryData:()=>timers.length,
+        adapterRef:ref({
+          async saveLibrary(id){writes.push(id);if(writes.length===1)await new Promise(resolve=>{release=resolve})},
+          async loadOwn(){return 'ack'}
+        })
+      })
+      const edit=()=>vm.runInContext('(()=>{'+body+'})()',scope)
+      edit();timers.shift()()
+      await new Promise(resolve=>setImmediate(resolve))
+      edit();release();await scope.saveQueue.current
+      assert.equal(scope.dirty.current,true)
+      assert.equal(scope.seenOwn.current,null)
+      timers.shift()();await scope.saveQueue.current
+      assert.equal(scope.dirty.current,false)
+      assert.equal(scope.seenOwn.current,'ack')
+      edit();scope.epoch.current++;timers.shift()();await scope.saveQueue.current
+      assert.deepEqual(writes,['listener','listener'])
     })
 
     await check('cloud reconnect restores a paused clock and ignores delayed responses after switching rooms',async()=>{

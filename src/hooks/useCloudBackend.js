@@ -44,7 +44,7 @@ export function useCloudBackend(options) {
     }).catch(error=>{if(mounted.current)latest.current.showToast('Cloud connection unavailable: '+error.message)})
     return ()=>{mounted.current=false;subscription?.unsubscribe()}
   },[configured])
-  const saveQueue=useRef(Promise.resolve()), saveTimer=useRef(null)
+  const saveQueue=useRef(Promise.resolve()), saveTimer=useRef(null), saveVersion=useRef(0)
   const [retry,setRetry]=useState(0)
   function libraryData(){
     const o=latest.current,visible=o.currentUser.showActivity!==false
@@ -54,9 +54,25 @@ export function useCloudBackend(options) {
   useEffect(()=>{
     if(!configured||!readyId||options.currentUser?.id!==readyId)return
     dirty.current=true
+    const version=++saveVersion.current
+    const accountEpoch=epoch.current
+    const current=()=>mounted.current && applied.current===readyId && epoch.current===accountEpoch &&
+      latest.current.currentUser?.id===readyId && saveVersion.current===version
     const timer=setTimeout(()=>{
+      if(!current())return
       const data=libraryData()
-      saveQueue.current=saveQueue.current.then(async()=>{await adapterRef.current.saveLibrary(readyId,data);seenOwn.current=ownSignature(await adapterRef.current.loadOwn(readyId));dirty.current=false}).catch(error=>latest.current.showToast("Changes weren't saved to the cloud — Retry after reconnecting: "+error.message))
+      saveQueue.current=saveQueue.current.then(async()=>{
+        if(!current())return
+        await adapterRef.current.saveLibrary(readyId,data)
+        if(!current())return
+        const own=await adapterRef.current.loadOwn(readyId)
+        // A newer edit must stay dirty until its own write has completed.
+        if(!current())return
+        seenOwn.current=ownSignature(own)
+        dirty.current=false
+      }).catch(error=>{
+        if(current())latest.current.showToast("Changes weren't saved to the cloud — Retry after reconnecting: "+error.message)
+      })
     },800)
     saveTimer.current=timer
     return ()=>clearTimeout(timer)
