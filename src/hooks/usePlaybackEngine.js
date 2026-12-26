@@ -6,7 +6,7 @@ import { alternateVideoIds } from '../core/playbackCandidates.js'
 import { useSleepTimer } from './useSleepTimer.js'
 import {
   clearResolvedStream,
-  evictLibraryEntry,
+  invalidateLibraryStream,
   RESUME_ADVANCE_TIMEOUT,
   SOLO_ROOM_ID,
   SEED_BY_ID,
@@ -870,7 +870,7 @@ export function usePlaybackEngine({
       candidate = sanitizeTrack({ ...candidate, ...pre, id: candidate.id, cover: candidate.cover || pre.cover })
     }
     if (forceRefresh) {
-      evictLibraryEntry(candidate.id)
+      invalidateLibraryStream(candidate.id)
       clearResolvedStream(candidate.id)
       if (candidate.youtubeVideoId) clearResolvedStream(`yt:${candidate.youtubeVideoId}`)
       if (candidate.providerId) clearResolvedStream(`jio:${candidate.providerId}`)

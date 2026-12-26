@@ -53,5 +53,20 @@ export function createStorageAdapter({ getStorage, getKeys = storage => Object.k
     return false
   }
 
-  return { read, write }
+  // Only an absent key is a new map. Never replace unreadable data with {}.
+  function updateMap(key, update) {
+    let map
+    try {
+      const raw = getStorage().getItem(key)
+      map = raw == null ? {} : JSON.parse(raw)
+      if (!map || typeof map !== 'object' || Array.isArray(map)) throw new Error('Invalid stored map')
+    } catch (error) {
+      onWriteFailure?.({ key, error, attempts: 0 })
+      return false
+    }
+    const next = update(map)
+    return next === map || write(key, next)
+  }
+
+  return { read, write, updateMap }
 }

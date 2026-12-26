@@ -431,6 +431,12 @@ const artistPayload = {
       const scope=vm.createContext({LIBRARY_CACHE_KEY:'library',PLAYLISTS_KEY:'lists',RECENT_KEY:'history',LIKES_KEY:'likes',LIBRARY_STREAM_TTL:2700000,
         readStorage:(key,fallback)=>data[key]??fallback,isPreviewTrack:()=>false,sanitizeTrack:t=>t})
       vm.runInContext(section(app,'function withoutStream(', 'function buildInitialLibrary()'),scope)
+      scope.updateMap = (key, update) => { data[key] = update(data[key]) }
+      vm.runInContext(section(app, 'function invalidateLibraryStream(', 'function loadLyricCache('),scope)
+      scope.invalidateLibraryStream('one')
+      assert.equal(data.library.one.track.streamUrl, null)
+      assert.equal(data.library.one.savedAt, old)
+      assert.equal(data.library.two.track.streamUrl, 'expired')
       const restored=scope.loadLibraryCache()
       assert.equal(restored.one?.title,'Saved one')
       assert.equal(restored.two?.streamUrl,null)

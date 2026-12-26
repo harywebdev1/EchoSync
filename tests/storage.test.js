@@ -1,0 +1,71 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createAccountSession } from '../src/core/accountSession.js'
+import { createStorageAdapter } from '../src/core/storageAdapter.js'
+import { migrateLibrary } from '../src/core/libraryMigration.js'
+
+function store() {
+  const data = new Map()
+  return { data, getItem: key => data.get(key), setItem: (key, value) => data.set(key, value), removeItem: key => data.delete(key) }
+}
+
+test('sign out clears remembered identity even when tab storage fails', () => {
+  const disk = store(), tab = store()
+  let blocked = false
+  const session = createAccountSession({ tab: () => {
+    if (blocked) throw Error('unavailable')
+    return tab
+  }, persistent: () => disk, activeKey:'active', rememberKey:'remember' })
+  session.write('a', true)
+  tab.data.clear()
+  assert.equal(session.read(), 'a')
+  session.write('b')
+  assert.equal(disk.data.size, 0)
+  session.write('b', true)
+  blocked = true
+  assert.equal(session.read(), null)
+  session.clear()
+  assert.equal(disk.data.size, 0)
+})
+
+test('unreadable library maps cannot be replaced by a partial save', () => {
+  const disk = store()
+  const adapter = createStorageAdapter({getStorage: () => disk})
+  const save = () => adapter.updateMap('lists', old => ({...old, a:[]}))
+  for (const raw of ['{','null','[]']) {
+    disk.setItem('lists',raw)
+    assert.equal(save(),false)
+    assert.equal(disk.getItem('lists'),raw)
+  }
+  disk.setItem('lists','{"b":[1]}')
+  assert.ok(save())
+  assert.deepEqual(adapter.read('lists'),{a:[],b:[1]})
+  disk.getItem = () => { throw Error('denied') }
+  assert.equal(save(),false)
+})
+
+test('native library copy rolls back on interruption, retries and isolates accounts', async () => {
+  const source = store(), committed = store()
+  source.setItem('echosync_playlists_v1', JSON.stringify({a:[{trackIds:['one','missing']}],b:[{trackIds:['private']}]}))
+  source.setItem('echosync.library.v1', JSON.stringify({one:{track:{title:'Saved',streamUrl:'expired'}}, private:{track:{title:'Other'}}}))
+  const before = [...source.data]
+  let fail = true
+  const target = {async transaction(run) {
+    const stage = store()
+    for (const pair of committed.data) stage.setItem(...pair)
+    const result = await run(stage)
+    if (fail) throw Error('interrupted')
+    for (const pair of stage.data) committed.setItem(...pair)
+    return result
+  }}
+  const copy = () => migrateLibrary({source,target,userId:'a'})
+  await assert.rejects(copy(), /interrupted/)
+  assert.equal(committed.data.size,0)
+  fail = false
+  assert.equal(await copy(),true)
+  assert.equal(await copy(),false)
+  const data = JSON.parse([...committed.data.values()][0])
+  assert.deepEqual(data.tracks,{one:{title:'Saved'}})
+  assert.deepEqual(data.playlists[0].trackIds,['one','missing'])
+  assert.deepEqual([...source.data],before)
+})

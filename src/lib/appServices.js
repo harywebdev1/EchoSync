@@ -1,3 +1,4 @@
+import { createAccountSession } from '../core/accountSession.js'
 import { apiUrl, proxyMedia } from '../platform/api.js'
 import { sharedLookup } from '../services/sharedLookup.js'
 import { isFreshLoungeMessage } from '../core/loungeExpiry.js'
@@ -63,7 +64,7 @@ let pendingStorageFailure = false
 
 let storageFailureQueued = false
 
-const { read: readStorage, write: writeStorage } = createStorageAdapter({
+const { read: readStorage, write: writeStorage, updateMap } = createStorageAdapter({
   getStorage: () => localStorage,
   onWriteFailure: notifyStorageFailure,
 })
@@ -194,32 +195,13 @@ function displayNameFromHandle(handle = '') {
   return name || 'New Listener'
 }
 
-function readActiveUserId() {
-  try {
-    return sessionStorage.getItem(ACTIVE_USER_ID_KEY) || localStorage.getItem(REMEMBER_USER_KEY) || null
-  } catch {
-    return null
-  }
-}
-
-function writeActiveSession(id, remember = false) {
-  try {
-    sessionStorage.setItem(ACTIVE_USER_ID_KEY, id)
-    if (remember) localStorage.setItem(REMEMBER_USER_KEY, id)
-    else localStorage.removeItem(REMEMBER_USER_KEY)
-  } catch {
-    /* session storage can be unavailable */
-  }
-}
-
-function clearActiveSession() {
-  try {
-    sessionStorage.removeItem(ACTIVE_USER_ID_KEY)
-    localStorage.removeItem(REMEMBER_USER_KEY)
-  } catch {
-    /* ignore */
-  }
-}
+const sessionStores = { tab: () => sessionStorage, persistent: () => localStorage }
+const { read: readActiveUserId, write: writeActiveSession, clear: clearActiveSession } = createAccountSession({
+  ...sessionStores, activeKey: ACTIVE_USER_ID_KEY, rememberKey: REMEMBER_USER_KEY,
+})
+const { read: readLegacyUserId } = createAccountSession({
+  ...sessionStores, activeKey: 'echosync_active_user_id', rememberKey: 'echosync_remember_user_id',
+})
 
 function loadUsers() {
   const stored = readStorage(USERS_KEY, null)
@@ -245,10 +227,7 @@ function readUserValue(key, userId, fallback) {
 
 function writeUserValue(key, userId, value) {
   if (!userId) return
-  const stored = readStorage(key, null)
-  const map = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {}
-  map[userId] = value
-  return writeStorage(key, map)
+  return updateMap(key, map => ({ ...map, [userId]: value }))
 }
 
 function loadInvites() {
@@ -879,7 +858,7 @@ function withoutStream(track) {
 }
 
 function loadLibraryCache() {
-  const cache = readStorage(LIBRARY_CACHE_KEY, {})
+  const cache = readStorage(LIBRARY_CACHE_KEY, {}) || {}
   const referenced = new Set()
   for (const key of [PLAYLISTS_KEY, RECENT_KEY, LIKES_KEY]) {
     for (const items of Object.values(readStorage(key, {}) || {})) {
@@ -926,9 +905,9 @@ function buildInitialLibrary() {
 
 function saveLibraryEntry(id, track) {
   if (!id || !track || isPreviewTrack(track)) return
-  const cache = readStorage(LIBRARY_CACHE_KEY, {})
-  cache[id] = { savedAt: Date.now(), track: sanitizeTrack(track) }
-  writeStorage(LIBRARY_CACHE_KEY, cache)
+  return updateMap(LIBRARY_CACHE_KEY, cache => ({
+    ...cache, [id]: { savedAt: Date.now(), track: sanitizeTrack(track) },
+  }))
 }
 
 function replaceTrackArtwork(tracks, trackId, cover) {
@@ -1252,12 +1231,13 @@ async function buildDailyFeed({ dayKey, userKey, taste, rotation = 0, existing =
   return { dayKey, builtAt: Date.now(), liveCount: live.length, trending, users: { [userKey]: user } }
 }
 
-function evictLibraryEntry(id) {
+function invalidateLibraryStream(id) {
   if (!id) return
-  const cache = readStorage(LIBRARY_CACHE_KEY, {})
-  if (!Object.prototype.hasOwnProperty.call(cache, id)) return
-  delete cache[id]
-  writeStorage(LIBRARY_CACHE_KEY, cache)
+  return updateMap(LIBRARY_CACHE_KEY, cache => {
+    const entry = cache[id]
+    if (!entry?.track?.streamUrl) return cache
+    return { ...cache, [id]: { ...entry, track: withoutStream(entry.track) } }
+  })
 }
 
 function loadLyricCache() {
@@ -2127,6 +2107,7 @@ export {
   handleFromEmail,
   displayNameFromHandle,
   readActiveUserId,
+  readLegacyUserId,
   writeActiveSession,
   clearActiveSession,
   loadUsers,
@@ -2199,7 +2180,7 @@ export {
   fetchPlayableDaily,
   loadDailySection,
   buildDailyFeed,
-  evictLibraryEntry,
+  invalidateLibraryStream,
   loadLyricCache,
   saveLyricCache,
   deadMirrors,

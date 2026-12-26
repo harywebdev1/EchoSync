@@ -40,6 +40,7 @@ import {
   saveDailyFeedCache,
   TRANSLATE_KEY,
   clearActiveSession,
+  readLegacyUserId,
   normalizeRoomCode,
   rememberBoundedId,
   readUserValue,
@@ -2610,7 +2611,7 @@ export function useEchoSyncController() {
   const cloud=useCloudBackend({currentUser,liked:likedSet,playlists,tasteProfile,library,recent,isPlaying,track,activeRoom,roomPlaybackActive,showToast,
     legacyMigration:()=>{
       if(!isSupabaseConfigured() || currentUser?.cloud)return null
-      let id;try{id=sessionStorage.getItem('echosync_active_user_id')||localStorage.getItem('echosync_remember_user_id')}catch{return null}
+      const id = readLegacyUserId()
       if(!id||accounts[id]?.cloud)return null
       const likes=readUserValue(LIKES_KEY,id,[])
       return {likes:likes.map(item=>typeof item==='string'?(library[item]||{id:item}):item).filter(Boolean),playlists:readUserValue(PLAYLISTS_KEY,id,[]),taste:loadTasteProfile(id),library}

@@ -343,7 +343,7 @@ let passed = 0
     }
     await check('extracted Library searches and adds songs through its injected resolver', {}, async page => {
       await open(page)
-      await page.getByRole('button', { name: /^Your library/ }).click()
+      await page.getByRole('navigation', { name:'Music' }).getByRole('button', { name:'Your library', exact:true }).click()
       await page.getByRole('button', { name: /New playlist/ }).click()
       const dialog = page.getByRole('dialog')
       await dialog.getByLabel('Playlist name').fill('Extraction verification')
