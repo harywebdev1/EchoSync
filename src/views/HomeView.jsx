@@ -1,6 +1,6 @@
 import { MixBoard, MixPanel, MixShortcut, Wave } from '../components/shared/MixBoard'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, ChevronLeft, ChevronRight, Heart, Clock3, Music2, Play, Plus, Radio, Shuffle } from 'lucide-react'
+import { ArrowUpRight, Search, ChevronLeft, ChevronRight, Heart, Clock3, Music2, Play, Plus, Radio, Shuffle } from 'lucide-react'
 import { isMusicRecommendation } from '../core/musicEligibility.js'
 import { mergeMoodCatalog, allocateHomeShelves } from '../core/moodFeed.js'
 import { useLiveMoodFeed } from '../hooks/useLiveMoodFeed.js'
@@ -85,7 +85,6 @@ export const HomeView = memo(function HomeView({ dynamicCatalogTracks = [], curr
     const timers = unique.map((track, index) => setTimeout(() => onPrefetch(track), 500 * index))
     return () => timers.forEach(clearTimeout)
   }, [onPrefetch, showcaseTracks, quickPicks])
-  const featured = showcaseTracks[0] || quickPicks[0]
   const seeds = useMemo(()=>{
     const byArtist = new Map()
     for (const item of [...recent,...favorites,...radio]) {
@@ -124,12 +123,11 @@ export const HomeView = memo(function HomeView({ dynamicCatalogTracks = [], curr
         <span className="panel-action"><Play/> Play Supermix</span>
       </MixPanel>
       <MixPanel as="div" tone="spotlight">
-        <button className="panel-action" disabled={!featured} onClick={() => playHero(featured)}>
-          {featured && <Cover track={featured} size=""/>}
-          <span>{featured?.title || 'Featured'}<small>{featured?.artist}</small></span><Play/>
+        <button type="button" className="panel-action spotlight-search" aria-label="Search songs and artists" onClick={onBrowse}>
+          <Search aria-hidden="true"/><span>Search music</span>
         </button>
         <div className="spot-list"><strong>Spotlight picks</strong>
-          {showcaseTracks.slice(1,4).map(t=><button key={t.id} onClick={()=>playHero(t)}><Cover track={t} size=""/><span>{t.title}</span><Play size={14}/></button>)}
+          {showcaseTracks.slice(0,3).map(t=><button key={t.id} onClick={()=>playHero(t)}><Cover track={t} size=""/><span>{t.title}</span><Play size={14}/></button>)}
         </div>
       </MixPanel>
       <MixPanel tone="station">

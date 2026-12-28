@@ -9,7 +9,7 @@ import {
   Play,
   Radio,
   RefreshCw,
-  Bell,
+  Bell, Search,
   SkipForward,
 } from 'lucide-react'
 import { Cover } from './Cover'
@@ -72,7 +72,7 @@ export function MobileBottomBar({
   loungeOpen,
   unreadLoungeCount = 0,
   unreadRoomCount = 0,
-  onMenu,
+  onMenu, onSearch,
   onNavigate,
   onNotifications, unread,
   onChat,
@@ -83,6 +83,7 @@ export function MobileBottomBar({
   return (
     <nav className="mobile-nav mobile-bottom-bar" aria-label="Primary">
       <RailButton icon={Menu} label="Open navigation" data-menu onClick={onMenu} />
+      <RailButton icon={Search} label="Search" onClick={onSearch} />
       <RailButton icon={LayoutGrid} label="Home" active={section === 'home'} onClick={() => onNavigate('home')} />
       <RailButton icon={Radio} label="Rooms" active={section === 'rooms'} onClick={() => onNavigate('rooms')} />
       <RailButton

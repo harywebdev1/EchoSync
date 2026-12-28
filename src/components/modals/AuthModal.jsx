@@ -19,7 +19,14 @@ export function AuthModal({ mode, reason, notice, pendingRoom, onClose, onSwitch
   const [remember, setRemember] = useState(true)
   const [error, setError] = useState('')
   const [busy,setBusy]=useState(false)
+  const [remaining, setRemaining] = useState(0)
+  useEffect(() => {
+    if (!remaining) return
+    const timer = setTimeout(() => setRemaining(remaining - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [remaining])
   const [resetView,setResetView]=useState(false),[feedback,setFeedback]=useState(''),[legal,setLegal]=useState(null)
+  const cooling = mode === 'signup' && !resetView && remaining > 0
 
   useEffect(() => {
     setError('');setFeedback('');setResetView(false)
@@ -27,7 +34,7 @@ export function AuthModal({ mode, reason, notice, pendingRoom, onClose, onSwitch
 
   const submit = async (event) => {
     event.preventDefault()
-    if(busy)return
+    if(busy || cooling)return
     setError('');setBusy(true)
     try {
     if(resetView || mode==='recovery'){
@@ -44,6 +51,7 @@ export function AuthModal({ mode, reason, notice, pendingRoom, onClose, onSwitch
         password: form.password,
         remember,
       }))
+    if (result?.retryAfter) setRemaining(result.retryAfter)
     if (result?.error) setError(result.error)
     }catch(error){setError(error.message)}finally{setBusy(false)}
   }
@@ -182,9 +190,9 @@ export function AuthModal({ mode, reason, notice, pendingRoom, onClose, onSwitch
         {feedback&&<p role="status">{feedback}</p>}
         {error && <span className="auth-error" role="alert"><AlertCircle size={12} /> {error}</span>}
 
-        <button className="primary-btn full" type="submit" disabled={busy}>
+        <button className="primary-btn full" type="submit" disabled={busy || cooling}>
           <KeyRound />
-          {mode==='recovery'?'Update password':resetView?'Send reset link':mode === 'signin' ? 'Log in' : 'Create account'}
+          {mode==='recovery'?'Update password':resetView?'Send reset link':mode === 'signin' ? 'Log in' : cooling ? 'Wait ' + remaining + 's' : 'Create account'}
           <ArrowRight size={16} />
         </button>
       </form>

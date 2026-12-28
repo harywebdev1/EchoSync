@@ -71,10 +71,23 @@ let passed = 0, failed = 0, caseIndex = 0
     const copy=panel.locator('.message-copy').filter({hasText:'Hello @integrity'})
     await copy.waitFor()
     assert.equal(await copy.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true)
+    await panel.locator('.social-tab').filter({hasText:'Lyrics'}).click()
+    await page.evaluate(()=>{
+      const peer=new BroadcastChannel('echosync-room-sync')
+      peer.postMessage({type:'chat',roomId:'integrity-room',sender:'test-peer',message:{id:'while-lyrics',author:'peer',text:'During lyrics',time:'12:01'}})
+      setTimeout(()=>peer.close(),100)
+    })
+    await panel.getByTestId('room-tab-unread').waitFor()
+    assert.equal(await panel.getByTestId('room-tab-unread').innerText(),'1')
+    if(width>960)await bell.getByTestId('activity-unread').waitFor()
+    await panel.locator('.social-tab').filter({hasText:'Room chat'}).click()
+    await panel.locator('.message-copy').filter({hasText:'During lyrics'}).waitFor()
+    await panel.getByTestId('room-tab-unread').waitFor({state:'detached'})
     assert.equal(await page.getByRole('button',{name:'Room chat',exact:true}).locator('.mobile-tab-badge').count(),0)
   })
   for(const width of [320,390,1440]) await check('Realtime mentions '+width,{roomPeer:true},async page=>{
     await page.setViewportSize({width,height:width===320?568:810})
+    await page.addInitScript(()=>localStorage.setItem('echosync.theme','light'))
     await open(page)
     await page.evaluate(()=>{
       const peer=new BroadcastChannel('echosync-room-sync')
@@ -93,13 +106,16 @@ let passed = 0, failed = 0, caseIndex = 0
     await dialog.getByRole('button',{name:'Open',exact:true}).click()
     const msg=page.getByTestId('lounge-message').filter({hasText:'Hello @Integrity'})
     await msg.waitFor()
+    await page.waitForTimeout(400)
+    assert.equal(await msg.locator('.bubble').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(238, 240, 248)')
+    assert.equal(await msg.locator('.avatar').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(54, 76, 144)')
     assert.equal(await msg.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true)
     assert.equal(await bell.getByTestId('activity-unread').count(),0)
   })
   for(const width of [360,390,1440]) await check('Sidebar home '+width,{},async page=>{
     await page.setViewportSize({width,height:width>960?900:800})
     await open(page)
-    const menu=page.locator(width>960?'.studio-rail [data-menu]':'.mobile-bottom-bar [data-menu]')
+    assert.ok(await page.locator(width>960?'.studio-rail [aria-label=Search]':'.mobile-bottom-bar [aria-label=Search]').isVisible())
     const metrics=await page.evaluate(()=>{
       const box=s=>document.querySelector(s).getBoundingClientRect()
       return [document.documentElement.scrollWidth,box('.mix-board').top,box('.station .radio-seed').bottom,box('.station .panel-action').top,box('.board-switch').right,box('.stage-bar').height]
@@ -118,8 +134,12 @@ let passed = 0, failed = 0, caseIndex = 0
     await page.getByRole('button',{name:'Notifications',exact:true}).click()
     await page.getByRole('heading',{name:'Recent activity'}).waitFor()
     await page.keyboard.press('Escape')
-    await menu.click()
-    await page.locator('.side-tools [aria-label="Search music"]').click()
+    await page.locator(width>960?'.studio-rail [data-menu]':'.mobile-bottom-bar [data-menu]').click()
+    await page.locator('.side-tools [aria-label="Settings"]').click()
+    await page.getByRole('heading',{name:'Your account & listening'}).waitFor()
+    await page.keyboard.press('Escape')
+    assert.equal(await page.locator('.side-tools [aria-label*="Search"]').count(),0)
+    await page.locator('.spotlight-search').click()
     await page.waitForFunction(()=>document.activeElement?.id==='canonical-search-input')
     await page.locator('#search-command-surface').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)))
     const popup=await page.locator('#search-command-surface').boundingBox()
@@ -506,6 +526,54 @@ let passed = 0, failed = 0, caseIndex = 0
         }), { sameNode: true, connected: true, sameSource: true, paused: false, removals: 0, interruptions: [] })
       })
     }
+    await check('Personal favorites ignore late autoplay after a manual replay',{trackOverrides:{chaleya:{youtubeVideoId:'chaleyaXXXX'}}},async page=>{
+      await page.addInitScript(()=>localStorage.setItem('echosync.likes.v1',JSON.stringify({integrity:['chaleya']})))
+      await open(page)
+      await page.getByRole('button',{name:'My music',exact:true}).click()
+      await page.getByText('Play likes',{exact:true}).click()
+      const audio=page.getByTestId('root-audio')
+      await page.waitForFunction(()=>document.querySelector('[data-testid=root-audio]').currentTime>0.2)
+      let release
+      const response=new Promise(resolve=>{release=resolve})
+      await page.route('**/api/ytmusic?*',async route=>{
+        if(new URL(route.request().url()).searchParams.get('action')!=='radio')return route.fallback()
+        await response
+        await route.fulfill({json:{songs:[{videoId:'excusesXXXX',title:'Late suggestion',artist:'Fixture',duration:180}]}})
+      })
+      const request=page.waitForRequest(req=>req.url().includes('action=radio'),{timeout:5000})
+      await audio.evaluate(el=>{el.currentTime=el.duration-0.2})
+      try {
+        await request
+        await page.getByText('Play likes',{exact:true}).click()
+        await page.waitForFunction(()=>{const el=document.querySelector('[data-testid=root-audio]');return !el.paused && el.currentTime>0.1 && el.currentTime<4})
+      } finally {release()}
+      const chosen=await audio.evaluate(el=>el.currentSrc)
+      await page.waitForTimeout(900)
+      assert.deepEqual(await audio.evaluate(el=>[el.currentSrc,el.paused]),[chosen,false])
+      assert.doesNotMatch(await page.getByTestId('player-dock').innerText(),/Late suggestion/)
+    })
+    for (const repeatMode of ['off','one','all']) await check('Radio end with autoplay disabled and repeat '+repeatMode,{},async page=>{
+      await page.addInitScript(mode=>localStorage.setItem('echosync_settings_v1',JSON.stringify({integrity:{autoplay:false,repeatMode:mode}})),repeatMode)
+      await open(page)
+      await page.locator('.station .panel-action').click()
+      const playing=()=>page.waitForFunction(()=>document.querySelector('[data-testid=root-audio]').currentTime>0.2 && !document.querySelector('[data-testid=root-audio]').paused)
+      await playing()
+      const audio=page.getByTestId('root-audio')
+      const first=await audio.evaluate(el=>el.currentSrc)
+      await page.getByTestId('queue-btn').click()
+      const rows=page.getByTestId('queue-drawer-row')
+      if(await rows.count()) {
+        await rows.last().locator('.utr-copy strong').click()
+        await page.waitForFunction(src=>document.querySelector('[data-testid=root-audio]').currentSrc!==src,first)
+        await playing()
+      }
+      const last=await audio.evaluate(el=>{el.currentTime=el.duration-0.4;return el.currentSrc})
+      await page.waitForTimeout(1550)
+      const state=await audio.evaluate(el=>[el.paused,el.currentSrc,el.currentTime])
+      assert.equal(state[0],repeatMode==='off')
+      assert.equal(state[1],repeatMode==='all'?first:last)
+      if(repeatMode!=='off')assert.ok(state[2]>0 && state[2]<5)
+    })
     await check('Rapid track selection keeps the last choice playing', {}, async page => {
       await open(page)
       await page.locator('.boot').waitFor({state:'detached'})
@@ -602,6 +670,7 @@ let passed = 0, failed = 0, caseIndex = 0
     })
     await check('Queue drawer lists upcoming rows, reorders and removes without interrupting audio', { trackOverrides: { kesariya: { duration: 360 } } }, async page => {
       await page.addInitScript(() => {
+        localStorage.setItem('echosync.theme','light')
         localStorage.setItem('echosync.likes.v1', JSON.stringify({ integrity: ['kesariya'] }))
         localStorage.setItem('echosync_recent_v1', JSON.stringify({ integrity: ['excuses'] }))
         const library = JSON.parse(localStorage.getItem('echosync.library.v1'))
@@ -614,6 +683,8 @@ let passed = 0, failed = 0, caseIndex = 0
       const chosenTitle=await page.locator('.quick-card .utr-copy strong').first().innerText()
       await page.locator('.quick-card button[aria-label^="Play "]').first().click()
       await page.waitForFunction(() => !document.querySelector('[data-testid=root-audio]').paused)
+      await page.waitForTimeout(450)
+      assert.deepEqual(await page.locator('.dock-queue-pill .queue-count-badge').evaluate(el=>[getComputedStyle(el).color,getComputedStyle(el).backgroundColor]),['rgb(65, 72, 96)','rgba(0, 0, 0, 0)'])
       const original = await page.locator('[data-testid=root-audio]').elementHandle()
       const source = await original.evaluate(audio => audio.currentSrc)
       await page.locator('[data-testid=queue-btn]').click()
@@ -739,7 +810,7 @@ let passed = 0, failed = 0, caseIndex = 0
     for(const mobile of [false,true]) await check('Phase D '+(mobile?'Mobile':'Desktop')+' glass navigation, stable message popup and player identity',{},async page=>{
       await page.setViewportSize(mobile?{width:390,height:844}:{width:1440,height:900})
       await open(page)
-      if(mobile){assert.deepEqual(await page.locator('.mobile-bottom-bar>button').evaluateAll(items=>items.map(item=>item.getAttribute('aria-label'))),['Open navigation','Home','Rooms','Public lounge','Library','Notifications']);assert.equal(await page.locator('.sidebar').isVisible(),false)}
+      if(mobile){assert.deepEqual(await page.locator('.mobile-bottom-bar>button').evaluateAll(items=>items.map(item=>item.getAttribute('aria-label'))),['Open navigation','Search','Home','Rooms','Public lounge','Library','Notifications']);assert.equal(await page.locator('.sidebar').isVisible(),false)}
       if(process.env.ECHOSYNC_SCREENSHOTS)await page.screenshot({path:'performance-results.local/phase-d-home-'+(mobile?'mobile':'desktop')+'.png'})
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
       assert.ok(await page.locator('.quick-picks-section').evaluate(el=>el.getBoundingClientRect().top)<(mobile?650:900),'Quick picks pushed below first screen')

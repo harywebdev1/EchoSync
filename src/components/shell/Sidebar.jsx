@@ -20,7 +20,6 @@ import { Equalizer } from './Equalizer.jsx'
 import { Avatar } from '../Avatar'
 
 export function Sidebar({
-  onSearch,
   room,
   rooms,
   view,
@@ -90,7 +89,7 @@ export function Sidebar({
           </button>
         </div>
 
-        <SidebarTools {...{onSearch,currentUser}} onSettings={openProfile} onClose={onMinimize}/>
+        <SidebarTools currentUser={currentUser} onSettings={()=>{onMinimize();openProfile()}}/>
         <div className="side-middle">
 
           <nav className="side-nav">

@@ -317,7 +317,7 @@ export default function App() {
       viewport.removeEventListener('scroll',resize)
     }
   },[])
-  const toggleRoomPanel = () => chatOpen && !shellQueueOpen ? setChatOpen(false) : openRoomChat()
+  const toggleRoomPanel = () => chatOpen && activeTab === 'chat' && !shellQueueOpen ? setChatOpen(false) : openRoomChat()
   const [activityOpen,setActivityOpen]=useState(false)
   const unread=notifications.filter(item=>item.unread).length
   const onNotifications=()=>{
@@ -407,7 +407,6 @@ export default function App() {
             currentUser={currentUser}
             playlists={playlists}
             onNavigate={navigateView}
-            onSearch={openSearchExperience}
             onJoinRoom={joinRoom}
             onJoinCode={requestJoinCode}
             onCreateRoom={requestCreateRoom}
@@ -644,7 +643,7 @@ export default function App() {
               onLike={toggleLike}
               onOpenFull={openFullPlayer}
             />
-            <MobileBottomBar onMenu={()=>setSidebarOpen(true)} {...{onNotifications,unread}}
+            <MobileBottomBar onSearch={openSearchExperience} onMenu={()=>setSidebarOpen(true)} {...{onNotifications,unread}}
               view={view}
               inRoom={roomPlaybackActive}
               chatOpen={chatOpen}
@@ -659,6 +658,7 @@ export default function App() {
 
           {inRoom && !loungeOpen && !shellQueueOpen && (
             <ChatPanel
+              unreadRoomCount={activeRoomUnread}
               room={activeRoom}
               activeTab={activeTab}
               onTab={(tab) => {

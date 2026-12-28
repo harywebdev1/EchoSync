@@ -30,11 +30,10 @@ function ThemeSwitch() {
 
 
 
-export function SidebarTools({onSearch,onSettings,currentUser,onClose}) {
+export function SidebarTools({onSettings,currentUser}) {
   return <div className="side-tools">
-    <button className="icon-btn" aria-label="Search music" title="Search" onClick={()=>{onClose();onSearch()}}><Search/></button>
     <ThemeSwitch/>
-    <button className="icon-btn" title={currentUser?'Settings':'Sign in'} aria-label={currentUser?'Settings':'Sign in'} onClick={()=>{onClose();onSettings()}}><Settings/></button>
+    <button className="icon-btn" title={currentUser?'Settings':'Sign in'} aria-label={currentUser?'Settings':'Sign in'} onClick={onSettings}><Settings/></button>
   </div>
 }
 

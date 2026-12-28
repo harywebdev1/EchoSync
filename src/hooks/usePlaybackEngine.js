@@ -158,7 +158,11 @@ export function usePlaybackEngine({
     live.lastTime=time
     if(live.seconds>=60&&!live.awarded){live.awarded=true;recordTasteSignal('listened',{track})}
   }
-  const radioActive = useRef(false)
+  // Invalidate delayed end-of-track work when the listener changes playback.
+  const transition = useRef(0)
+  useEffect(() => {
+    return () => { transition.current += 1 }
+  }, [autoplay, repeatMode, currentUserId, roomPlaybackActive])
   const guestPreviewRef = useRef(false)
   const previewGateRef = useRef(false)
   const previewUpgradeRef = useRef(false)
@@ -529,6 +533,7 @@ export function usePlaybackEngine({
 
 
   function commitSoloQueue(nextIds, options = {}) {
+    transition.current += 1
     const clean = [...new Set((nextIds || []).filter(Boolean))]
     const currentId = options.currentId || track?.id || ''
     let nextOrder = []
@@ -646,7 +651,6 @@ export function usePlaybackEngine({
   }
 
   function clearSoloQueue() {
-    radioActive.current = false
     if (inRoom) return
     playAttemptIdRef.current += 1
     clearAdvanceCheck()
@@ -706,6 +710,7 @@ export function usePlaybackEngine({
   }
 
   function beginPlayback(key, ids, index, candidate) {
+    transition.current += 1
     invalidateRecovery()
     resumeOnVisibleRef.current=false
     setStoppedId(null)
@@ -737,7 +742,6 @@ export function usePlaybackEngine({
     resumeAttemptRef.current = { id: 0, trackId: candidate?.id || '', resumeTime: 0, validate: false, directRetry: false }
     setJoinPill(null)
     if (key !== SOLO_ROOM_ID) {
-      radioActive.current = false
       setRoomClock({
         roomId: key,
         index,
@@ -969,9 +973,8 @@ export function usePlaybackEngine({
     return ensurePlayable(candidate)
   }
 
-  async function startGuestPreview(candidate, contextTracks = null, options = {}) {
+  async function startGuestPreview(candidate, contextTracks = null) {
     if (!candidate?.id) return
-    radioActive.current = options.radio === true
     // Synchronous stage: the dock, artwork and loading ring update in the same
     // tick as the click. Stream resolution continues in the background.
     guestPreviewRef.current = true
@@ -1061,6 +1064,7 @@ export function usePlaybackEngine({
   }
 
   async function togglePlay() {
+    transition.current += 1
     resumeOnVisibleRef.current=false
     if (!currentUser && guestPreviewRef.current && Number(progressRef.current) >= GUEST_PREVIEW_SECONDS - 0.1) {
       openPreviewGate()
@@ -1182,6 +1186,7 @@ export function usePlaybackEngine({
   }
 
   function seekTo(seconds) {
+    transition.current += 1
     if (canControl) invalidateRecovery()
     if (!canControl) {
       lockToast()
@@ -1238,6 +1243,10 @@ export function usePlaybackEngine({
       return
     }
     if(track?.id && track.id!=='empty' && !listeningRef.current.completed) {recordTasteSignal('complete',{track,affinityAwarded:listeningRef.current.awarded});listeningRef.current.completed=true}
+    const ticket = ++transition.current
+    const roomAtEnd = activeRoomRef.current
+    const stillCurrent = () => ticket === transition.current && activeRoomRef.current === roomAtEnd &&
+      queueIdsRef.current[currentIndexRef.current] === track?.id
     const nativeNextIndex = currentIndex + 1 < queueIds.length ? currentIndex + 1 : repeatMode === 'all' ? 0 : -1
     const prepared=preloadedNextTrackRef.current
     const warmedNext = nativeNextIndex >= 0 ? (getPreloadedTrack(queueIds[nativeNextIndex]) || (prepared?.id===queueIds[nativeNextIndex]?prepared:null)) : null
@@ -1279,9 +1288,11 @@ export function usePlaybackEngine({
         if (radioPrimedRef.current.has(key)) return
         radioPrimedRef.current.add(key)
         setRoomClock({ ...clock, isPlaying:false, time:getPlaybackTime() })
+        const ownsEnd = () => stillCurrent() && roomClockRef.current.stateVersion === clock.stateVersion &&
+          roomClockRef.current.index === clock.index && roomClockRef.current.lastActorId === currentUser?.id
         fetchYtRadio(track.youtubeVideoId || track.videoId, { limit:1, artist:track.artist }).then(tracks => {
           const latest = roomsRef.current.find(item => item.id === room.id)
-          if (!latest || activeRoomRef.current !== room.id || roomClockRef.current.lastActorId !== currentUser?.id || latest.trackIds.at(-1) !== endedId) return
+          if (!ownsEnd() || !latest || latest.trackIds.at(-1) !== endedId) return
           const next = tracks.find(item => item?.id && item.id !== endedId)
           if (!next) { setIsPlaying(false); announce({isPlaying:false}); return }
           libraryRef.current={...libraryRef.current,[next.id]:sanitizeTrack(next)}
@@ -1290,7 +1301,7 @@ export function usePlaybackEngine({
           commitRoomQueue(latest, ids)
           startRoomQueueAt(room.id, ids, ids.length - 1)
           announce({ index:ids.length - 1, time:0, isPlaying:true })
-        }).catch(() => { setIsPlaying(false); announce({isPlaying:false}) })
+        }).catch(() => { if (ownsEnd()) { setIsPlaying(false); announce({isPlaying:false}) } })
       } else advanceRoomClock()
       return
     }
@@ -1322,22 +1333,21 @@ export function usePlaybackEngine({
     }
     const nextIndex = currentIndex + 1
     if (nextIndex >= queueIds.length) {
-      if (repeatMode !== 'all' && !radioActive.current) {
+      if (repeatMode !== 'all') {
         if (autoplay && typeof autoplayTracks === 'function') {
           Promise.resolve(autoplayTracks(track))
             .then((tracks) => {
-              const list = Array.isArray(tracks) ? tracks.filter((item) => item?.id) : []
+              if (!stillCurrent()) return
+              const list = Array.isArray(tracks) ? tracks.filter((item) => item?.id && item.id !== track?.id) : []
               if (!list.length) {
                 setIsPlaying(false)
                 const endedAt = Math.max(Number(duration) || 0, Number(getPlaybackTime()) || 0)
                 updatePlaybackProgress(endedAt)
                 return
               }
-              const next = list.find((item) => item.id !== track?.id) || list[0]
-              radioActive.current = true
-              playSoloTrack(next, list, { radio: true })
+              playSoloTrack(list[0], list)
             })
-            .catch(() => setIsPlaying(false))
+            .catch(() => { if (stillCurrent()) setIsPlaying(false) })
           return
         }
         setIsPlaying(false)
@@ -1351,6 +1361,7 @@ export function usePlaybackEngine({
         return
       }
       ensurePlayable(candidate).then((playable) => {
+        if (!stillCurrent()) return
         if (playable) startPlaybackAt(0, playable)
         else if(!failedTrackIdsRef.current.has(candidate.id))setIsPlaying(false)
       })
@@ -1362,6 +1373,7 @@ export function usePlaybackEngine({
       return
     }
     ensurePlayable(candidate).then((playable) => {
+      if (!stillCurrent()) return
       if (playable) startPlaybackAt(nextIndex, playable)
       else if(!failedTrackIdsRef.current.has(candidate.id))setIsPlaying(false)
     })
@@ -1384,7 +1396,7 @@ export function usePlaybackEngine({
     if (!total) return
     let nextIndex = currentIndex + 1
     if (nextIndex >= queueIds.length) {
-      if (repeatMode !== 'all' && !radioActive.current) return
+      if (repeatMode !== 'all') return
       nextIndex = 0
     }
     const candidate = queue[nextIndex] || library[queueIds[nextIndex]]
@@ -1393,7 +1405,7 @@ export function usePlaybackEngine({
 
   const fadeEnabled = settings.crossfade && !inRoom && !sleepTimer.endOfTrack &&
     repeatMode !== 'one' && queueIds.length > 0 &&
-    (currentIndex + 1 < queueIds.length || repeatMode === 'all' || radioActive.current)
+    (currentIndex + 1 < queueIds.length || repeatMode === 'all')
 
   function maybeCrossfade(audio) {
     if (!fadeEnabled || document.hidden) return
@@ -1431,7 +1443,7 @@ export function usePlaybackEngine({
     if (activeBackendRef.current !== 'audio') return
     const audio = audioRef.current
     if (Number(audio?.duration) >= 60 && !audio.error) {
-      preloadQueueWindow({ queue, currentIndex, repeatMode: radioActive.current ? 'all' : repeatMode, resolve: candidate=>ensurePlayable(candidate,{preload:true}) })
+      preloadQueueWindow({ queue, currentIndex, repeatMode, resolve: candidate=>ensurePlayable(candidate,{preload:true}) })
     }
     clearStallTimer()
     setBuffering(false)
@@ -1528,8 +1540,9 @@ export function usePlaybackEngine({
   function startRoomQueueAt(roomId, ids, index) {
     const candidate = libraryRef.current[ids[index]] || SEED_BY_ID[ids[index]]
     if (!candidate) return
+    const ticket = ++transition.current
     ensurePlayable(candidate).then((playable) => {
-      if (!playable || activeRoomRef.current !== roomId || roomQueueRef.current[index] !== candidate.id) return
+      if (!playable || ticket !== transition.current || activeRoomRef.current !== roomId || roomQueueRef.current[index] !== candidate.id) return
       beginPlayback(roomId, ids, index, playable)
     })
   }
@@ -1642,11 +1655,10 @@ export function usePlaybackEngine({
     return roomsRef.current.find((room) => room.id === target.roomId) || null
   }
 
-  async function playSearchTrack(candidate, contextTracks = null) {
+  async function playSearchTrack(candidate, contextTracks = null, roomStart = null) {
     if (!candidate) return
-    radioActive.current = false
-    recordTasteSignal('searchPlay',{track:candidate})
-    const targetRoom = searchRoomTarget()
+    const targetRoom = roomStart || searchRoomTarget()
+    if (targetRoom && activeRoomRef.current !== targetRoom.id) return
     const requestId = playRequestRef.current.seq + 1
     if (targetRoom) {
       const targetRole = targetRoom.roles?.[currentUserId]
@@ -1659,6 +1671,9 @@ export function usePlaybackEngine({
       return
     }
     if (playRequestRef.current.id === candidate.id) return
+    const ticket = ++transition.current
+    const version = roomClockRef.current?.stateVersion
+    if (!roomStart) recordTasteSignal('searchPlay',{track:candidate})
     playRequestRef.current = { seq: requestId, id: candidate.id }
     setPendingPlayId(candidate.id)
     if (!targetRoom) {
@@ -1687,7 +1702,8 @@ export function usePlaybackEngine({
       if (!playable) return
       if (targetRoom) {
         const room = roomsRef.current.find((item) => item.id === targetRoom.id)
-        if (!room || room.id !== activeRoomRef.current) return
+        if (!room || room.id !== activeRoomRef.current || ticket !== transition.current ||
+          version !== roomClockRef.current?.stateVersion || !['admin','dj'].includes(room.roles?.[currentUserId])) return
         const { ids, index } = addTrackToRoomQueue(room, playable.id)
         beginPlayback(room.id, ids, index, playable)
         if (viewRef.current !== 'room') {
@@ -1723,7 +1739,7 @@ export function usePlaybackEngine({
       if (!ready) return
       if (targetRoomId) {
         const room = roomsRef.current.find((item) => item.id === targetRoomId)
-        if (!room || room.id !== activeRoomRef.current) return
+        if (!room || room.id !== activeRoomRef.current || !['admin','dj','listener'].includes(room.roles?.[currentUserId])) return
         addTrackToRoomQueue(room, ready.id)
         showToast(`Added "${ready.title}" to ${room.name}`)
       } else {
@@ -1736,7 +1752,6 @@ export function usePlaybackEngine({
   }
 
   async function playSoloQueue(ids, startIndex = 0) {
-    radioActive.current = false
     const clean = ids.filter(Boolean)
     if (!clean.length) return
     const index = Math.max(0, Math.min(startIndex, clean.length - 1))
@@ -1776,10 +1791,9 @@ export function usePlaybackEngine({
     if(activeRoomRef.current){searchTargetRef.current={mode:'room',roomId:activeRoomRef.current};return playSearchTrack(candidate,contextTracks)}
     if (!candidate?.id) return
     if (!currentUser) {
-      startGuestPreview(candidate, contextTracks, options)
+      startGuestPreview(candidate, contextTracks)
       return
     }
-    radioActive.current = options.radio === true
     setPreviewCard(false)
     const context = Array.isArray(contextTracks) ? contextTracks.filter((item) => item?.id) : []
     rememberContextTracks(context, candidate.id)
@@ -1805,7 +1819,7 @@ export function usePlaybackEngine({
     audioRef.current?.pause()
     setIsPlaying(false)
     beginPlayback(SOLO_ROOM_ID, playOrder, index, staged)
-    if (options.radio || !context.length) primeRadioQueue(staged)
+    if (options.radio || (autoplay && !context.length)) primeRadioQueue(staged)
     ensurePlayable(candidate).then((playable) => {
       if (!playable) return
       setLibrary((previous) => ({ ...previous, [playable.id]: sanitizeTrack({ ...previous[playable.id], ...playable }) }))

@@ -115,7 +115,7 @@ export function useCloudBackend(options) {
       if(data.session)await accept(data.session)
       else latest.current.showToast('Check your email to confirm your account, then sign in')
       return {}
-    }catch(error){return {error:error.message}}
+    }catch(error){return {error:error.message,retryAfter:error.retryAfter}}
   }
   async function resetPassword(email) {
     if(!configured)return {message:'Local accounts cannot receive reset emails. Your listening data stays on this device; enable cloud sign-in for email recovery.'}

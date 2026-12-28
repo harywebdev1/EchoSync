@@ -1,3 +1,4 @@
+import { createCloudAdapter } from '../src/cloud/cloudAdapter.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createAccountSession } from '../src/core/accountSession.js'
@@ -68,4 +69,15 @@ test('native library copy rolls back on interruption, retries and isolates accou
   assert.deepEqual(data.tracks,{one:{title:'Saved'}})
   assert.deepEqual(data.playlists[0].trackIds,['one','missing'])
   assert.deepEqual([...source.data],before)
+})
+
+test('signup throttling preserves sign-in and never resends automatically', async () => {
+  let attempts = 0
+  const adapter = createCloudAdapter({ auth: {
+    signUp: async () => { attempts++; return { error: { code: 'over_email_send_rate_limit' } } },
+    signInWithPassword: async () => ({ data: { session: 'ok' } })
+  } })
+  await assert.rejects(adapter.authenticate('signup', {}), { retryAfter: 60 })
+  assert.equal((await adapter.authenticate('signin', {})).session, 'ok')
+  assert.equal(attempts, 1)
 })

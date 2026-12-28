@@ -40,6 +40,7 @@ function VoiceRow({micOn,micMuted,micLevel,speaking,onToggleMic,onMuteMic,onLeav
 export function ChatDrawer({
   room,
   activeTab,
+  unreadRoomCount = 0,
   onTab,
   messages,
   typingMemberId,
@@ -360,6 +361,9 @@ export function ChatDrawer({
         <div className="social-tabs">
           <button className={`social-tab ${activeTab === 'chat' ? 'active' : ''}`} onClick={() => onTab('chat')}>
             <MessageCircle /> Room chat
+            {activeTab !== 'chat' && unreadRoomCount > 0 && (
+              <b className="social-tab-badge" data-testid="room-tab-unread">{unreadRoomCount}</b>
+            )}
           </button>
           <button
             className="social-tab social-tab-lounge"

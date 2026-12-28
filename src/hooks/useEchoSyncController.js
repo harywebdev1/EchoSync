@@ -590,9 +590,10 @@ export function useEchoSyncController() {
     viewRef.current = view
   }, [view])
 
+  const readingChat = chatOpen && activeTab === 'chat' && !queueOpen && !loungeOpen && !fullPlayer
   useEffect(() => {
-    chatOpenRef.current = chatOpen
-  }, [chatOpen])
+    chatOpenRef.current = readingChat
+  }, [readingChat])
 
   useEffect(() => {
     loungeOpenRef.current = loungeOpen
@@ -648,16 +649,21 @@ export function useEchoSyncController() {
   }, [fullPlayer])
 
   useEffect(() => {
-    if (!activeRoomId || !chatOpen || document.hidden) return
-    setUnreadRoomCounts((previous) => {
-      if (!previous[activeRoomId]) return previous
-      const next = { ...previous }
-      delete next[activeRoomId]
-      return next
-    })
-    clearRoomPreview(activeRoomId)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeRoomId, view, chatOpen])
+    if (!activeRoomId || !readingChat) return
+    const markVisibleChatRead = () => {
+      if (document.hidden) return
+      setUnreadRoomCounts((previous) => {
+        if (!previous[activeRoomId]) return previous
+        const next = { ...previous }
+        delete next[activeRoomId]
+        return next
+      })
+      clearRoomPreview(activeRoomId)
+    }
+    markVisibleChatRead()
+    document.addEventListener('visibilitychange', markVisibleChatRead)
+    return () => document.removeEventListener('visibilitychange', markVisibleChatRead)
+  }, [activeRoomId, readingChat])
 
   useEffect(() => () => {
     Object.values(roomPreviewTimersRef.current).forEach((timer) => clearTimeout(timer))
@@ -2360,12 +2366,8 @@ export function useEchoSyncController() {
   async function startRoomTrack(candidate) {
     const roomId = activeRoomRef.current
     if (!roomId || !canControlRoom) { lockToast(); return }
-    const playable = await ensurePlayable(candidate)
-    if (!playable || activeRoomRef.current !== roomId) return
     const room = roomsRef.current.find(item => item.id === roomId)
-    if (!room) return
-    const { ids, index } = addTrackToRoomQueue(room, playable.id)
-    beginPlayback(roomId, ids, index, playable)
+    if (room) return playSearchTrack(candidate, null, room)
   }
 
   function openSearchExperience() {
@@ -2480,7 +2482,6 @@ export function useEchoSyncController() {
     handleAudioReady,
     handleAudioError,
     acceptJoin,
-    addTrackToRoomQueue,
     removeRoomQueueTrack,
     clearRoomQueue,
     importPlaylistToRoom,
@@ -2700,7 +2701,7 @@ export function useEchoSyncController() {
     return false
   }
   const cloudEventRef=useRef(handleCloudEvent);cloudEventRef.current=handleCloudEvent
-  const social = useSocialFeatures({ chatOpen, messages:activeRoom ? messages[activeRoom.id] || [] : [], currentUser, tasteProfile, library, playlists, recent, liked: likedSet, members:memberIndex, rooms, activeRoom, roomPlaybackActive, isPlaying, track,
+  const social = useSocialFeatures({ chatOpen:readingChat, messages:activeRoom ? messages[activeRoom.id] || [] : [], currentUser, tasteProfile, library, playlists, recent, liked: likedSet, members:memberIndex, rooms, activeRoom, roomPlaybackActive, isPlaying, track,
     channelRef, tabIdRef, roomsRef, activeRoomRef, roomClockRef, roomQueueRef, setRooms, setMessages, setPlaylists, setLoungeMessages,
     rememberTrack, toggleLike, queueSoloTrack, playSearchTrack: (candidate, context) => { searchTargetRef.current = { mode: 'solo', roomId: null }; return playSearchTrack(candidate, context) }, playPlaylist, joinRoom, inviteLoungeUser, showToast, upsertLoungeMessage, openUserChannel,
     getPlaybackTime: (...args)=>getPlaybackTime(...args), roomClockTime: (...args)=>roomClockTime(...args),

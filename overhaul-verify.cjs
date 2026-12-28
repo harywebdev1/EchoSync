@@ -146,8 +146,7 @@ module.exports = async function verifyOverhaul({ browser, check, open, APP_URL }
         await page.getByRole('button', { name: 'Liked songs', exact: true }).click()
         await geometry(page, '.library-row')
         if (width<=768) {
-          await page.locator('.mobile-bottom-bar [data-menu]').click()
-          await page.locator('.side-tools [aria-label="Search music"]').click()
+          await page.locator('.mobile-bottom-bar [aria-label="Search"]').click()
         } else await page.keyboard.press('Control+k')
         await page.getByRole('searchbox', { name: 'Search songs, artists, moods' }).fill('Chaleya');await page.getByRole('searchbox', { name: 'Search songs, artists, moods' }).press('Enter')
         await page.locator('.search-result').first().waitFor()

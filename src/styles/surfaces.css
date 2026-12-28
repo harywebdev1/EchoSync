@@ -825,3 +825,154 @@
     padding-bottom: max(16px, env(safe-area-inset-bottom));
   }
 }
+
+.app .mix-board .mix-panel.spotlight .spotlight-search {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: #15151be6;
+  color: white;
+  font: var(--label);
+}
+.app .mix-board .mix-panel.spotlight .spotlight-search svg {
+  padding: 0;
+  background: none;
+  color: inherit;
+  width: 19px;
+  height: 19px;
+}
+.app .mix-board .mix-panel.spotlight .spotlight-search:hover {
+  background: #272733;
+}
+@media (max-width: 960px) {
+  .app .stage .mobile-bottom-bar {
+    display: flex;
+    justify-content: space-between;
+    padding-inline: 4px;
+    gap: 0;
+  }
+  .app .stage .mobile-bottom-bar button.rail-button {
+    --rail-size: min(46px, calc((100vw - 38px) / 7));
+  }
+}
+.app :is(.player-dock, .full-player) button:is(.dock-queue-pill, .fp-queue-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: var(--neutral);
+  color: var(--text);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+}
+.app :is(.player-dock, .full-player) button:is(.dock-queue-pill, .fp-queue-btn) .queue-count-badge {
+  position: static;
+  transform: none;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: inherit;
+  font: 600 14px / 1 var(--font-body);
+  height: auto;
+  width: auto;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+[data-theme="light"] .app :is(.player-dock, .full-player) button:is(.dock-queue-pill, .fp-queue-btn) {
+  background: #e9ebf5;
+  color: #414860;
+}
+[data-theme="light"]
+  .app
+  :is(.player-dock, .full-player)
+  button:is(.dock-queue-pill, .fp-queue-btn):is(:hover, :focus-visible, .active) {
+  background: #dce1f0;
+  color: #202940;
+}
+[data-theme="light"] .app {
+  --wa-in: #eef0f8;
+  --wa-out: #dbe4ff;
+  --wa-text: #15172a;
+  --wa-meta: #454e67;
+  --wa-tick: #1845b4;
+}
+[data-theme="light"] .app .social .msg-row .bubble {
+  background: var(--wa-in);
+  color: var(--wa-text);
+}
+[data-theme="light"] .app .social .msg-row.mine .bubble {
+  background: var(--wa-out);
+}
+[data-theme="light"] .app .social .msg-row .bubble :is(.message-copy, .message-copy span, .message-chevron) {
+  color: var(--wa-text);
+  opacity: 1;
+}
+[data-theme="light"] .app .social .msg-row .bubble :is(.bubble-meta, .bubble-meta span) {
+  color: var(--wa-meta);
+  opacity: 1;
+}
+[data-theme="light"] .app .social .msg-row .bubble :is(.msg-author button, .mention-pill, .reply-bubble strong) {
+  color: #163c9c;
+  opacity: 1;
+}
+[data-theme="light"] .app .social .msg-row .bubble :is(.mention-pill, .message-chevron):hover {
+  background: #c8d7ff;
+  color: #102769;
+}
+[data-theme="light"] .app .avatar:not(:has(img)) {
+  background: #364c90;
+  color: white;
+  text-shadow: none;
+  opacity: 1;
+}
+[data-theme="light"] .app .lyrics-shell,
+[data-theme="light"] .app .lyrics-shell .lyrics-body {
+  background: var(--surface-solid);
+  color: var(--text);
+}
+[data-theme="light"]
+  .app
+  .lyrics-shell
+  :is(
+    .lyric-line,
+    .plain-line,
+    .lyrics-placeholder,
+    .lyric-orig,
+    .lyric-en,
+    .lyric-time,
+    .translate-btn,
+    .auto-toggle
+  ) {
+  opacity: 1;
+  color: #414860;
+  text-shadow: none;
+  filter: none;
+}
+[data-theme="light"]
+  .app
+  .lyrics-shell
+  :is(.lyric-line, .translate-btn, .auto-toggle):is(:hover, :focus-visible, .active, .on) {
+  background: #e5ebff;
+  color: #153ca7;
+}
+[data-theme="light"] .app .lyrics-shell .lyric-line.active :is(span, .lyric-orig, .lyric-en, .lyric-time) {
+  color: inherit;
+  opacity: 1;
+}
+[data-theme="light"]
+  .app
+  :is(.sidebar, .social, .modal, .player-dock, .mobile-mini, .search-command-surface)
+  :is(.text-btn, .icon-btn, .nav-item, .room-link):hover:not(:disabled, .active, .primary-btn) {
+  background: #e4e8f5;
+  color: #1f2948;
+}
+[data-theme="light"] .app :is(.studio-rail, .mobile-bottom-bar) .rail-button:hover:not([aria-current], [data-menu]) {
+  background: #e4e8f5;
+  color: #1f2948;
+}
