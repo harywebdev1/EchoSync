@@ -44,7 +44,11 @@ export async function createYouTubeBridge({ host, videoId, state, onDuration, on
     clearTimeout(watchdog)
     waiting = false
     retried = false
-    if (!verified) watchdog = setTimeout(() => fail('stalled'), timeout)
+    if (!verified) watchdog = setTimeout(() => {
+      if (disposed || verified) return
+      if (document.hidden) { arm(timeout); return }
+      fail('stalled')
+    }, timeout)
   }
   const sync = () => {
     if (!apiReady || disposed) return
@@ -90,7 +94,7 @@ export async function createYouTubeBridge({ host, videoId, state, onDuration, on
           retried = true
           player.playVideo()
         }
-        if (idle >= 15000) { fail('stalled'); return }
+        if (idle >= 15000 && !document.hidden) { fail('stalled'); return }
       }
     } else { lastAdvanceAt=Date.now(); lastTime=Number(player.getCurrentTime()) || 0 }
     if (!desired.playing && status === 1) player.pauseVideo()

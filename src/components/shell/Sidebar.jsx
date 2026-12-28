@@ -1,3 +1,4 @@
+import { SidebarTools } from './StageBar.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { Logo } from './Logo.jsx'
 import {
@@ -23,6 +24,7 @@ import { Equalizer } from './Equalizer.jsx'
 import { Avatar } from '../Avatar'
 
 export function Sidebar({
+  notifications,onReadNotifications,onClearNotifications,onSearch,
   room,
   rooms,
   view,
@@ -108,6 +110,7 @@ export function Sidebar({
           </button>
         </div>
 
+        <SidebarTools {...{notifications,onReadNotifications,onClearNotifications,onSearch,currentUser}} onSettings={openProfile} onClose={onMinimize}/>
         <div className="side-middle">
 
           <nav className="side-nav">

@@ -501,6 +501,10 @@ export function usePlaybackEngine({
       if (attemptId !== playAttemptIdRef.current || !isPlayingRef.current) return
       const currentTime = Number(audio.currentTime) || 0
       if (!audio.paused && currentTime > startAt + 0.12) return
+      if (document.hidden && !audio.error) {
+        if (audio.paused && !audio.ended) audio.play()?.catch(()=>{})
+        return
+      }
       recoverCurrentStream('resume', {
         resumeTime: Math.max(currentTime, Number(resumeTime) || 0, progressRef.current),
         wasPlaying: true,
@@ -703,6 +707,7 @@ export function usePlaybackEngine({
 
   function beginPlayback(key, ids, index, candidate) {
     invalidateRecovery()
+    resumeOnVisibleRef.current=false
     setStoppedId(null)
     const previousTrack = track
     const elapsed = Number(progressRef.current) || 0
@@ -828,19 +833,13 @@ export function usePlaybackEngine({
   // Playing any track immediately fills Up Next from that track's official
   // RDAMVM radio. The queue keeps its current order; radio rows are appended.
   function primeRadioQueue(candidate) {
-    const videoId = candidate?.youtubeVideoId
-    if (activeRoomRef.current) return
-    const room = null
-    if (!videoId || (!room && radioActive.current)) return
-    if (room && (!canControlRoom || roomClockRef.current.lastActorId !== currentUser?.id || currentIndex < queue.length - 2)) return
-    const primeKey = (room?.id || 'solo') + ':' + videoId
-    if (radioPrimedRef.current.has(primeKey)) return
-    radioPrimedRef.current.add(primeKey)
+    const videoId = candidate?.youtubeVideoId || candidate?.videoId
+    if (activeRoomRef.current || !videoId) return
+    const sourceQueue = soloQueueRef.current
     fetchYtRadio(videoId, { limit: 25, artist: candidate.artist })
       .then((tracks) => {
-        if (room && activeRoomRef.current !== room.id) return
-        const latestRoom = room ? roomsRef.current.find(item => item.id === room.id) : null
-        const existing = new Set(latestRoom?.trackIds || soloQueueRef.current)
+        if (activeRoomRef.current || soloQueueRef.current !== sourceQueue) return
+        const existing = new Set(sourceQueue)
         const extra = (Array.isArray(tracks) ? tracks : [])
           .filter((item) => item?.id && item.id !== candidate.id && !existing.has(item.id))
         if (!extra.length) return
@@ -851,8 +850,7 @@ export function usePlaybackEngine({
           return next
         })
         extra.forEach((item) => saveLibraryEntry(item.id, item))
-        if (latestRoom) commitRoomQueue(latestRoom, [...latestRoom.trackIds, ...extra.map(item => item.id)])
-        else commitSoloQueue([...soloQueueRef.current, ...extra.map((item) => item.id)], { currentId: candidate.id })
+        commitSoloQueue([...soloQueueRef.current, ...extra.map((item) => item.id)], { currentId: candidate.id })
       })
       .catch(() => {})
   }
@@ -1256,8 +1254,14 @@ export function usePlaybackEngine({
       if (audio) {
         loadedUrlRef.current = warmedNext.streamUrl
         audio.src = warmedNext.streamUrl
-        audio.play()?.catch(() => { resumeOnVisibleRef.current=true;setIsPlaying(false);isPlayingRef.current=false;setBuffering(false) })
+        const playback = audio.play()
         startPlaybackAt(nativeNextIndex, warmedNext)
+        const attempt = playAttemptIdRef.current
+        playback?.catch(() => {
+          if (attempt !== playAttemptIdRef.current || !audio.paused || !isPlayingRef.current || loadedUrlRef.current !== warmedNext.streamUrl) return
+          resumeOnVisibleRef.current = document.hidden
+          setIsPlaying(false);isPlayingRef.current=false;setBuffering(false)
+        })
         return
       }
     }
@@ -1801,7 +1805,7 @@ export function usePlaybackEngine({
     audioRef.current?.pause()
     setIsPlaying(false)
     beginPlayback(SOLO_ROOM_ID, playOrder, index, staged)
-    primeRadioQueue(staged)
+    if (options.radio || !context.length) primeRadioQueue(staged)
     ensurePlayable(candidate).then((playable) => {
       if (!playable) return
       setLibrary((previous) => ({ ...previous, [playable.id]: sanitizeTrack({ ...previous[playable.id], ...playable }) }))
@@ -2120,7 +2124,15 @@ export function usePlaybackEngine({
       isPlayingRef.current=true;setIsPlaying(true);setBuffering(false);setStreamRecovering(false)
       if(activeBackendRef.current==='iframe')youtubeRef.current?.playVideo()
       else if(audioRef.current?.ended)handleEndedRef.current?.()
-      else if(audioRef.current?.paused)audioRef.current.play()?.catch(()=>{setIsPlaying(false);isPlayingRef.current=false;setBuffering(false)})
+      else if(audioRef.current?.paused){
+        const audio=audioRef.current, attempt=playAttemptIdRef.current
+        audio.play()?.catch(()=>{
+          if(attempt!==playAttemptIdRef.current || !audio.paused)return
+          setIsPlaying(false);isPlayingRef.current=false;setBuffering(false)
+        })
+      } else if(audioRef.current && loadedUrlRef.current){
+        scheduleAdvanceCheck(audioRef.current,playAttemptIdRef.current,audioRef.current.currentTime,progressRef.current)
+      }
     }
     document.addEventListener('visibilitychange',resume)
     return()=>document.removeEventListener('visibilitychange',resume)

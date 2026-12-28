@@ -1,32 +1,10 @@
-import { trackArtworkSources } from '../lib/media.js'
-import { useMemo, useState, useEffect } from 'react'
-import { paletteFromTrack, extractArtworkPalette, resolveTrackArtwork } from '../lib/appServices.js'
-
-export function useTrackPalette(track) {
-  const trackKey = track?.id && track.id !== 'empty' ? track.id : ''
-  const cover = resolveTrackArtwork(track) || ''
-  const fallback = useMemo(
-    () => paletteFromTrack(track),
-    [trackKey, cover, track?.c1, track?.c2, track?.artist, track?.title],
-  )
-  const [palette, setPalette] = useState(fallback)
-
-  useEffect(() => {
-    setPalette(fallback)
-    if (!cover || !trackKey) return undefined
-    let cancelled = false
-    ;(async () => {
-      for (const source of trackArtworkSources(track)) {
-        const extracted = await extractArtworkPalette(source)
-        if (cancelled) return
-        if (extracted) { setPalette({ ...fallback, ...extracted }); return }
-      }
-    })()
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [fallback, cover, trackKey])
-
-  return palette
+// Shared by dock, queue, room and fullscreen controls. Independent of artwork.
+export const playbackPalette = {
+  '--accent': '#204ff0',
+  '--accent-2': '#204ff0',
+  '--song-accent': '#204ff0',
+  '--song-accent-rgb': '32, 79, 240',
+  '--song-accent-2': '#204ff0',
+  '--song-glow': 'transparent',
+  '--song-surface': 'var(--surface-solid)',
 }

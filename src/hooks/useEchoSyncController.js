@@ -91,7 +91,7 @@ import { ROLE_COPY } from '../components/shared/roomRoles'
 import { usePlaybackEngine } from './usePlaybackEngine.js'
 import { useRoomSync } from './useRoomSync.js'
 import { rankBySearchSimilarity, searchSimilarity } from '../core/searchRanking.js'
-import { useTrackPalette } from './useTrackPalette.js'
+import { playbackPalette } from './useTrackPalette.js'
 import { artistPath, artistSlug, normalizeHandle, parseRoute, ROUTE_KEY, slugToArtistName, userPath } from '../lib/router.js'
 
 // Connects session, library and community actions to the playback/sync hooks.
@@ -3239,21 +3239,7 @@ export function useEchoSyncController() {
 
   const recentSearches = tasteProfile.searches.map((entry) => entry.query).filter(Boolean)
 
-  const trackPalette = useTrackPalette(track)
-
-  const accent = trackPalette?.accent || displayRoom.accent || '#f16b73'
-
-  const accent2 = trackPalette?.accent2 || displayRoom.accent2 || '#f2b38e'
-
-  const rootStyle = {
-    '--accent': accent,
-    '--accent-2': accent2,
-    '--song-accent': accent,
-    '--song-accent-rgb': trackPalette?.accentRgb || '145, 100, 210',
-    '--song-accent-2': accent2,
-    '--song-glow': trackPalette?.glow || `color-mix(in srgb, ${accent} 30%, transparent)`,
-    '--song-surface': trackPalette?.surface || `color-mix(in srgb, ${accent} 13%, #0b0c0f)`,
-  }
+  const rootStyle = playbackPalette
 
   useOverlayHistory([
     { id: 'full-player', open: Boolean(fullPlayer), onClose: () => { setFullPlayer(false) } },

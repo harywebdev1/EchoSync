@@ -104,7 +104,6 @@ const LIBRARY_STREAM_TTL = 1000 * 60 * 45
 
 const MAX_SESSION_IDS = 300
 
-const MAX_PALETTE_ENTRIES = 150
 
 
 const RESUME_ADVANCE_TIMEOUT = 1800
@@ -553,203 +552,6 @@ function safeMediaUrl(value) {
   return text.replace(/^http:\/\//i, 'https://')
 }
 
-const PALETTE_CACHE = new Map()
-
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value))
-}
-
-function parseHexColor(value) {
-  const text = String(value || '').trim().replace(/^#/, '')
-  if (!/^[0-9a-f]{3}$|^[0-9a-f]{6}$/i.test(text)) return null
-  const expanded = text.length === 3 ? text.split('').map((part) => `${part}${part}`).join('') : text
-  const number = Number.parseInt(expanded, 16)
-  return { r: (number >> 16) & 255, g: (number >> 8) & 255, b: number & 255 }
-}
-
-function rgbToHsl({ r, g, b }) {
-  const red = r / 255
-  const green = g / 255
-  const blue = b / 255
-  const max = Math.max(red, green, blue)
-  const min = Math.min(red, green, blue)
-  const delta = max - min
-  let hue = 0
-  if (delta) {
-    if (max === red) hue = ((green - blue) / delta) % 6
-    else if (max === green) hue = (blue - red) / delta + 2
-    else hue = (red - green) / delta + 4
-    hue *= 60
-    if (hue < 0) hue += 360
-  }
-  const lightness = (max + min) / 2
-  const saturation = delta ? delta / (1 - Math.abs(2 * lightness - 1)) : 0
-  return { h: hue, s: saturation, l: lightness }
-}
-
-function hslToRgb(hue, saturation, lightness) {
-  const h = ((hue % 360) + 360) % 360
-  const s = clamp(saturation, 0, 1)
-  const l = clamp(lightness, 0, 1)
-  const chroma = (1 - Math.abs(2 * l - 1)) * s
-  const segment = h / 60
-  const second = chroma * (1 - Math.abs((segment % 2) - 1))
-  let rgb = [0, 0, 0]
-  if (segment < 1) rgb = [chroma, second, 0]
-  else if (segment < 2) rgb = [second, chroma, 0]
-  else if (segment < 3) rgb = [0, chroma, second]
-  else if (segment < 4) rgb = [0, second, chroma]
-  else if (segment < 5) rgb = [second, 0, chroma]
-  else rgb = [chroma, 0, second]
-  const match = l - chroma / 2
-  return {
-    r: Math.round((rgb[0] + match) * 255),
-    g: Math.round((rgb[1] + match) * 255),
-    b: Math.round((rgb[2] + match) * 255),
-  }
-}
-
-function cssColor({ r, g, b }, alpha = 1) {
-  return alpha >= 1 ? `rgb(${r} ${g} ${b})` : `rgba(${r}, ${g}, ${b}, ${alpha})`
-}
-
-function hashHue(value, offset = 0) {
-  let hash = 0
-  const text = String(value || 'EchoSync')
-  for (let index = 0; index < text.length; index += 1) hash = ((hash * 31) + text.charCodeAt(index)) % 360
-  return (hash + offset) % 360
-}
-
-function paletteFromHue(hue, saturation = 0.68, lightness = 0.58, fallback = null) {
-  const primary = hslToRgb(hue, saturation, lightness)
-  const secondary = hslToRgb(hue + 28, Math.max(0.45, saturation - 0.12), Math.min(0.72, lightness + 0.08))
-  return {
-    accent: cssColor(primary),
-    accent2: fallback?.accent2 || cssColor(secondary),
-    glow: cssColor(primary, 0.34),
-    surface: cssColor(primary, 0.12),
-    hue,
-    saturation,
-    lightness,
-  }
-}
-
-function paletteFromTrack(track) {
-  if (!track || track.id === 'empty') return null
-  const colorA = parseHexColor(track.c2)
-  const colorB = parseHexColor(track.c1)
-  const chosen = colorA || colorB
-  if (!chosen) return paletteFromHue(hashHue(`${track.artist || ''} ${track.title || ''}`))
-  const hsl = rgbToHsl(chosen)
-  const hue = hsl.s < 0.16 ? hashHue(`${track.artist || ''} ${track.title || ''}`) : hsl.h
-  const secondary = colorB && colorB !== chosen ? rgbToHsl(colorB) : null
-  const base = paletteFromHue(
-    hue,
-    clamp(Math.max(hsl.s, 0.56), 0.5, 0.84),
-    clamp(hsl.l, 0.5, 0.64),
-  )
-  if (secondary) {
-    const secondaryHue = secondary.s < 0.12 ? hue + 32 : secondary.h
-    base.accent2 = cssColor(hslToRgb(secondaryHue, clamp(Math.max(secondary.s, 0.42), 0.4, 0.72), clamp(secondary.l, 0.55, 0.74)))
-  }
-  return base
-}
-
-function artworkImageSource(cover) {
-  const normalized = normalizeArtworkUrl(cover)
-  if (!normalized) return null
-  if (normalized.startsWith('data:') || normalized.startsWith('blob:') || normalized.startsWith('/')) return apiUrl(normalized)
-  return proxyMedia(normalized)
-}
-
-function loadArtworkCanvasSource(source) {
-  return new Promise((resolve, reject) => {
-    const image = new Image()
-    image.crossOrigin = 'anonymous'
-    image.decoding = 'async'
-    image.onload = () => resolve(image)
-    image.onerror = () => reject(new Error('Artwork could not be read'))
-    image.src = source
-  })
-}
-
-function paletteFromArtworkPixels(data) {
-  const buckets = new Map()
-  for (let index = 0; index < data.length; index += 4) {
-    const alpha = data[index + 3]
-    if (alpha < 150) continue
-    const red = data[index]
-    const green = data[index + 1]
-    const blue = data[index + 2]
-    const hsl = rgbToHsl({ r: red, g: green, b: blue })
-    if (hsl.l < 0.08 || hsl.l > 0.94 || hsl.s < 0.12) continue
-    const key = `${Math.round(red / 24)}:${Math.round(green / 24)}:${Math.round(blue / 24)}`
-    const weight = 1 + (hsl.s * 2.2) + (1 - Math.abs(hsl.l - 0.55))
-    const bucket = buckets.get(key) || { r: 0, g: 0, b: 0, count: 0, weight: 0, hue: hsl.h, saturation: hsl.s, lightness: hsl.l }
-    bucket.r += red
-    bucket.g += green
-    bucket.b += blue
-    bucket.count += 1
-    bucket.weight += weight
-    bucket.hue = hsl.h
-    bucket.saturation = (bucket.saturation + hsl.s) / 2
-    bucket.lightness = (bucket.lightness + hsl.l) / 2
-    buckets.set(key, bucket)
-  }
-  const ranked = [...buckets.values()].sort((a, b) => (b.weight * Math.sqrt(b.count)) - (a.weight * Math.sqrt(a.count)))
-  if (!ranked.length) return null
-  const primary = ranked[0]
-  const hue = primary.saturation < 0.18 ? hashHue(`${primary.r}${primary.g}${primary.b}`) : primary.hue
-  const saturation = clamp(Math.max(primary.saturation, 0.58), 0.52, 0.86)
-  const lightness = clamp(primary.lightness, 0.48, 0.62)
-  const accent = hslToRgb(hue, saturation, lightness)
-  const partner = ranked.find((bucket) => {
-    const delta = Math.abs(bucket.hue - hue)
-    return bucket.count >= 3 && (delta > 36 && delta < 324) && bucket.saturation > 0.24
-  })
-  const accent2 = partner
-    ? hslToRgb(partner.hue, clamp(partner.saturation, 0.42, 0.76), clamp(partner.lightness, 0.52, 0.72))
-    : hslToRgb(hue + 28, Math.max(0.45, saturation - 0.12), Math.min(0.72, lightness + 0.08))
-  return {
-    accent: cssColor(accent),
-    accent2: cssColor(accent2),
-    accentRgb: `${accent.r}, ${accent.g}, ${accent.b}`,
-    glow: cssColor(accent, 0.34),
-    surface: cssColor(accent, 0.13),
-  }
-}
-
-async function extractArtworkPalette(cover) {
-  const source = artworkImageSource(cover)
-  if (!source) return null
-  if (PALETTE_CACHE.has(source)) {
-    const cached = PALETTE_CACHE.get(source)
-    PALETTE_CACHE.delete(source)
-    PALETTE_CACHE.set(source, cached)
-    return cached
-  }
-  const task = (async () => {
-    const image = await loadArtworkCanvasSource(source)
-    const canvas = document.createElement('canvas')
-    canvas.width = 36
-    canvas.height = 36
-    const context = canvas.getContext('2d', { willReadFrequently: true })
-    if (!context) return null
-    context.drawImage(image, 0, 0, canvas.width, canvas.height)
-    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
-    return paletteFromArtworkPixels(pixels)
-  })()
-  PALETTE_CACHE.set(source, task)
-  while (PALETTE_CACHE.size > MAX_PALETTE_ENTRIES) {
-    PALETTE_CACHE.delete(PALETTE_CACHE.keys().next().value)
-  }
-  try {
-    return await task
-  } catch {
-    PALETTE_CACHE.delete(source)
-    return null
-  }
-}
 
 
 function likedTrackId(value) {
@@ -2093,7 +1895,6 @@ export {
   YOUTUBE_CACHE_TTL,
   LIBRARY_STREAM_TTL,
   MAX_SESSION_IDS,
-  MAX_PALETTE_ENTRIES,
   RESUME_ADVANCE_TIMEOUT,
   rememberBoundedId,
   trimBoundedSet,
@@ -2141,19 +1942,6 @@ export {
   normalize,
   safeText,
   safeMediaUrl,
-  PALETTE_CACHE,
-  clamp,
-  parseHexColor,
-  rgbToHsl,
-  hslToRgb,
-  cssColor,
-  hashHue,
-  paletteFromHue,
-  paletteFromTrack,
-  artworkImageSource,
-  loadArtworkCanvasSource,
-  paletteFromArtworkPixels,
-  extractArtworkPalette,
   likedTrackId,
   likedIdsFrom,
   mergeLikedTracks,

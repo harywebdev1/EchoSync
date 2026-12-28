@@ -389,7 +389,7 @@ export default function App() {
         />
 
         <div data-pinned={pinned} className={`shell ${shellDrawerOpen ? '' : 'chat-collapsed'}`}>
-          <Sidebar
+          <Sidebar notifications={notifications} onReadNotifications={markNotificationsRead} onClearNotifications={clearNotifications}
             room={displayRoom}
             rooms={rooms}
             view={view}
@@ -434,24 +434,16 @@ export default function App() {
                 <AudioLines size={16} />
               </button>
             )}
-            <StageBar onNavigate={navigateView} notifications={notifications} onReadNotifications={markNotificationsRead} onClearNotifications={clearNotifications} searchQuery={searchQuery} onSearchQuery={setSearchQuery} searchOpen={searchOpen}
-              room={displayRoom}
+            <StageBar onNavigate={navigateView} searchQuery={searchQuery} onSearchQuery={setSearchQuery} searchOpen={searchOpen}
               view={view}
-              inRoom={roomPlaybackActive}
               currentUser={currentUser}
-              chatOpen={chatOpen}
-              unreadCount={activeRoomUnread}
-              onOpenProfile={openProfile}
               onOpenChannel={openUserChannel}
               onSearch={openSearchExperience}
-              onToggleChat={() => setChatOpen((value) => !value)}
               onHome={() => navigateView('home')}
               onLogin={() => openAuth('signin')}
-              onSignUp={() => openAuth('signup')}
-              onPreview={previewMenu} onPreviewEnd={hideMenu} pinned={pinned}
+              onPreview={previewMenu} onPreviewEnd={hideMenu} onShortcut={()=>{clearTimeout(menuTimer.current);setPreview(false)}} pinned={pinned}
               onOpenSidebar={() => matchMedia('(min-width:961px)').matches ? (pinned ? minimizeMenu() : setPinned(true)) : setSidebarOpen(true)}
               loungeOpen={loungeOpen}
-              unreadLoungeCount={loungeUnreadCount}
               onToggleLounge={() => (loungeOpen ? closeLounge() : openLounge())}
             />
 

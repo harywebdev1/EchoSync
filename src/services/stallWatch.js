@@ -10,6 +10,7 @@ export function watchStall(audio, isCurrent, finish) {
       timer = setTimeout(check, 8000)
       return
     }
+    if (!audio.error && globalThis.document?.hidden) { timer = setTimeout(check, 8000); return }
     finish('stalled')
   }
   return () => clearTimeout(timer)

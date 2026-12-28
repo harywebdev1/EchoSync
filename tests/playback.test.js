@@ -20,6 +20,7 @@ async function setup(t) {
   let events
   class Player {
     constructor(_, options) { events = options.events }
+    loadVideoById() { model.time=0 }
     getCurrentTime() { return model.time }
     getDuration() { return model.duration ?? 180 }
     getPlayerState() { return model.status }
@@ -297,4 +298,36 @@ test('evicting a warmed track releases the media resource', async t => {
   await preloadTrack({id:'warm',streamUrl:'blob:local'})
   evictPreloadedTrack('warm')
   assert.equal(released,true)
+})
+
+test('hidden tab suspension does not exhaust a track or lose the next load', async t=>{
+  const {model,calls,tick,bridge,events}=await setup(t)
+  document.hidden=true
+  model.status=2
+  tick(32000)
+  assert.equal(bridge.active,true)
+  assert.equal(calls.filter(x=>x==='play').length,1)
+  assert.equal(bridge.loadVideoById('next'),true)
+  tick(32000)
+  assert.equal(bridge.active,true)
+  document.hidden=false
+  events.onStateChange({data:1})
+  model.time=2
+  tick(250)
+  assert.equal(bridge.ready,true)
+  assert.ok(!calls.includes('stalled'))
+})
+
+test('native background wait survives suspension and still recovers a foreground stall',t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  globalThis.document={hidden:true}
+  t.after(()=>{delete globalThis.document})
+  const results=[]
+  const cancel=watchStall({currentTime:5,paused:false,ended:false},()=>true,result=>results.push(result))
+  t.after(cancel)
+  t.mock.timers.tick(32000)
+  assert.deepEqual(results,[])
+  document.hidden=false
+  t.mock.timers.tick(8000)
+  assert.deepEqual(results,['stalled'])
 })

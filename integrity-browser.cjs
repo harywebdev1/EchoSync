@@ -30,7 +30,7 @@ let passed = 0, failed = 0, caseIndex = 0
       if(consoleErrors.length)console.error('Browser console:',consoleErrors)
       console.error(await page.evaluate(() => ({ audio: [...document.querySelectorAll('audio')].map(a => ({ duration: a.duration, paused: a.paused, readyState: a.readyState, error: a.error?.code })), alerts: [...document.querySelectorAll('[role=alert], .toast')].map(e => e.textContent) })).catch(error => ({diagnosticError:error.message})))
       if (!process.env.ECHOSYNC_COLLECT) throw error
-      console.error('FAIL', name, error.message.slice(0,300), error.stack.split('\n').find(line=>line.includes('.cjs:')))
+      console.error('FAIL', name, error.message.slice(0,700), error.stack.split('\n').find(line=>line.includes('.cjs:')))
       failed++
     } finally { await context.close() }
   }
@@ -43,11 +43,41 @@ let passed = 0, failed = 0, caseIndex = 0
   open.room = async page => {
     const mobile = await page.locator('.mobile-bottom-bar').isVisible()
     if (mobile) await page.locator('.mobile-bottom-bar [aria-label="Rooms"]').click()
-    else await page.locator('.stage-bar').getByText('Listening rooms',{exact:true}).first().click()
+    else await page.locator('.studio-rail').getByRole('button',{name:'Listening rooms',exact:true}).first().click()
     await page.locator('.room-card').filter({hasText:'Integrity Room'}).first().click()
     await page.locator('.room-head').waitFor()
   }
   try {
+  for(const width of [360,390,1440]) await check('Sidebar home '+width,{},async page=>{
+    await page.setViewportSize({width,height:width>960?900:800})
+    await open(page)
+    const menu=page.locator(width>960?'.studio-rail [data-menu]':'.mobile-bottom-bar [data-menu]')
+    const metrics=await page.evaluate(()=>{
+      const box=s=>document.querySelector(s).getBoundingClientRect()
+      return [document.documentElement.scrollWidth,box('.mix-board').top,box('.station .radio-seed').bottom,box('.station .panel-action').top,box('.board-switch').right,box('.stage-bar').height]
+    })
+    console.log('geometry',width,metrics)
+    assert.ok(metrics[0]<=width && metrics[2]<=metrics[3] && metrics[4]<=width && metrics[5]===0)
+    const station=page.locator('.station .radio-seed')
+    const artist=await station.innerText()
+    if (await page.locator('.station-change').count()) {
+      await page.locator('.station-change').click()
+      assert.notEqual(await station.innerText(),artist)
+    }
+    await page.getByRole('button',{name:'My music',exact:true}).click()
+    await page.locator('.personal-shelves').waitFor()
+    await page.getByRole('button',{name:'Discover',exact:true}).click()
+    await menu.click()
+    await page.locator('.side-tools .notification-bell').click()
+    await page.getByRole('heading',{name:'Recent activity'}).waitFor()
+    await page.keyboard.press('Escape')
+    await menu.click()
+    await page.locator('.side-tools [aria-label="Search music"]').click()
+    await page.waitForFunction(()=>document.activeElement?.id==='canonical-search-input')
+    await page.keyboard.press('Escape')
+    await open.room(page)
+  })
+
     for (const mobile of [false,true]) await check('Two clients keep room playback during navigation and reconnect '+(mobile?'mobile':'desktop'), {roomPeer:true}, async host=>{
       const guestContext=await browser.newContext({storageState:fixtureState({roomPeer:true,activeUser:'peer'}),viewport:mobile?{width:390,height:844}:{width:1440,height:900}})
       try {
@@ -69,7 +99,7 @@ let passed = 0, failed = 0, caseIndex = 0
         for(const page of [host,guest]){
           await open(page)
           if (mobile && page===guest) await page.locator('.mobile-bottom-bar [aria-label="Rooms"]').click()
-          else await page.locator('.stage-bar').getByText('Listening rooms',{exact:true}).first().click()
+          else await page.locator('.studio-rail').getByRole('button',{name:'Listening rooms',exact:true}).first().click()
           await page.locator('.room-card').filter({hasText:'Integrity Room'}).first().click()
           await page.locator('.room-head').waitFor()
         }
@@ -80,12 +110,12 @@ let passed = 0, failed = 0, caseIndex = 0
         await guest.waitForFunction(playing)
         console.log('Joined playback')
         if(mobile) await guest.locator('.mobile-bottom-bar [aria-label="Home"]').click()
-        else await guest.locator('.stage-bar').getByText('Home',{exact:true}).first().click()
+        else await guest.locator('.studio-rail').getByRole('button',{name:'Home',exact:true}).first().click()
         await guest.getByRole('button',{name:'Close leave room dialog'}).click()
         await guest.locator('.es-modal-card').waitFor({state:'detached'})
         await guest.locator('.room-head').waitFor()
         if(mobile) await guest.locator('.mobile-bottom-bar [aria-label="Home"]').click()
-        else await guest.locator('.stage-bar').getByText('Home',{exact:true}).first().click()
+        else await guest.locator('.studio-rail').getByRole('button',{name:'Home',exact:true}).first().click()
         await guest.getByRole('button',{name:'Keep Room in Background'}).click()
         await guest.locator('.home-view').waitFor()
         const seek=host.getByLabel('Seek playback',{exact:true}).first()
@@ -130,14 +160,14 @@ let passed = 0, failed = 0, caseIndex = 0
       },{times:1})
       await page.goto(APP_URL,{waitUntil:'commit'})
       await page.locator('.boot').waitFor()
-      await page.locator('.studio-links').waitFor()
+      await page.locator('.studio-rail').waitFor()
       await page.locator('.studio-rail [aria-label="Search"]').click()
       await page.waitForFunction(()=>document.activeElement?.id==='canonical-search-input')
       await page.keyboard.press('Escape')
-      await page.locator('.studio-links').waitFor()
+      await page.locator('.studio-rail').waitFor()
+      await page.locator('.studio-rail [data-menu]').click()
       await page.locator('.theme-switch:visible').first().click()
       await page.waitForFunction(()=>document.documentElement.dataset.theme==='light')
-      await page.locator('.studio-rail [data-menu]').click()
       await page.locator('.sidebar.mobile-open').waitFor()
       for (const [path,selector] of [['/library','.playlist-card'],['/artist/abdul-hannan','.artist-name'],['/@integrity','.channel-name']]) {
         await page.goto(APP_URL+path,{waitUntil:'domcontentloaded'})
@@ -341,7 +371,7 @@ let passed = 0, failed = 0, caseIndex = 0
           await page.locator('.social:not(.lounge-drawer)').waitFor({ state: 'attached' })
           if (!await page.getByRole('button', { name: 'Record voice note', exact: true }).isVisible()) await page.getByRole('button', { name: /Toggle room chat/ }).click()
         } else {
-          await page.getByRole('navigation',{name:'Music'}).getByText('Public lounge').click()
+          await page.getByRole('navigation',{name:'Music'}).getByRole('button',{name:'Public lounge',exact:true}).click()
         }
         const panel = page.locator(room ? '.social:not(.lounge-drawer)' : '[data-testid="lounge-drawer"]').first()
         await panel.getByRole('button', { name: room ? 'Record voice note' : 'Record a Lounge voice note', exact: true }).click()
@@ -392,7 +422,7 @@ let passed = 0, failed = 0, caseIndex = 0
           }).observe(document.querySelector('.app'), { childList: true, subtree: true })
         })
         if (mobile) await page.getByRole('button',{name:'Close full player'}).click()
-        const nav = page.locator(mobile ? '.mobile-bottom-bar' : '[aria-label=Music]')
+        const nav = page.locator(mobile ? '.mobile-bottom-bar' : '.studio-rail')
         await nav.getByRole('button', { name: mobile ? /^Library/ : /^Your library/ }).click()
         await page.locator('.library-view').waitFor()
         await page.getByRole('button', { name: 'Liked songs', exact:true }).click()
@@ -409,7 +439,7 @@ let passed = 0, failed = 0, caseIndex = 0
           await page.locator('[data-testid=solo-queue-drawer]').waitFor()
           await page.getByRole('button', { name: 'Close queue', exact: true }).click()
         }
-        await page.locator(mobile ? '[data-testid=lounge-mobile-btn]' : '[aria-label=Music] button:has-text("Public lounge")').click()
+        await page.locator(mobile ? '[data-testid=lounge-mobile-btn]' : '.studio-rail [aria-label="Public lounge"]').click()
         await page.locator('[data-testid=lounge-drawer]').waitFor()
         await page.getByRole('button', { name: 'Close lounge', exact: true }).click()
         await page.waitForFunction(() => {
@@ -465,7 +495,7 @@ let passed = 0, failed = 0, caseIndex = 0
       await page.evaluate(() => window.__mediaActions.pause())
       await page.waitForFunction(() => document.querySelector('[data-testid=root-audio]').paused)
       assert.equal(await page.locator('[data-testid=root-audio]').evaluate((node, previous) => node === previous, original), true)
-      await page.locator('.stage-bar').getByText('Listening rooms', {exact:true}).first().click()
+      await page.locator('.studio-rail').getByRole('button',{name:'Listening rooms',exact:true}).first().click()
       await page.locator('.room-card').filter({hasText:'Integrity Room'}).first().click()
       await page.locator('.social:not(.lounge-drawer)').waitFor({ state: 'attached' })
       await page.locator('.room-head').waitFor()
@@ -667,13 +697,14 @@ let passed = 0, failed = 0, caseIndex = 0
       assert.equal(await page.locator('.player-dock .guest-preview-pill').count(),0)
       if(mobile){assert.equal(await page.locator('.mobile-mini').evaluate(el=>el.offsetHeight),58);await page.locator('.mobile-mini').getByRole('button',{name:'Next track'}).waitFor()}
       else {assert.ok(await page.locator('.player-dock').evaluate(el=>el.offsetHeight>0 && el.offsetHeight<=96));assert.equal(await page.locator('.player-dock').getByRole('button',{name:'Open lyrics',exact:true}).count(),0);await page.locator('.player-dock').getByRole('button',{name:/Up Next queue/}).waitFor();await page.locator('.player-dock').getByRole('button',{name:'Expand player',exact:true}).waitFor()}
-      await page.locator(mobile?'[data-testid=lounge-mobile-btn]':'[aria-label=Music] button:has-text("Public lounge")').click()
+      if (mobile) await page.getByRole('button',{name:'Close full player',exact:true}).click()
+      await page.locator(mobile?'[data-testid=lounge-mobile-btn]':'.studio-rail [aria-label="Public lounge"]').click()
       const input=page.getByRole('textbox',{name:'Public Lounge message'});await input.fill('Phase D layout invariant');await page.getByRole('button',{name:'Send Lounge message',exact:true}).click()
       const row=page.locator('[data-testid=lounge-message]').filter({hasText:'Phase D layout invariant'});await row.waitFor()
       const before=await row.boundingBox();await row.hover();const after=await row.boundingBox();assert.ok(Math.abs(after.height-before.height)<0.5)
       await row.getByRole('button',{name:'Lounge message options'}).click();const menu=page.getByRole('menu',{name:'Message actions'});await menu.waitFor();assert.equal(await menu.locator('.message-reaction-row>button').count(),5);await menu.getByRole('menuitem',{name:'View channel'}).waitFor();const pos=await menu.boundingBox();assert.ok(pos.x>=0 && pos.x+pos.width<=(mobile?390:1440));assert.ok(Math.abs((await row.boundingBox()).height-before.height)<0.5)
       await menu.getByRole('menuitem',{name:'Reply',exact:false}).click();await page.locator('.lounge-composer .reply-bar').waitFor()
-      await row.getByRole('button',{name:'Lounge message options'}).click();await page.getByRole('menuitem',{name:'View channel'}).click();const channel=page.getByTestId('user-profile');await channel.waitFor();await page.getByTestId('profile-back').click();await page.locator('.stage').waitFor({state:'visible'});await page.locator(mobile?'[data-testid=lounge-mobile-btn]':'[aria-label=Music] button:has-text("Public lounge")').click();await page.locator('[data-testid=lounge-message]').filter({hasText:'Phase D layout invariant'}).waitFor()
+      await row.getByRole('button',{name:'Lounge message options'}).click();await page.getByRole('menuitem',{name:'View channel'}).click();const channel=page.getByTestId('user-profile');await channel.waitFor();await page.getByTestId('profile-back').click();await page.locator('.stage').waitFor({state:'visible'});await page.locator(mobile?'[data-testid=lounge-mobile-btn]':'.studio-rail [aria-label="Public lounge"]').click();await page.locator('[data-testid=lounge-message]').filter({hasText:'Phase D layout invariant'}).waitFor()
       await page.evaluate(()=>{const peer=new BroadcastChannel('echosync-room-sync');peer.postMessage({type:'lounge-message',sender:'peer-test',message:{id:'phase-d-peer',author:'peer-test',userName:'Peer Listener',authorHandle:'peer',text:'Phase D other bubble',time:'12:00',reactions:[]}});setTimeout(()=>peer.close(),100)})
       const other=page.locator('[data-testid=lounge-message]').filter({hasText:'Phase D other bubble'});await other.waitFor();assert.equal(await other.locator('.avatar').evaluate(el=>el.offsetWidth),28);assert.equal(await other.locator('.msg-author button').textContent(),'@peer');const otherHeight=await other.evaluate(el=>el.offsetHeight);await other.hover();assert.equal(await other.evaluate(el=>el.offsetHeight),otherHeight)
       assert.equal(await page.locator('[data-testid=root-audio]').evaluate((node,old)=>node===old,audio),true)
