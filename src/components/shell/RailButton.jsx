@@ -24,7 +24,7 @@ export function RailButton({ icon: Icon, label, active = false, badge, children,
       )}
       <Icon aria-hidden="true" />
       {badge > 0 && (
-        <b className="mobile-tab-badge" data-testid="lounge-mobile-unread">
+        <b className="mobile-tab-badge" data-testid={label==='Notifications'?'activity-unread':label==='Rooms'?'room-unread':'lounge-mobile-unread'}>
           {badge > 99 ? '99+' : badge}
         </b>
       )}

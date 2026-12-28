@@ -12,7 +12,7 @@ const Sidebar = makeLazySurface(() => import('./components/shell/Sidebar.jsx'), 
 import { ROLE_COPY } from './components/shared/roomRoles'
 import { formatTime } from './lib/time'
 import { AudioLines } from 'lucide-react'
-import { StageBar } from './components/shell/StageBar.jsx'
+import { ActivityDialog, StageBar } from './components/shell/StageBar.jsx'
 import { ErrorBoundary } from './components/shell/ErrorBoundary.jsx'
 import { HomeView } from './views/HomeView'
 import { searchEverything, normalizeRoomCode } from './lib/appServices.js'
@@ -317,6 +317,15 @@ export default function App() {
       viewport.removeEventListener('scroll',resize)
     }
   },[])
+  const toggleRoomPanel = () => chatOpen && !shellQueueOpen ? setChatOpen(false) : openRoomChat()
+  const [activityOpen,setActivityOpen]=useState(false)
+  const unread=notifications.filter(item=>item.unread).length
+  const onNotifications=()=>{
+    minimizeMenu()
+    markNotificationsRead()
+    setActivityOpen(true)
+  }
+  useEffect(()=>{if(activityOpen && unread) markNotificationsRead()},[activityOpen,unread,markNotificationsRead])
   const [pinned, setPinned] = useState(false)
   const [preview, setPreview] = useState(false)
   const menuTimer = useRef()
@@ -388,7 +397,7 @@ export default function App() {
         />
 
         <div data-pinned={pinned} className={`shell ${shellDrawerOpen ? '' : 'chat-collapsed'}`}>
-          <Sidebar notifications={notifications} onReadNotifications={markNotificationsRead} onClearNotifications={clearNotifications}
+          <Sidebar
             room={displayRoom}
             rooms={rooms}
             view={view}
@@ -433,7 +442,7 @@ export default function App() {
                 <AudioLines size={16} />
               </button>
             )}
-            <StageBar onNavigate={navigateView}
+            <StageBar {...{onNotifications,unread,inRoom,chatOpen}} onRoomChat={toggleRoomPanel} roomUnread={activeRoomUnread} loungeUnread={loungeUnreadCount} onNavigate={navigateView}
               view={view}
               currentUser={currentUser}
               onOpenChannel={openUserChannel}
@@ -547,7 +556,7 @@ export default function App() {
               )}
 
               {view === 'room' && activeRoom && (
-                <RoomView onOpenChat={() => setChatOpen(true)} unreadCount={activeRoomUnread} starterTracks={searchTasteTracks} onStartTrack={startRoomTrack} onResync={acceptJoin}
+                <RoomView onOpenChat={() => openRoomChat()} unreadCount={activeRoomUnread} starterTracks={searchTasteTracks} onStartTrack={startRoomTrack} onResync={acceptJoin}
                   room={activeRoom}
                   track={track}
                   queue={queue}
@@ -635,7 +644,7 @@ export default function App() {
               onLike={toggleLike}
               onOpenFull={openFullPlayer}
             />
-            <MobileBottomBar onMenu={()=>setSidebarOpen(true)} onAccount={() => currentUser ? openUserChannel(currentUser) : openProfile()}
+            <MobileBottomBar onMenu={()=>setSidebarOpen(true)} {...{onNotifications,unread}}
               view={view}
               inRoom={roomPlaybackActive}
               chatOpen={chatOpen}
@@ -644,7 +653,7 @@ export default function App() {
               unreadRoomCount={activeRoomUnread}
               onNavigate={navigateView}
               onLounge={openLounge}
-              onChat={()=>setChatOpen(value=>!value)}
+              onChat={toggleRoomPanel}
             />
           </main>
 
@@ -768,6 +777,7 @@ export default function App() {
             />
           )}
 
+        {activityOpen && <ActivityDialog notifications={notifications} onClear={clearNotifications} onClose={()=>setActivityOpen(false)}/>}
         {searchOpen && (
           <SearchOverlay
             query={searchQuery} onQueryChange={setSearchQuery} liked={likedSet} onLike={toggleLike}

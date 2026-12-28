@@ -1,5 +1,4 @@
 import { SidebarTools } from './StageBar.jsx'
-import { useEffect, useRef, useState } from 'react'
 import { Logo } from './Logo.jsx'
 import {
   X,
@@ -13,18 +12,15 @@ import {
   Lock,
   ListMusic,
   Crown,
-  MoreHorizontal,
   Pencil,
   Trash2,
   RotateCcw,
-  Settings,
-  UserRound,
 } from 'lucide-react'
 import { Equalizer } from './Equalizer.jsx'
 import { Avatar } from '../Avatar'
 
 export function Sidebar({
-  notifications,onReadNotifications,onClearNotifications,onSearch,
+  onSearch,
   room,
   rooms,
   view,
@@ -53,22 +49,6 @@ export function Sidebar({
   onMobileClose,
 }) {
   const close = onMobileClose || (() => {})
-  const [menuOpen, setMenuOpen] = useState(false)
-  const menuRef = useRef(null)
-  useEffect(() => {
-    if (!menuOpen) return undefined
-    const onPointer = (event) => {
-      if (!menuRef.current?.contains(event.target)) setMenuOpen(false)
-    }
-    const onKey = (event) => { if (event.key === 'Escape') setMenuOpen(false) }
-    document.addEventListener('pointerdown', onPointer)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onPointer)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [menuOpen])
-  useEffect(() => { if (!currentUser) setMenuOpen(false) }, [currentUser])
   const navigate = (nextView) => {
     onNavigate(nextView)
     close()
@@ -110,7 +90,7 @@ export function Sidebar({
           </button>
         </div>
 
-        <SidebarTools {...{notifications,onReadNotifications,onClearNotifications,onSearch,currentUser}} onSettings={openProfile} onClose={onMinimize}/>
+        <SidebarTools {...{onSearch,currentUser}} onSettings={openProfile} onClose={onMinimize}/>
         <div className="side-middle">
 
           <nav className="side-nav">
@@ -256,11 +236,11 @@ export function Sidebar({
           </div>
         </div>
 
-        <div className="side-bottom" ref={menuRef}>
+        <div className="side-bottom">
           <div className="account-menu-wrap">
             <button
               className="profile"
-              onClick={() => { if(currentUser)onOpenChannel?.(currentUser);else openProfile();close() }}
+              onClick={() => { if(currentUser)onOpenChannel?.(currentUser);else openProfile();onMinimize() }}
             >
               <Avatar member={currentUser} online />
               <span className="profile-meta">
@@ -269,18 +249,7 @@ export function Sidebar({
               </span>
 
             </button>
-            {currentUser && <button className="account-options-btn" aria-label="Account menu" aria-haspopup="menu" aria-expanded={menuOpen} onClick={()=>setMenuOpen(value=>!value)}><MoreHorizontal size={15}/></button>}
-            {currentUser && menuOpen && (
-              <div className="account-menu" role="menu">
-                <span className="account-menu-label">@{currentUser.handle || 'listener'}</span>
-                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onOpenChannel?.(currentUser); close() }}>
-                  <UserRound /> View channel
-                </button>
-                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); openProfile() }}>
-                  <Settings /> Settings
-                </button>
-              </div>
-            )}
+
           </div>
         </div>
       </aside>

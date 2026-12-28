@@ -9,7 +9,7 @@ import {
   Play,
   Radio,
   RefreshCw,
-  UserRound,
+  Bell,
   SkipForward,
 } from 'lucide-react'
 import { Cover } from './Cover'
@@ -74,7 +74,7 @@ export function MobileBottomBar({
   unreadRoomCount = 0,
   onMenu,
   onNavigate,
-  onAccount,
+  onNotifications, unread,
   onChat,
   onLounge,
 }) {
@@ -94,7 +94,7 @@ export function MobileBottomBar({
         data-testid="lounge-mobile-btn"
       />
       <RailButton icon={Library} label="Library" active={section === 'library'} onClick={() => onNavigate('library')} />
-      <RailButton icon={UserRound} label="Account" active={section === 'user'} onClick={onAccount} />
+      <RailButton icon={Bell} label="Notifications" badge={unread} onClick={onNotifications} />
     </nav>
   )
 }

@@ -340,6 +340,7 @@ export function useEchoSyncController() {
   )
   const { notifications, notify, markNotificationsRead, clearNotifications } = useNotifications(setToast)
   const roleRequestRef = useRef(resolveRoleRequest); roleRequestRef.current = resolveRoleRequest
+  useEffect(()=>{clearNotifications()},[currentUserId,clearNotifications])
   const dynamicCatalogTracks = useDynamicTasteCatalog(tasteProfile, currentUserId || 'guest', fetchJioSearch, dailyRefresh > 0, fetchYtCharts).tracks
 
   const currentAccount = currentUserId ? accounts[currentUserId] : null
@@ -1855,7 +1856,13 @@ export function useEchoSyncController() {
     // a message that lands while the drawer is open must stay silent.
     const readingRoom = roomId === activeRoomRef.current && chatOpenRef.current && !document.hidden
     if (readingRoom) return
-    if (roomId === activeRoomRef.current) showToast({title:'@' + (message.authorHandle || member?.handle || sender), subtitle:text, category:'chat', action:{label:'Open Chat',onClick:()=>openRoomChat()}})
+    const source = roomsRef.current.find(room=>room.id===roomId)
+    if (roomId !== activeRoomRef.current && !source?.members?.includes(currentUserRef.current?.id)) return
+    showToast({title:'@' + (message.authorHandle || member?.handle || sender) + (source?.name?' · '+source.name:''), subtitle:text, category:'chat', action:{label:'Open Chat',onClick:()=>{
+      setQueueOpen(false)
+      if (activeRoomRef.current===roomId) openRoomChat()
+      else navigateView('rooms')
+    }}})
     setUnreadRoomCounts((previous) => ({
       ...previous,
       [roomId]: Math.min(99, (previous[roomId] || 0) + 1),
@@ -1882,6 +1889,10 @@ export function useEchoSyncController() {
     const sender = message.authorHandle || 'listener'
     const rawText = message.type === 'voice' ? '🎙️ Voice note' : String(message.text || 'New message')
     const text = rawText.replace(/\s+/g, ' ').trim().slice(0, 74)
+    const handle = currentUserRef.current?.handle?.toLowerCase()
+    if (handle && rawText.match(/(?<![\w@.-])@[\w-]+(?:\.[\w-]+)*/g)?.some(tag=>tag.slice(1).toLowerCase()===handle)) {
+      showToast({title:'Mention in Public Lounge',subtitle:text,category:'chat',action:{label:'Open',onClick:()=>{setQueueOpen(false);openLounge()}}})
+    }
     setLoungeUnreadCount((previous) => {
       const next = Math.min(999, previous + 1)
       loungeUnreadRef.current = next
@@ -1941,6 +1952,7 @@ export function useEchoSyncController() {
 
   function openLounge() {
     if (requireAuth({ type: 'lounge' }, 'Log in to join the Public Lounge conversation.')) return
+    setQueueOpen(false)
     setLoungeOpen(true)
     setChatOpen(false)
     setSidebarOpen(false)
@@ -1956,6 +1968,8 @@ export function useEchoSyncController() {
   }
 
   function openRoomChat(tab = 'chat') {
+    setQueueOpen(false)
+    setSidebarOpen(false)
     setLoungeOpen(false)
     setChatOpen(true)
     setActiveTab(tab)

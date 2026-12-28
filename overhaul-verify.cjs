@@ -128,7 +128,7 @@ module.exports = async function verifyOverhaul({ browser, check, open, APP_URL }
         await page.goBack()
         await page.getByTestId('home-v2').waitFor()
         if (width <= 768)
-          await page.locator('.mobile-bottom-bar').getByRole('button', { name: 'Account', exact: true }).click()
+          { await page.locator('.mobile-bottom-bar [data-menu]').click(); await page.locator('.sidebar .profile').click() }
         else await page.getByRole('navigation',{name:'Music'}).getByRole('button',{name:'Account',exact:true}).click()
         await page.getByTestId('user-profile').waitFor()
         assert.match(page.url(), /\/@integrity/)

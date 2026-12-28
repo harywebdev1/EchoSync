@@ -2,8 +2,8 @@ import {flushSync} from 'react-dom'
 import {RailButton} from './RailButton'
 import { ActivityIcon } from './ActivityIcon'
 import { useEffect, useState } from 'react'
-import { LayoutGrid, Radio, Library, Sun, Moon, Bell, Menu, Search, MessageCircle, UserRound, Settings, X } from 'lucide-react'
-import { createPortal } from 'react-dom'
+import { LayoutGrid, Radio, Library, Sun, Moon, Bell, Menu, Search, MessageCircle, MessagesSquare, UserRound, Settings, X } from 'lucide-react'
+
 import { ModalShell } from '../modals/ModalShell.jsx'
 
 function ThemeSwitch() {
@@ -29,25 +29,41 @@ function ThemeSwitch() {
 }
 
 
-export function SidebarTools({ notifications=[], onReadNotifications, onClearNotifications, onSearch, onSettings, currentUser, onClose }) {
-  const [notificationsOpen,setNotificationsOpen]=useState(false)
-  const dismiss=()=>setNotificationsOpen(false)
+
+export function SidebarTools({onSearch,onSettings,currentUser,onClose}) {
   return <div className="side-tools">
     <button className="icon-btn" aria-label="Search music" title="Search" onClick={()=>{onClose();onSearch()}}><Search/></button>
     <ThemeSwitch/>
-              <button className="icon-btn notification-bell" aria-label="Notifications" aria-expanded={notificationsOpen} onClick={() => { onClose(); setNotificationsOpen(true); onReadNotifications?.() }}><Bell />{notifications.some(item => item.unread) && <i className="notification-unread" />}</button>
     <button className="icon-btn" title={currentUser?'Settings':'Sign in'} aria-label={currentUser?'Settings':'Sign in'} onClick={()=>{onClose();onSettings()}}><Settings/></button>
-    {notificationsOpen && createPortal(<ModalShell onClose={dismiss}>
-      <section className="side-activity" aria-label="Recent activity and notifications"><header><h2>Recent activity</h2>{notifications.length>0 && <button className="text-btn" onClick={onClearNotifications}>Clear all</button>}<button className="icon-btn" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)}><X /></button></header>{notifications.length ? notifications.map(item => <article key={item.id}><span aria-hidden="true"><ActivityIcon category={item.category}/></span><div><strong>{item.title}</strong><p>{item.subtitle || item.message}</p></div>{item.actions?.map(action=><button key={action.label} className="text-btn" onClick={()=>{action.onClick();setNotificationsOpen(false)}}>{action.label}</button>)}{item.action && <button className="text-btn" onClick={() => { item.action.onClick(); setNotificationsOpen(false) }}>{item.action.label}</button>}</article>) : <p>No notifications yet.</p>}</section>
-    </ModalShell>, document.body)}
   </div>
 }
 
-export function StageBar({view,onSearch,onHome,onNavigate,currentUser,onOpenChannel,onLogin,onOpenSidebar,onPreview,onPreviewEnd,onShortcut,pinned,loungeOpen,onToggleLounge}) {
+export function ActivityDialog({notifications,onClear,onClose}){
+  return <ModalShell onClose={onClose} size="activity-sheet">
+    <section className="side-activity" aria-label="Recent activity and notifications">
+      <header><h2>Recent activity</h2>
+        {notifications.length>0 && <button className="text-btn" onClick={onClear}>Clear all</button>}
+        <button className="icon-btn" aria-label="Close notifications" onClick={onClose}><X/></button>
+      </header>
+      <div className="activity-list" data-lenis-prevent>
+        {notifications.length ? notifications.map(item=><article key={item.id}>
+          <span aria-hidden="true"><ActivityIcon category={item.category}/></span>
+          <div><strong>{item.title}</strong><p>{item.subtitle || item.message}</p>
+            <time dateTime={new Date(item.createdAt).toISOString()}>{new Date(item.createdAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</time>
+            {(item.actions || (item.action?[item.action]:[])).map(action=><button key={action.label} className="text-btn" onClick={()=>{onClose();action.onClick()}}>{action.label}</button>)}
+          </div>
+        </article>): <p>No notifications yet.</p>}
+      </div>
+    </section>
+  </ModalShell>
+}
+
+export function StageBar({inRoom,chatOpen,onRoomChat,onNotifications,unread,roomUnread,loungeUnread,view,onSearch,onHome,onNavigate,currentUser,onOpenChannel,onLogin,onOpenSidebar,onPreview,onPreviewEnd,onShortcut,pinned,loungeOpen,onToggleLounge}) {
   const section = loungeOpen ? 'lounge' : view === 'room' ? 'rooms' : view === 'playlist' ? 'library' : view
   const destinations = [
     ['home', 'Home', LayoutGrid, onHome],
     ['rooms', 'Listening rooms', Radio, () => onNavigate('rooms')],
+    ...(inRoom ? [['chat','Room chat',MessagesSquare,onRoomChat]] : []),
     ['lounge', 'Public lounge', MessageCircle, onToggleLounge],
     ['library', 'Your library', Library, () => onNavigate('library')],
     ['user', currentUser ? 'Account' : 'Sign in', UserRound, currentUser ? () => onOpenChannel(currentUser) : onLogin],
@@ -57,7 +73,8 @@ export function StageBar({view,onSearch,onHome,onNavigate,currentUser,onOpenChan
       <nav onPointerEnter={onPreview} onPointerLeave={onPreviewEnd} className="studio-rail" aria-label="Music">
         <RailButton icon={Menu} data-menu aria-pressed={pinned} label={pinned?'Minimize menu':'Open menu'} onClick={onOpenSidebar}/>
         <RailButton icon={Search} label="Search" onClick={()=>{onShortcut();onSearch()}}/>
-        {destinations.map(([key,label,Icon,go]) => <RailButton key={key} icon={Icon} label={label} active={section===key} onClick={()=>{onShortcut();go()}}/>)}
+        {destinations.map(([key,label,Icon,go]) => <RailButton key={key} icon={Icon} label={label} badge={key==='chat'?roomUnread:key==='lounge'?loungeUnread:0} active={key==='chat'?chatOpen:section===key && !chatOpen} onClick={()=>{onShortcut();go()}}/>)}
+        <RailButton icon={Bell} label="Notifications" badge={unread} onClick={onNotifications}/>
       </nav>
 
 

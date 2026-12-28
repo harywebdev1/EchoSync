@@ -446,8 +446,6 @@ export function useRoomSync({
         if (isFreshMessage) {
           rememberBoundedId(receivedLoungeIdsRef.current, normalized.id)
           rememberLoungeUnread(normalized)
-          const handle = currentUserRef.current?.handle
-          if (handle && String(normalized.text || '').toLowerCase().split(/[^a-z0-9_@.-]+/).includes('@' + handle.toLowerCase()) && normalized.author !== currentUserRef.current?.id) showToast({ title:'Mention in Public Lounge', subtitle:normalized.text, category:'chat', action:{label:'Open', onClick:() => document.querySelector('[data-testid="lounge-header-btn"]')?.click()} })
         }
         upsertLoungeMessage(normalized)
         setLoungeTyping((previous) => {
@@ -638,15 +636,6 @@ export function useRoomSync({
           if (list.some((message) => message.id === messageId)) return previous
           return { ...previous, [data.roomId]: [...list, data.message] }
         })
-        const me = currentUserRef.current
-        const text = data.message.text || ''
-        if (me && data.message.author !== me.id && text && data.roomId === activeRoomRef.current) {
-          const escaped = me.handle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-          if (new RegExp(`@${escaped}(?![\\w.])`, 'i').test(text)) {
-            const sender = memberIndexRef.current[data.message.author]
-            showToast(`${sender?.name?.split(' ')[0] || 'Someone'} tagged you in the room chat`)
-          }
-        }
         return
       }
 

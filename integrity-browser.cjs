@@ -48,6 +48,52 @@ let passed = 0, failed = 0, caseIndex = 0
     await page.locator('.room-head').waitFor()
   }
   try {
+  for(const width of [360,1440]) await check('Realtime room activity '+width,{roomPeer:true},async page=>{
+    await page.setViewportSize({width,height:780})
+    await open(page)
+    await open.room(page)
+    const panel=page.locator('.social:not(.lounge-drawer,.solo-queue-drawer)').first()
+    const close=panel.getByRole('button',{name:'Close panel',exact:true})
+    if(await close.isVisible()) await close.click()
+    await page.evaluate(()=>{
+      const peer=new BroadcastChannel('echosync-room-sync')
+      const message={id:'reader-test',author:'peer',authorHandle:'peer',text:'Hello @integrity. '+ 'm'.repeat(150),createdAt:Date.now(),time:'12:00'}
+      for(let i=0;i<2;i++) peer.postMessage({type:'chat',roomId:'integrity-room',sender:'test-peer',message})
+      setTimeout(()=>peer.close(),100)
+    })
+    const bell=page.getByRole('button',{name:'Notifications',exact:true})
+    await bell.getByTestId('activity-unread').waitFor()
+    await bell.click()
+    const dialog=page.getByRole('dialog')
+    await dialog.getByRole('button',{name:'Open Chat',exact:true}).click()
+    const copy=panel.locator('.message-copy').filter({hasText:'Hello @integrity'})
+    await copy.waitFor()
+    assert.equal(await copy.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true)
+    assert.equal(await page.getByRole('button',{name:'Room chat',exact:true}).locator('.mobile-tab-badge').count(),0)
+  })
+  for(const width of [320,390,1440]) await check('Realtime mentions '+width,{roomPeer:true},async page=>{
+    await page.setViewportSize({width,height:width===320?568:810})
+    await open(page)
+    await page.evaluate(()=>{
+      const peer=new BroadcastChannel('echosync-room-sync')
+      for(const [id,text] of [['other','@integrity2'],['tag','Hello @Integrity. '+ 'x'.repeat(130)],['tag','Hello @Integrity.']]) {
+        peer.postMessage({type:'lounge-message',sender:'test-peer',message:{id,author:'peer',authorHandle:'peer',text,time:'12:00',reactions:[]}})
+      }
+      setTimeout(()=>peer.close(),100)
+    })
+    const bell=page.getByRole('button',{name:'Notifications',exact:true})
+    await bell.getByTestId('activity-unread').waitFor()
+    assert.equal(await bell.getByTestId('activity-unread').innerText(),'1')
+    await bell.click()
+    const dialog=page.getByRole('dialog')
+    await dialog.getByText('Mention in Public Lounge').waitFor()
+    assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true)
+    await dialog.getByRole('button',{name:'Open',exact:true}).click()
+    const msg=page.getByTestId('lounge-message').filter({hasText:'Hello @Integrity'})
+    await msg.waitFor()
+    assert.equal(await msg.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true)
+    assert.equal(await bell.getByTestId('activity-unread').count(),0)
+  })
   for(const width of [360,390,1440]) await check('Sidebar home '+width,{},async page=>{
     await page.setViewportSize({width,height:width>960?900:800})
     await open(page)
@@ -67,8 +113,7 @@ let passed = 0, failed = 0, caseIndex = 0
     await page.getByRole('button',{name:'My music',exact:true}).click()
     await page.locator('.personal-shelves').waitFor()
     await page.getByRole('button',{name:'Discover',exact:true}).click()
-    await menu.click()
-    await page.locator('.side-tools .notification-bell').click()
+    await page.getByRole('button',{name:'Notifications',exact:true}).click()
     await page.getByRole('heading',{name:'Recent activity'}).waitFor()
     await page.keyboard.press('Escape')
     await menu.click()
@@ -690,7 +735,7 @@ let passed = 0, failed = 0, caseIndex = 0
     for(const mobile of [false,true]) await check('Phase D '+(mobile?'Mobile':'Desktop')+' glass navigation, stable message popup and player identity',{},async page=>{
       await page.setViewportSize(mobile?{width:390,height:844}:{width:1440,height:900})
       await open(page)
-      if(mobile){assert.deepEqual(await page.locator('.mobile-bottom-bar>button').evaluateAll(items=>items.map(item=>item.getAttribute('aria-label'))),['Open navigation','Home','Rooms','Public lounge','Library','Account']);assert.equal(await page.locator('.sidebar').isVisible(),false)}
+      if(mobile){assert.deepEqual(await page.locator('.mobile-bottom-bar>button').evaluateAll(items=>items.map(item=>item.getAttribute('aria-label'))),['Open navigation','Home','Rooms','Public lounge','Library','Notifications']);assert.equal(await page.locator('.sidebar').isVisible(),false)}
       if(process.env.ECHOSYNC_SCREENSHOTS)await page.screenshot({path:'performance-results.local/phase-d-home-'+(mobile?'mobile':'desktop')+'.png'})
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
       assert.ok(await page.locator('.quick-picks-section').evaluate(el=>el.getBoundingClientRect().top)<(mobile?650:900),'Quick picks pushed below first screen')
