@@ -11,6 +11,7 @@ import {
   Smile,
   Sparkles,
   X,
+  ChevronDown,
 } from 'lucide-react'
 import { Avatar } from '../Avatar'
 import { MessageText } from '../MessageText'
@@ -363,7 +364,7 @@ export function PublicLoungeDrawer({
                     <MessageText text={message.text} members={members} currentUserId={currentUser?.id} onTag={insertMention} />
                   )}
                   <span className="bubble-meta">{message.time}</span>
-                  <button className="message-chevron" aria-label="Lounge message options" aria-haspopup="menu" aria-expanded={menuFor?.id === message.id} onClick={event=>setMenuFor(menuFor?.id===message.id?null:{id:message.id,anchor:event.currentTarget})}>⌄</button>
+                  <button className="message-chevron" aria-label="Lounge message options" aria-haspopup="menu" aria-expanded={menuFor?.id === message.id} onClick={event=>setMenuFor(menuFor?.id===message.id?null:{id:message.id,anchor:event.currentTarget})}><ChevronDown size={17} aria-hidden="true"/></button>
                   {menuFor?.id === message.id && <MessageContextMenu anchor={menuFor.anchor} onClose={()=>setMenuFor(null)} onReply={()=>onReply(message, author)} onProfile={()=>social.openProfile(author.id)} onPlay={message.track ? ()=>social.play(message.track) : undefined} onDelete={mine ? ()=>onDelete(message.id) : undefined} onReact={emoji=>onReact(message.id,emoji)} />}
                 </div>
                 {message.reactions?.length > 0 && (

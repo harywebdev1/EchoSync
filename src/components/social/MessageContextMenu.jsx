@@ -1,14 +1,7 @@
+import { Reply, UserRound, Music2, Trash2 } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-export function MessageContextMenu({
-  anchor,
-  onClose,
-  onReply,
-  onProfile,
-  onPlay,
-  onDelete,
-  onReact
-}) {
+export function MessageContextMenu({ anchor, onClose, onReply, onProfile, onPlay, onDelete, onReact }) {
   const ref = useRef(null)
   const closeRef = useRef(onClose)
   closeRef.current = onClose
@@ -34,29 +27,34 @@ export function MessageContextMenu({
       if (fitsBelow) top = below
       else if (fitsAbove) top = above
       else top = Math.max(topLimit, Math.min(bottomLimit - h, below))
-      const left = Math.max(margin, Math.min(innerWidth - w - margin, r.right - w))
-      const viewport=window.visualViewport
-      const start=(viewport?.offsetTop||0)+margin
-      const end=start+(viewport?.height||innerHeight)-2*margin
-      setPosition({ left, top:Math.max(start, Math.min(top,end-h)), maxHeight:end-start,overflowY:'auto' })
+      const minLeft = Math.max(margin, (bounds?.left ?? 0) + margin)
+      const maxLeft = Math.min(innerWidth, bounds?.right ?? innerWidth) - margin - w
+      const left = Math.max(
+        margin,
+        Math.min(innerWidth - margin - w, Math.max(minLeft, Math.min(maxLeft, r.right - w)))
+      )
+      const viewport = window.visualViewport
+      const start = (viewport?.offsetTop || 0) + margin
+      const end = start + (viewport?.height || innerHeight) - 2 * margin
+      setPosition({ left, top: Math.max(start, Math.min(top, end - h)), maxHeight: end - start, overflowY: 'auto' })
     }
     place()
+    window.visualViewport?.addEventListener('resize', place)
     ref.current?.querySelector('button')?.focus({ preventScroll: true })
     const dismiss = (e) => {
-      if (!ref.current?.contains(e.target) && !anchor.contains(e.target))
-        closeRef.current()
+      if (!ref.current?.contains(e.target) && !anchor.contains(e.target)) closeRef.current()
     }
     const key = (e) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
         closeRef.current()
       }
-      if (e.key === 'Tab') {
+      if (['Tab', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
         const buttons = [...ref.current.querySelectorAll('button')]
         const index = buttons.indexOf(document.activeElement)
         e.preventDefault()
         buttons[
-          (index + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length
+          (index + (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey) ? -1 : 1) + buttons.length) % buttons.length
         ]?.focus()
       }
     }
@@ -68,6 +66,7 @@ export function MessageContextMenu({
       document.removeEventListener('pointerdown', dismiss)
       document.removeEventListener('keydown', key, true)
       window.removeEventListener('resize', place)
+      window.visualViewport?.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
       if (previous?.isConnected) previous.focus({ preventScroll: true })
     }
@@ -77,39 +76,28 @@ export function MessageContextMenu({
     onClose()
   }
   return createPortal(
-    <div
-      ref={ref}
-      className="message-context-menu"
-      role="menu"
-      aria-label="Message actions"
-      style={position}
-    >
+    <div ref={ref} className="message-context-menu" role="menu" aria-label="Message actions" style={position}>
       <div className="message-reaction-row">
         {['❤️', '🔥', '👏', '😂', '😮'].map((emoji) => (
-          <button
-            key={emoji}
-            role="menuitem"
-            aria-label={'React ' + emoji}
-            onClick={run(() => onReact(emoji))}
-          >
+          <button key={emoji} role="menuitem" aria-label={'React ' + emoji} onClick={run(() => onReact(emoji))}>
             {emoji}
           </button>
         ))}
       </div>
       <button role="menuitem" onClick={run(onReply)}>
-        ↩ Reply
+        <Reply size={17} /> Reply
       </button>
       <button role="menuitem" onClick={run(onProfile)}>
-        👤 View channel
+        <UserRound size={17} /> View channel
       </button>
       {onPlay && (
         <button role="menuitem" onClick={run(onPlay)}>
-          🎵 Play track
+          <Music2 size={17} /> Play track
         </button>
       )}
       {onDelete && (
         <button role="menuitem" className="danger" onClick={run(onDelete)}>
-          🗑 Delete
+          <Trash2 size={17} /> Delete
         </button>
       )}
     </div>,

@@ -50,10 +50,29 @@ let passed = 0, failed = 0, caseIndex = 0
     await page.locator('.room-head').waitFor()
   }
   try {
+  async function checkBubbleMenu(page,copy) {
+    const bubble=copy.locator('xpath=ancestor-or-self::*[contains(concat(" ",normalize-space(@class)," ")," msg-row ")][1]')
+    const trigger=bubble.locator('.message-chevron')
+    await bubble.hover()
+    await trigger.click()
+    const menu=page.getByRole('menu',{name:'Message actions'})
+    const reply=menu.getByRole('menuitem',{name:'Reply'})
+    await reply.hover()
+    await page.waitForTimeout(400)
+    const bounds=await bubble.locator('xpath=ancestor::*[contains(@class,"chat-body")][1]').boundingBox()
+    const box=await menu.boundingBox()
+    assert.ok(box.x>=bounds.x-1 && box.x+box.width<=bounds.x+bounds.width+1)
+    for(const item of [reply,menu.getByRole('menuitem',{name:'View channel'})]){
+      assert.equal(await item.evaluate(el=>getComputedStyle(el).color),await menu.evaluate(el=>getComputedStyle(el).color))
+    }
+    await page.keyboard.press('Escape')
+    await menu.waitFor({state:'detached'})
+  }
   for(const width of [360,1440]) await check('Realtime room activity '+width,{roomPeer:true},async page=>{
     await page.setViewportSize({width,height:780})
     await open(page)
     await open.room(page)
+    await page.evaluate(()=>{document.documentElement.dataset.theme='light'})
     const panel=page.locator('.social:not(.lounge-drawer,.solo-queue-drawer)').first()
     const close=panel.getByRole('button',{name:'Close panel',exact:true})
     if(await close.isVisible()) await close.click()
@@ -70,6 +89,7 @@ let passed = 0, failed = 0, caseIndex = 0
     await dialog.getByRole('button',{name:'Open Chat',exact:true}).click()
     const copy=panel.locator('.message-copy').filter({hasText:'Hello @integrity'})
     await copy.waitFor()
+    await checkBubbleMenu(page,copy)
     assert.equal(await copy.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true)
     await panel.locator('.social-tab').filter({hasText:'Lyrics'}).click()
     await page.evaluate(()=>{
@@ -106,6 +126,7 @@ let passed = 0, failed = 0, caseIndex = 0
     await dialog.getByRole('button',{name:'Open',exact:true}).click()
     const msg=page.getByTestId('lounge-message').filter({hasText:'Hello @Integrity'})
     await msg.waitFor()
+    await checkBubbleMenu(page,msg)
     await page.waitForTimeout(400)
     assert.equal(await msg.locator('.bubble').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(238, 240, 248)')
     assert.equal(await msg.locator('.avatar').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(54, 76, 144)')

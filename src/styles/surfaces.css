@@ -909,7 +909,7 @@
 [data-theme="light"] .app .social .msg-row.mine .bubble {
   background: var(--wa-out);
 }
-[data-theme="light"] .app .social .msg-row .bubble :is(.message-copy, .message-copy span, .message-chevron) {
+[data-theme="light"] .app .social .msg-row .bubble :is(.message-copy, .message-copy span) {
   color: var(--wa-text);
   opacity: 1;
 }
@@ -921,7 +921,7 @@
   color: #163c9c;
   opacity: 1;
 }
-[data-theme="light"] .app .social .msg-row .bubble :is(.mention-pill, .message-chevron):hover {
+[data-theme="light"] .app .social .msg-row .bubble :is(.mention-pill):hover {
   background: #c8d7ff;
   color: #102769;
 }
@@ -975,4 +975,87 @@
 [data-theme="light"] .app :is(.studio-rail, .mobile-bottom-bar) .rail-button:hover:not([aria-current], [data-menu]) {
   background: #e4e8f5;
   color: #1f2948;
+}
+
+.app .social .msg-row .bubble {
+  border-radius: 5px 17px 17px 17px;
+  padding: 9px 12px 7px;
+}
+.app .social .msg-row.mine .bubble {
+  border-radius: 17px 5px 17px 17px;
+}
+.app .social .msg-row .bubble :is(.msg-author, .message-copy) {
+  padding-right: 24px;
+}
+.app .social .msg-row .bubble .message-chevron {
+  top: 2px;
+  right: 2px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--text-2);
+  padding: 0;
+  opacity: 1;
+  box-shadow: none;
+}
+.app .social .msg-row .bubble .message-chevron:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text);
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .app .social .msg-row:not(:hover, :focus-within) .bubble .message-chevron:not([aria-expanded="true"]) {
+    opacity: 0;
+  }
+}
+.app .message-context-menu {
+  background: var(--surface-solid);
+  color: var(--text);
+  border-radius: 20px;
+  box-shadow: var(--sheet-shadow);
+  width: min(240px, calc(100vw - 24px));
+  padding: 8px;
+}
+.app .message-context-menu > button {
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-inline: 12px;
+}
+.app .message-context-menu .message-reaction-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 2px;
+  border-color: color-mix(in srgb, var(--text) 14%, transparent);
+}
+.app .message-context-menu .message-reaction-row button {
+  border-radius: 50%;
+  font-size: 18px;
+  min-width: 0;
+}
+.app .message-context-menu button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  color: var(--text);
+}
+.app .message-context-menu > button.danger {
+  color: #ff959e;
+}
+[data-theme="light"] .app .message-context-menu > button.danger {
+  color: #ae1833;
+}
+[data-theme="light"]
+  .app
+  :is(.account-menu, .playlist-more-menu, .room-import-popover, .mention-pop, .emoji-pop)
+  button:not(.danger, .active, .primary-btn) {
+  color: var(--text);
+}
+[data-theme="light"]
+  .app
+  :is(.account-menu, .playlist-more-menu, .room-import-popover, .mention-pop, .emoji-pop)
+  button:hover:not(.danger, .active, .primary-btn) {
+  color: #15172a;
+  background: #e4e8f5;
 }
