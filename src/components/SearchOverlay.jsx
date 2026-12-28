@@ -52,7 +52,7 @@ export function SearchOverlay({
     prefetchTimer.current = setTimeout(() => onPrefetch(track), 120)
   }
   useEffect(() => () => cancelPrefetch(), [])
-  const [anchor, setAnchor] = useState({})
+
   const [results, setResults] = useState([])
   const [status, setStatus] = useState('idle')
   const [filter,setFilter]=useState('All')
@@ -171,12 +171,23 @@ export function SearchOverlay({
   }, [onPrefetch, visibleResults])
 
   useLayoutEffect(() => {
-    const place = () => {
-      const rect = document.querySelector('.canonical-search')?.getBoundingClientRect()
-      if (rect) setAnchor({ '--search-top': rect.bottom + 10 + 'px', '--search-center': rect.left + rect.width / 2 + 'px' })
+    const previous = document.activeElement
+    const input = document.getElementById('canonical-search-input')
+    const dialog = document.getElementById('search-command-surface')
+    const viewport = window.visualViewport
+    const resize = () => {
+      dialog.parentElement.style.height = (viewport?.height || innerHeight)+'px'
+      dialog.parentElement.style.top = (viewport?.offsetTop || 0)+'px'
     }
-    place(); window.addEventListener('resize', place)
-    return () => window.removeEventListener('resize', place)
+    resize()
+    input.focus({preventScroll:true})
+    viewport?.addEventListener('resize',resize)
+    viewport?.addEventListener('scroll',resize)
+    return () => {
+      viewport?.removeEventListener('resize',resize)
+      viewport?.removeEventListener('scroll',resize)
+      previous?.focus?.({preventScroll:true})
+    }
   }, [])
   const counts = { Songs: visibleResults.length, Artists: artistCards.length, Albums: entities.albums.length, Playlists: entities.playlists.length }
   const empty = filter === 'All' ? !entities.topResult && !Object.values(counts).some(Boolean) : !counts[filter]
@@ -190,9 +201,21 @@ export function SearchOverlay({
   }
 
   return (
-    <div className="search-command-root" style={anchor}>
-      <button className="search-dismiss" aria-label="Dismiss search" onClick={onClose} />
-      <section id="search-command-surface" className="search-modal search-command-surface" aria-label="Search results">
+    <div className="search-command-root">
+      <button tabIndex={-1} className="search-dismiss" aria-label="Dismiss search" onClick={onClose} />
+      <section id="search-command-surface" className="search-modal search-command-surface" role="dialog" aria-modal="true" aria-label="Search results" onKeyDown={e=>{
+        if (e.key!=='Tab') return
+        const controls=[...e.currentTarget.querySelectorAll('button:not(:disabled),input')].filter(el=>el.offsetWidth && el.tabIndex>=0)
+        if (e.target===controls.at(e.shiftKey?0:-1)) {
+          e.preventDefault()
+          controls.at(e.shiftKey?-1:0)?.focus()
+        }
+      }}>
+        <div className="canonical-search" data-testid="canonical-search">
+          <Search aria-hidden="true"/>
+          <input id="canonical-search-input" type="search" aria-label="Search songs, artists, moods" placeholder="Search music" autoComplete="off" value={query} onChange={e=>setQuery(e.target.value)}/>
+          {query && <button className="icon-btn" aria-label="Clear search" onClick={()=>{setQuery('');document.getElementById('canonical-search-input').focus()}}><X/></button>}
+        </div>
         <div className="search-toolbar">
           {!editing ? (
             <div className="search-filter-tabs" role="tablist" aria-label="Search categories">{['All','Songs','Artists','Albums','Playlists'].map(value=><UniversalButton key={value} role="tab" aria-selected={filter===value} variant={filter===value?'glass':'ghost'} size="sm" onClick={()=>setFilter(value)}>{value}</UniversalButton>)}</div>

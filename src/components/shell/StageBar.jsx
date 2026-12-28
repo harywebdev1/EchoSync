@@ -43,7 +43,7 @@ export function SidebarTools({ notifications=[], onReadNotifications, onClearNot
   </div>
 }
 
-export function StageBar({view,onSearch,searchQuery,onSearchQuery,searchOpen,onHome,onNavigate,currentUser,onOpenChannel,onLogin,onOpenSidebar,onPreview,onPreviewEnd,onShortcut,pinned,loungeOpen,onToggleLounge}) {
+export function StageBar({view,onSearch,onHome,onNavigate,currentUser,onOpenChannel,onLogin,onOpenSidebar,onPreview,onPreviewEnd,onShortcut,pinned,loungeOpen,onToggleLounge}) {
   const section = loungeOpen ? 'lounge' : view === 'room' ? 'rooms' : view === 'playlist' ? 'library' : view
   const destinations = [
     ['home', 'Home', LayoutGrid, onHome],
@@ -53,7 +53,7 @@ export function StageBar({view,onSearch,searchQuery,onSearchQuery,searchOpen,onH
     ['user', currentUser ? 'Account' : 'Sign in', UserRound, currentUser ? () => onOpenChannel(currentUser) : onLogin],
   ]
   return (
-    <header className="stage-bar" data-search={searchOpen}>
+    <header className="stage-bar" data-search="false">
       <nav onPointerEnter={onPreview} onPointerLeave={onPreviewEnd} className="studio-rail" aria-label="Music">
         <RailButton icon={Menu} data-menu aria-pressed={pinned} label={pinned?'Minimize menu':'Open menu'} onClick={onOpenSidebar}/>
         <RailButton icon={Search} label="Search" onClick={()=>{onShortcut();onSearch()}}/>
@@ -61,11 +61,6 @@ export function StageBar({view,onSearch,searchQuery,onSearchQuery,searchOpen,onH
       </nav>
 
 
-      <div className="canonical-search" data-testid="canonical-search">
-        <Search aria-hidden="true" />
-        <input id="canonical-search-input" type="search" aria-label="Search songs, artists, moods" aria-expanded={searchOpen} aria-controls="search-command-surface" autoComplete="off" value={searchQuery} onFocus={onSearch} onClick={onSearch} onChange={event => onSearchQuery(event.target.value)} placeholder="Search music" onKeyDown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); document.querySelector('#search-command-surface button')?.focus() } }} />
-        {searchQuery ? <button className="icon-btn" aria-label="Clear search" onClick={() => { onSearchQuery(''); document.getElementById('canonical-search-input')?.focus() }}><X /></button> : <kbd>Ctrl K</kbd>}
-      </div>
     </header>
   )
 }

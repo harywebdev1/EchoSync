@@ -589,3 +589,93 @@
 .app .stage .stage-content > .home-view {
   padding-top: 12px;
 }
+
+.app .search-command-root {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 9600;
+  padding: clamp(12px, 3vw, 28px);
+  pointer-events: auto;
+  background: #03030780;
+  backdrop-filter: blur(16px);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.app .search-command-root #search-command-surface.search-modal {
+  position: relative;
+  inset: auto;
+  transform: none;
+  translate: none;
+  width: min(100%, 660px);
+  max-width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: min(100%, 680px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  overflow: auto;
+  border-radius: var(--curve);
+  background: var(--surface-solid);
+  border: var(--edge);
+  box-shadow: var(--sheet-shadow);
+}
+.app #search-command-surface .canonical-search {
+  display: flex;
+  position: static;
+  align-items: center;
+  width: calc(100% - 50px);
+  height: 44px;
+  flex: none;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 99px;
+  background: var(--neutral);
+}
+.app #search-command-surface .canonical-search input {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+}
+.app #search-command-surface .search-toolbar {
+  position: static;
+  flex: none;
+}
+.app #search-command-surface.search-modal .search-compact-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 44px;
+  height: 44px;
+}
+.app #search-command-surface.search-modal .search-filter-tabs {
+  max-width: 100%;
+  margin: 0;
+  overflow: auto;
+}
+.app #search-command-surface .search-results {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.app
+  .solo-queue-drawer
+  :is(
+    .queue-now-card strong,
+    .queue-now-label,
+    .queue-drawer-list-head,
+    .utr-title,
+    .queue-drawer-row strong,
+    .queue-drawer-head h3
+  ) {
+  color: var(--text);
+  font-family: var(--font-body);
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
+  text-shadow: none;
+  background-image: none;
+  -webkit-text-fill-color: currentColor;
+}

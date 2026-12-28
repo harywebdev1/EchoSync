@@ -300,7 +300,6 @@ export default function App() {
   } = useEchoSyncController()
 
   const onRouteTitle=useDocumentTitle({track,isPlaying,view,room:displayRoom || activeRoom,artist:artistProfile,profile:userProfile,playlist:playlists.find(item=>item.id===(sharedPlaylistId || activePlaylistId)),searchQuery,searchOpen},view+':'+(artistProfile?.browseId || artistProfile?.slug || userProfile?.handle || sharedPlaylistId || activePlaylistId || ''))
-  useEffect(() => { if (searchOpen) document.getElementById('canonical-search-input')?.focus() }, [searchOpen])
   const createPlaylist = useCallback(() => openCreatePlaylist(), [openCreatePlaylist])
   useEffect(()=>{
     const viewport=window.visualViewport
@@ -434,7 +433,7 @@ export default function App() {
                 <AudioLines size={16} />
               </button>
             )}
-            <StageBar onNavigate={navigateView} searchQuery={searchQuery} onSearchQuery={setSearchQuery} searchOpen={searchOpen}
+            <StageBar onNavigate={navigateView}
               view={view}
               currentUser={currentUser}
               onOpenChannel={openUserChannel}
