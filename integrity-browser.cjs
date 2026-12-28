@@ -7,7 +7,9 @@ let passed = 0, failed = 0, caseIndex = 0
 
 ;(async () => {
   const browser = await chromium.launch({ headless: true, executablePath: CHROME_PATH, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--mute-audio'] })
+  const completed = new Set(JSON.parse(process.env.ECHOSYNC_COMPLETED || '[]'))
   async function check(name, options, test) {
+    if (completed.has(name)) return
     const filter = process.env.ECHOSYNC_CASE
     if (filter && !name.includes(filter)) return
     if (caseIndex++ % Number(process.env.ECHOSYNC_SHARDS || 1) !== Number(process.env.ECHOSYNC_SHARD || 0)) return
@@ -315,7 +317,9 @@ let passed = 0, failed = 0, caseIndex = 0
             const pane = document.querySelector('.fp-left')
             check(pane.scrollHeight<=pane.clientHeight+1 && pane.scrollWidth<=pane.clientWidth+1,'transport overflow')
           } else {
-            group('.stage-bar,.stage-scroll,.mobile-bottom-bar,.mobile-mini,.player-dock')
+            group('.stage-scroll,.mobile-bottom-bar,.mobile-mini,.player-dock')
+            group('.studio-rail .rail-button')
+            check(document.querySelector('.stage-bar').offsetHeight===0,'unexpected top navigation')
             for(const node of document.querySelectorAll('.home-chip,.track-card-art-wrap,.home-collage,.track-card .cover,.home-collage .cover,.mini-art .cover,.dock-cover .cover')) {
               if (!node.getClientRects().length) continue
               check(inside(box(node),box(node.parentElement)),node.className+' outside parent')
