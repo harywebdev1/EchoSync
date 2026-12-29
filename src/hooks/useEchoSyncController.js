@@ -1,3 +1,4 @@
+import { readQueueSession, saveQueueSession } from '../platform/web/queueSession.js'
 import { createRemoteVoice } from '../services/remoteVoice.js'
 import { useDynamicTasteCatalog } from './useDynamicTasteCatalog.js'
 import { useNotifications } from './useNotifications.js'
@@ -512,6 +513,11 @@ export function useEchoSyncController() {
       c2: '#a65845',
     }
   }), [queueIds, library])
+
+  const soloIndex = currentByRoom[SOLO_ROOM_ID] ?? 0
+  useEffect(() => {
+    saveQueueSession(currentUserId, soloQueue, soloPlayOrder, soloIndex, settings.shuffleEnabled)
+  }, [currentUserId, soloQueue, soloPlayOrder, soloIndex, settings.shuffleEnabled])
 
   const requestedIndex = currentByRoom[activeKey] ?? 0
 
@@ -1038,11 +1044,12 @@ export function useEchoSyncController() {
     // A guest preview keeps its queue and position across sign-in so the
     // playback engine can swap in the full-length stream from the same spot.
     if (!guestPreview) {
-      setSoloQueue([])
-      setSoloPlayOrder([])
-      soloQueueRef.current = []
-      soloPlayOrderRef.current = []
-      setCurrentByRoom({ [SOLO_ROOM_ID]: 0 })
+      const saved = readQueueSession(id, libraryRef.current, userSettings.shuffleEnabled)
+      setSoloQueue(saved.ids)
+      setSoloPlayOrder(saved.order)
+      soloQueueRef.current = saved.ids
+      soloPlayOrderRef.current = saved.order
+      setCurrentByRoom({ [SOLO_ROOM_ID]: saved.index })
       setIsPlaying(false)
       playbackProgressStore.set(0)
       progressRef.current = 0
@@ -1139,6 +1146,7 @@ export function useEchoSyncController() {
   }
 
   function localSignOut() {
+    saveQueueSession(currentUserId, [])
     clearActiveSession()
     clearPreloadSession()
     setIsPlaying(false)

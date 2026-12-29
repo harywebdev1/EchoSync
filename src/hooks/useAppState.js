@@ -172,7 +172,7 @@ const viewRef = useRef(view)
 const chatOpenRef = useRef(chatOpen)
 const searchRoomRef = useRef(null)
 const searchTargetRef = useRef({ mode: 'solo', roomId: null })
-  const playback = usePlaybackState()
+  const playback = usePlaybackState(currentUserId, library, settings.shuffleEnabled)
   return { ...playback, queueFilter, setQueueFilter,
     accounts,
     setAccounts,

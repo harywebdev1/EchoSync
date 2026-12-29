@@ -171,6 +171,23 @@ export function usePlaybackEngine({
   const openPreviewGateRef = useRef(() => {})
   const preloadedNextTrackRef = useRef(null)
   const resumeOnVisibleRef = useRef(false)
+  const offlineResume = useRef(null)
+  useEffect(() => {
+    const reconnect = () => {
+      const pending = offlineResume.current
+      if (!pending || !navigator.onLine) return
+      offlineResume.current = null
+      if (pending.id !== track?.id || pending.room !== activeRoomRef.current ||
+          pending.attempt !== playAttemptIdRef.current || !isPlayingRef.current ||
+          sleepPausedRef.current || activeBackendRef.current !== 'audio' ||
+          (pending.room && !roomClockRef.current.isPlaying)) return
+      const time = pending.room ? roomClockTime() : pending.time
+      resumeAttemptRef.current = { trackId: pending.id, resumeTime: time, validate: true, directRetry: false }
+      setRecoverySignal(value => value + 1)
+    }
+    window.addEventListener('online', reconnect)
+    return () => window.removeEventListener('online', reconnect)
+  }, [track?.id, roomPlaybackActive])
   const blockedVideoIdsRef = useRef(new Set())
   const failedTrackIdsRef = useRef(new Set())
   const [stoppedId,setStoppedId] = useState(null)
@@ -456,6 +473,13 @@ export function usePlaybackEngine({
         return false
       }
       if (error?.name === 'NotAllowedError') {
+        if (document.hidden && isPlayingRef.current) {
+          resumeOnVisibleRef.current = true
+          isPlayingRef.current = false
+          setIsPlaying(false)
+          setBuffering(false)
+          return false
+        }
         if (!hasInteractedRef.current) {
           setJoinPill({ time: getPlaybackTime(), roomName: activeRoomRef.current })
         }
@@ -712,6 +736,7 @@ export function usePlaybackEngine({
   function beginPlayback(key, ids, index, candidate) {
     transition.current += 1
     invalidateRecovery()
+    offlineResume.current=null
     resumeOnVisibleRef.current=false
     setStoppedId(null)
     const previousTrack = track
@@ -1065,6 +1090,7 @@ export function usePlaybackEngine({
 
   async function togglePlay() {
     transition.current += 1
+    offlineResume.current=null
     resumeOnVisibleRef.current=false
     if (!currentUser && guestPreviewRef.current && Number(progressRef.current) >= GUEST_PREVIEW_SECONDS - 0.1) {
       openPreviewGate()
@@ -1137,7 +1163,7 @@ export function usePlaybackEngine({
     if (next && !roomPlaybackActive) {
       const resumeTime = Math.max(0, Number(audio?.currentTime) || Number(progressRef.current) || time || 0)
       const pausedFor = lastPauseAtRef.current ? Date.now() - lastPauseAtRef.current : Number.POSITIVE_INFINITY
-      const networkNoSource = Number(audio?.networkState) === 2
+      const networkNoSource = audio?.networkState === HTMLMediaElement.NETWORK_NO_SOURCE
       resumeAttemptRef.current = {
         id: 0,
         trackId: track.id,
@@ -1442,6 +1468,7 @@ export function usePlaybackEngine({
   function handleAudioReady() {
     if (activeBackendRef.current !== 'audio') return
     const audio = audioRef.current
+    if (audio && !audio.paused && !audio.error && audio.readyState >= 3) offlineResume.current = null
     if (Number(audio?.duration) >= 60 && !audio.error) {
       preloadQueueWindow({ queue, currentIndex, repeatMode, resolve: candidate=>ensurePlayable(candidate,{preload:true}) })
     }
@@ -1455,6 +1482,13 @@ export function usePlaybackEngine({
     const current=libraryRef.current[track?.id] || track
     if(!current?.id || current.id==='empty' || recoveryRef.current.active)return false
     const resumeTime=roomPlaybackActive?roomClockTime():Math.max(0,Number(options.resumeTime)||getPlaybackTime()||progressRef.current||0)
+    if (navigator.onLine === false && activeBackendRef.current === 'audio' && isPlayingRef.current) {
+      offlineResume.current = { id: current.id, room: activeRoomRef.current, time: resumeTime, attempt: playAttemptIdRef.current }
+      clearStallTimer()
+      clearAdvanceCheck()
+      setBuffering(true)
+      return false
+    }
     const generation = ++recoveryGeneration.current
     const requestedPlaying = isPlayingRef.current
     const currentRequest = () => generation === recoveryGeneration.current && requestedPlaying === isPlayingRef.current &&
@@ -2048,7 +2082,7 @@ export function usePlaybackEngine({
             fast: true,
             force: true,
           })
-          if (!recovered && attemptId === playAttemptIdRef.current) setIsPlaying(false)
+          if (!recovered && !offlineResume.current && attemptId === playAttemptIdRef.current) setIsPlaying(false)
           return
         }
         const played = await safeAudioPlay(audio, attemptId)
@@ -2056,6 +2090,8 @@ export function usePlaybackEngine({
         if (played) scheduleAdvanceCheck(audio, attemptId, startAt, resumeTime)
       })()
     } else {
+      offlineResume.current = null
+      setBuffering(false)
       playAttemptIdRef.current += 1
       clearAdvanceCheck()
       audio.pause()
@@ -2131,7 +2167,7 @@ export function usePlaybackEngine({
 
   useEffect(()=>{
     const resume=()=>{
-      if(document.hidden)return
+      if(document.hidden || offlineResume.current)return
       if(!resumeOnVisibleRef.current && !isPlayingRef.current){setBuffering(false);setStreamRecovering(false);return}
       resumeOnVisibleRef.current=false
       if(sleepPausedRef.current || (roomPlaybackActive && !roomClockRef.current.isPlaying))return
@@ -2172,7 +2208,11 @@ export function usePlaybackEngine({
     track, isPlaying, duration, canControl,
     commands: {
       play: () => { if (!isPlayingRef.current) return togglePlay() },
-      pause: () => { if (isPlayingRef.current) return togglePlay() },
+      pause: () => {
+        resumeOnVisibleRef.current = false
+        offlineResume.current = null
+        if (isPlayingRef.current) return togglePlay()
+      },
       next: nextTrack,
       previous: previousTrack,
       seek: seekTo,

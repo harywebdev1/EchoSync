@@ -232,6 +232,17 @@ module.exports=async function verifyIframeFallback({browser,check,open}){
     assert.equal(await page.locator('.es-toast-message').filter({hasText:/unavailable|blocked|error|failed/i}).count(),0)
   })
 
+  await check('Phase 6 headset pause cancels blocked background resume',{},async page=>{
+    await installOfficialPlayerDouble(page.context())
+    await open(page)
+    await page.getByRole('button',{name:'Play Chaleya',exact:true}).first().click()
+    await playing(page)
+    await page.evaluate(()=>{const p=window.__playerDouble.at(-1);p.pauseVideo();p.options.events.onAutoplayBlocked()})
+    await page.waitForFunction(()=>navigator.mediaSession.playbackState==='paused')
+    await page.evaluate(()=>{window.__sessionActions.pause();document.dispatchEvent(new Event('visibilitychange'))})
+    await page.waitForTimeout(450)
+    assert.equal(await page.evaluate(()=>navigator.mediaSession.playbackState),'paused')
+  })
   await check('Phase A: pause wins over pending native recovery', {}, async page => {
     await installOfficialPlayerDouble(page.context())
     await page.addInitScript(()=>{const library=JSON.parse(localStorage.getItem('echosync.library.v1'));library.chaleya.track={...library.chaleya.track,streamUrl:'https://aac.saavncdn.com/integrity/chaleya.wav?seconds=180',status:'ready'};localStorage.setItem('echosync.library.v1',JSON.stringify(library));localStorage.setItem('echosync_playlists_v1',JSON.stringify({integrity:[{id:'native403',name:'Native Recovery',visibility:'public',trackIds:['chaleya']}]}))})

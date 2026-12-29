@@ -1,3 +1,4 @@
+import { readQueueSession, saveQueueSession } from '../src/platform/web/queueSession.js'
 import { createCloudAdapter } from '../src/cloud/cloudAdapter.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -80,4 +81,26 @@ test('signup throttling preserves sign-in and never resends automatically', asyn
   await assert.rejects(adapter.authenticate('signup', {}), { retryAfter: 60 })
   assert.equal((await adapter.authenticate('signin', {})).session, 'ok')
   assert.equal(attempts, 1)
+})
+
+test('queue sessions isolate users, prune unavailable tracks and clear on logout', () => {
+  const data = new Map()
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
+  try {
+    Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
+      getItem: key => data.get(key), setItem: (key, value) => data.set(key, value), removeItem: key => data.delete(key)
+    } })
+    const library = { a: { id: 'a' }, b: { id: 'b' } }
+    saveQueueSession('alice', ['a','missing','b'], ['b','missing','a'], 2, true)
+    assert.deepEqual(readQueueSession('alice', library, true), { ids: ['a','b'], order: ['b','a'], index: 1 })
+    assert.deepEqual(readQueueSession('bob', library, true).ids, [])
+    saveQueueSession('alice', [])
+    assert.equal(data.size, 0)
+    Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, get() { throw Error('denied') } })
+    saveQueueSession('alice', ['a'], [], 0, false)
+    assert.deepEqual(readQueueSession('alice', library, false).ids, [])
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'sessionStorage', original)
+    else delete globalThis.sessionStorage
+  }
 })

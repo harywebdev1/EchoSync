@@ -610,6 +610,66 @@ let passed = 0, failed = 0, caseIndex = 0
       await page.waitForFunction(()=>document.querySelector('[data-testid=root-audio]').currentTime > 5)
       assert.ok((await page.title()).includes('Kesariya'))
     })
+    await check('Phase 6 hidden native playback denial resumes on visibility',{},async page=>{
+      await open(page)
+      await page.evaluate(()=>{
+        const audio=document.querySelector('[data-testid=root-audio]')
+        const play=audio.play.bind(audio)
+        Object.defineProperty(document,'hidden',{configurable:true,value:true})
+        audio.play=()=>{
+          if(!document.hidden)return play()
+          window.blockedNative=true
+          return Promise.reject(new DOMException('Blocked in background','NotAllowedError'))
+        }
+      })
+      await page.getByRole('button',{name:'Play Chaleya',exact:true}).first().click()
+      await page.waitForFunction(()=>window.blockedNative && navigator.mediaSession.playbackState==='paused')
+      await page.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))})
+      await page.waitForFunction(()=>!document.querySelector('audio').paused && document.querySelector('audio').currentTime>0.2)
+      assert.equal(await page.getByTestId('audio-root').getAttribute('data-track-id'),'chaleya')
+    })
+    await check('Phase 6 shuffled queue survives reload paused',{},async page=>{
+      await open(page)
+      await page.getByRole('button',{name:'Play Chaleya',exact:true}).first().click()
+      await page.waitForFunction(()=>document.querySelector('audio').currentTime>0.2)
+      await page.getByTestId('shuffle-btn').click()
+      await page.getByTestId('queue-btn').click()
+      const rows=page.getByTestId('queue-drawer-row')
+      const order=()=>rows.evaluateAll(items=>items.map(item=>item.dataset.trackId))
+      await rows.first().waitFor()
+      const before=await order()
+      const current=await page.getByTestId('audio-root').getAttribute('data-track-id')
+      await page.reload()
+      await page.locator('.boot').waitFor({state:'detached'})
+      await page.getByTestId('queue-btn').click()
+      await rows.first().waitFor()
+      assert.deepEqual(await order(),before)
+      assert.equal(await page.getByTestId('audio-root').getAttribute('data-track-id'),current)
+      assert.ok(await page.getByTestId('root-audio').evaluate(el=>el.paused))
+    })
+    for (const pause of [false,true]) await check('Phase 6 reconnect '+(pause?'respects pause':'restores position'),{},async page=>{
+      await page.addInitScript(()=>{
+        window.actions={}
+        navigator.mediaSession.setActionHandler=(action,fn)=>{window.actions[action]=fn}
+      })
+      await open(page)
+      await page.getByRole('button',{name:'Play Chaleya',exact:true}).first().click()
+      const audio=page.getByTestId('root-audio')
+      await page.waitForFunction(()=>document.querySelector('audio').currentTime>0.1)
+      await audio.evaluate(el=>{el.currentTime=24})
+      await page.waitForFunction(()=>document.querySelector('audio').currentTime>24.1)
+      await page.context().setOffline(true)
+      await audio.evaluate(el=>{el.pause();el.dispatchEvent(new Event('error'))})
+      await page.waitForTimeout(300)
+      if(pause)await page.evaluate(()=>window.actions.pause())
+      await page.context().setOffline(false)
+      if(!pause)await page.waitForFunction(()=>{const a=document.querySelector('audio');return !a.paused && a.currentTime>24.5},null,{timeout:6000})
+      await page.waitForTimeout(500)
+      const state=await audio.evaluate(el=>[el.paused,el.currentTime,el.currentSrc])
+      assert.equal(state[0],pause)
+      assert.ok(state[1]>=24 && state[1]<34)
+      assert.match(state[2],/chaleya/i)
+    })
     await check('Media Session actions use current playback commands and retain the root audio node', {}, async page => {
       await page.addInitScript(() => {
         window.__mediaActions = {}
@@ -625,8 +685,14 @@ let passed = 0, failed = 0, caseIndex = 0
       await page.evaluate(() => { window.originalMetadata = window.__mediaSession.metadata; window.__mediaActions.pause() })
       await page.waitForFunction(() => document.querySelector('[data-testid=root-audio]').paused && window.__mediaSession.playbackState === 'paused')
       assert.ok(await page.evaluate(() => window.originalMetadata === window.__mediaSession.metadata), 'pause preserves metadata')
-      await page.evaluate(() => window.__mediaActions.play())
+      await page.evaluate(() => {
+        const audio=document.querySelector('[data-testid=root-audio]')
+        Object.defineProperty(audio,'networkState',{configurable:true,value:HTMLMediaElement.NETWORK_LOADING})
+        window.beforeResume=audio.src
+        window.__mediaActions.play()
+      })
       await page.waitForFunction(() => !document.querySelector('[data-testid=root-audio]').paused)
+      assert.ok(await page.evaluate(()=>{const audio=document.querySelector('[data-testid=root-audio]');delete audio.networkState;return audio.src===window.beforeResume}),'buffered resume must not reload the source')
       assert.ok(await page.evaluate(() => window.originalMetadata === window.__mediaSession.metadata), 'resume preserves metadata')
       await page.evaluate(() => window.__mediaActions.seekto({ seekTime: 12 }))
       await page.waitForFunction(() => document.querySelector('[data-testid=root-audio]').currentTime >= 12)
