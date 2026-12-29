@@ -1334,8 +1334,13 @@ export function useEchoSyncController() {
       : { ...candidate, members: [...candidate.members, userId], roles }
     if (!wasMember || roleChanged) {
       setRooms((previous) => previous.map((room) => (room.id === candidate.id ? nextRoom : room)))
-      broadcastRoom(nextRoom)
-      if (!wasMember) pushSystemMessage(candidate.id, `${accounts[userId]?.name || 'A listener'} joined ${candidate.name}`)
+      // Cloud membership is established by setContext's join RPC. A listener
+      // joining must never publish a queue command or claim the playback clock.
+      if (!cloud.configured) {
+        channelRef.current?.postMessage({ type: 'member-changed', roomId: candidate.id,
+          joinedId: userId, sender: tabIdRef.current })
+      }
+      if (!wasMember && !cloud.configured) pushSystemMessage(candidate.id, `${accounts[userId]?.name || 'A listener'} joined ${candidate.name}`)
     }
     const changed = activeRoomId !== candidate.id
     if (changed) {
@@ -1372,7 +1377,7 @@ export function useEchoSyncController() {
       writeRoute(candidate.code ? `/room/${encodeURIComponent(candidate.code)}` : '/rooms')
     }
     if (typeof window !== 'undefined' && window.innerWidth > 1050) setChatOpen(true)
-    if (changed) setTimeout(() => requestRoomSync(candidate.id), 140)
+    if (changed) scheduleRoomSync(candidate.id)
     showToast(changed ? `Joined ${candidate.name}` : `You are already in ${candidate.name}`)
   }
 
@@ -1805,7 +1810,11 @@ export function useEchoSyncController() {
     if (members.length && !members.some((id) => roles[id] === 'admin')) roles[members[0]] = 'admin'
     const nextRoom = { ...activeRoom, members, roles }
     setRooms((previous) => previous.map((room) => (room.id === roomId ? nextRoom : room)))
-    broadcastRoom(nextRoom)
+    if (!cloud.configured && !assigneeId && role === 'listener' && members.some(id => activeRoom.roles[id] === 'admin')) {
+      channelRef.current?.postMessage({ type: 'member-changed', roomId, leftId: currentUserId, sender: tabIdRef.current })
+    } else {
+      broadcastRoom(nextRoom)
+    }
     if (assigneeId) pushSystemMessage(roomId, `${accounts[assigneeId]?.name || 'A member'} is now Admin`)
     if (members.length) pushSystemMessage(roomId, `${currentUser?.name || 'A listener'} left ${activeRoom.name}`)
     setLeavePrompt(null)
@@ -2718,7 +2727,7 @@ export function useEchoSyncController() {
   const socialRef = useRef(social); socialRef.current = social
   const {
     broadcastRoom,
-    requestRoomSync,
+    scheduleRoomSync,
     setRoomClock,
     roomClockTime,
     syncRoomClockFromPlayback,

@@ -129,6 +129,11 @@ export function useRoomSync({
     channelRef.current?.postMessage({ type: roleChanged ? 'ROLE_UPDATE' : 'room-updated', command: roleChanged ? 'ROLE_CHANGE' : 'QUEUE_UPDATE', sender: tabIdRef.current, roomId: room.id, room: next, ...stamp })
   }
 
+  function scheduleRoomSync(roomId) {
+    clearTimeout(joinTimerRef.current)
+    joinTimerRef.current = setTimeout(() => requestRoomSync(roomId), 140)
+  }
+
   function requestRoomSync(roomId, { reconnect = false } = {}) {
     if (!roomId || activeRoomRef.current !== roomId) return
     channelRef.current?.postMessage({
@@ -148,7 +153,9 @@ export function useRoomSync({
   }
 
   function setRoomClock(patch = {}) {
-    const previous = roomClockRef.current || {}
+    const previous = patch.roomId && patch.roomId !== roomClockRef.current?.roomId
+      ? {}
+      : roomClockRef.current || {}
     roomClockRef.current = {
       ...previous,
       ...patch,
@@ -231,8 +238,7 @@ export function useRoomSync({
     if (clock.isPlaying) setJoinPill(null)
     setView('room')
     viewRef.current = 'room'
-    clearTimeout(joinTimerRef.current)
-    joinTimerRef.current = setTimeout(() => requestRoomSync(roomId), 120)
+    scheduleRoomSync(roomId)
   }
 
   function advanceRoomClock({ broadcast = true } = {}) {
@@ -380,7 +386,7 @@ export function useRoomSync({
       if (correction.rate !== 1) nudgeTimerRef.current = setTimeout(() => { if (audioRef.current) audioRef.current.playbackRate = 1 }, 4500)
     }
     setIsPlaying(nextPlaying)
-    if (nextPlaying) setJoinPill(null)
+    setJoinPill(null)
   }
 
   useEffect(() => {
@@ -395,10 +401,13 @@ export function useRoomSync({
     sample()
     const timer = setInterval(sample, 1500)
     let lastRequest = 0
-    const reconnect = () => {
+    const reconnect = (event) => {
       if (activeRoomRef.current !== activeRoomId || sleepPausedRef.current) return
       sample()
-      if (Date.now() - lastRequest < 1000) return
+      // A page restore may have fired while disconnected. Never suppress the
+      // first network recovery request, especially when a paused host is silent.
+      if (navigator.onLine === false) return
+      if (event?.type !== 'online' && Date.now() - lastRequest < 1000) return
       lastRequest = Date.now()
       requestRoomSync(activeRoomId, { reconnect: true })
     }
@@ -578,6 +587,29 @@ export function useRoomSync({
         return
       }
 
+      if (data.type === 'member-changed' && data.roomId && (data.joinedId || data.leftId)) {
+        const joining = Boolean(data.joinedId)
+        const id = data.joinedId || data.leftId
+        const updateMember = room => {
+          if (room.id !== data.roomId || room.cloud || room.members.includes(id) === joining) return room
+          if (!joining && room.roles?.[id] !== 'listener') return room
+          return {
+            ...room,
+            members: joining ? [...room.members, id] : room.members.filter(member => member !== id),
+            roles: { ...room.roles, [id]: room.roles?.[id] || 'listener' },
+          }
+        }
+        const room = roomsRef.current.find(item => item.id === data.roomId)
+        if (!room || updateMember(room) === room) return
+        roomsRef.current = roomsRef.current.map(updateMember)
+        setRooms(previous => previous.map(updateMember))
+        if (activeRoomRef.current === room.id) showToast({
+          title: joining ? 'Member joined' : 'Member left',
+          subtitle: (memberIndexRef.current[id]?.name || 'A listener') + (joining ? ' joined the room' : ' left the room'),
+          category: 'room',
+        })
+        return
+      }
       if (data.type === 'member-changed' && data.roomId) {
         setRooms((previous) => previous.map((room) => (
           room.id === data.roomId
@@ -740,7 +772,7 @@ export function useRoomSync({
   }, [])
   return {
     broadcastRoom,
-    requestRoomSync,
+    scheduleRoomSync,
     setRoomClock,
     roomClockTime,
     roomTrackDuration,

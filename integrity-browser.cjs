@@ -177,6 +177,13 @@ let passed = 0, failed = 0, caseIndex = 0
         let offline=false
         for(const [page,peer] of [[host,guest],[guest,host]]) {
           page.setDefaultTimeout(6500)
+          if(mobile) await page.addInitScript(()=>{
+            const rooms=JSON.parse(localStorage.getItem('echosync_rooms_v3'))
+            rooms[0].private=false
+            rooms[0].members=['integrity']
+            delete rooms[0].roles.peer
+            localStorage.setItem('echosync_rooms_v3',JSON.stringify(rooms))
+          })
           await page.exposeFunction('relay',async data=>{
             if(!offline && !peer.isClosed()) await peer.evaluate(d=>window.syncChannel?.dispatchEvent(new MessageEvent('message',{data:d})),data).catch(()=>{})
           })
@@ -187,18 +194,27 @@ let passed = 0, failed = 0, caseIndex = 0
             }
           })
         }
+        const transport=host.locator('.dock-play:visible').first()
+        const playing=()=>!document.querySelector('[data-testid=root-audio]').paused && document.querySelector('[data-testid=root-audio]').currentTime>.2
         for(const page of [host,guest]){
           await open(page)
+          if(page===guest && mobile){
+            if(await host.evaluate(()=>document.querySelector('audio').paused))await transport.click()
+            await host.waitForFunction(playing)
+            await host.waitForFunction(()=>document.querySelector('audio').currentTime>3.5)
+          }
           if (mobile && page===guest) await page.locator('.mobile-bottom-bar [aria-label="Rooms"]').click()
           else await page.locator('.studio-rail').getByRole('button',{name:'Listening rooms',exact:true}).first().click()
           await page.locator('.room-card').filter({hasText:'Integrity Room'}).first().click()
           await page.locator('.room-head').waitFor()
         }
-        const transport=host.locator('.dock-play:visible').first()
         if(await host.evaluate(()=>document.querySelector('[data-testid=root-audio]').paused)) await transport.click()
-        const playing=()=>!document.querySelector('[data-testid=root-audio]').paused && document.querySelector('[data-testid=root-audio]').currentTime>.2
         await host.waitForFunction(playing)
         await guest.waitForFunction(playing)
+        if(mobile){
+          const head=await host.evaluate(()=>document.querySelector('audio').currentTime)
+          await guest.waitForFunction(time=>Math.abs(document.querySelector('audio').currentTime-time)<1,head,{timeout:3000})
+        }
         console.log('Joined playback')
         if(mobile) await guest.locator('.mobile-bottom-bar [aria-label="Home"]').click()
         else await guest.locator('.studio-rail').getByRole('button',{name:'Home',exact:true}).first().click()
@@ -228,6 +244,8 @@ let passed = 0, failed = 0, caseIndex = 0
         await transport.click()
         await host.waitForFunction(()=>document.querySelector('[data-testid=root-audio]').paused)
         await host.waitForTimeout(350)
+        // The page can return before Wi-Fi reconnects. Its first request is lost.
+        await guest.evaluate(()=>window.dispatchEvent(new Event('pageshow')))
         offline=false
         await guest.evaluate(()=>window.dispatchEvent(new Event('online')))
         await guest.waitForFunction(()=>document.querySelector('[data-testid=root-audio]').paused)
@@ -240,6 +258,19 @@ let passed = 0, failed = 0, caseIndex = 0
         }})))
         await guest.waitForTimeout(300)
         assert.ok(await guest.evaluate(()=>document.querySelector('audio').paused))
+        if(mobile){
+          await transport.click()
+          await guest.waitForFunction(playing)
+          await guest.getByRole('button',{name:/Return to Room/}).click()
+          await guest.getByRole('button',{name:'Leave',exact:true}).click()
+          await guest.getByRole('button',{name:'Leave Room',exact:true}).click()
+          await guest.locator('.mobile-bottom-bar [aria-label="Public lounge"]').waitFor()
+          await guest.locator('.mobile-bottom-bar [aria-label="Rooms"]').click()
+          await guest.locator('.room-card').filter({hasText:'Integrity Room'}).first().click()
+          await guest.waitForFunction(playing)
+          const clocks=await Promise.all([host,guest].map(p=>p.evaluate(()=>document.querySelector('audio').currentTime)))
+          assert.ok(Math.abs(clocks[0]-clocks[1])<1,JSON.stringify(clocks))
+        }
       } finally {await guestContext.close()}
     })
     await check('Surface transitions and profile layouts', {multiArtist:true}, async page=>{
