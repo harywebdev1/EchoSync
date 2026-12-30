@@ -25,6 +25,9 @@ export function createCloudAdapter(client) {
       if (mode === 'signup' && (result.error?.code === 'over_email_send_rate_limit' || /email rate limit exceeded/i.test(result.error?.message || ''))) {
         throw Object.assign(new Error('Confirmation emails are temporarily limited. Try later or continue with Google.'), { retryAfter: 60 })
       }
+      if (mode === 'signup' && /error sending confirmation (email|mail)/i.test(result.error?.message || '')) {
+        throw new Error('We couldn’t send the confirmation email. Try again later or continue with Google.')
+      }
       return unwrap(result)
     },
     async google(origin) {return query(client.auth.signInWithOAuth({provider:'google',options:{redirectTo:origin}}))},

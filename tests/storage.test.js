@@ -104,3 +104,11 @@ test('queue sessions isolate users, prune unavailable tracks and clear on logout
     else delete globalThis.sessionStorage
   }
 })
+
+test('SMTP delivery failures are distinct from quota errors', async () => {
+  const adapter = createCloudAdapter({ auth: {
+    signUp: async () => ({ error: { status: 500, message: 'Error sending confirmation email' } })
+  } })
+  await assert.rejects(adapter.authenticate('signup', {}), error =>
+    !error.retryAfter && error.message.includes('continue with Google'))
+})

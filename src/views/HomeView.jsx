@@ -31,6 +31,7 @@ export const HomeView = memo(function HomeView({ dynamicCatalogTracks = [], curr
   const live = useLiveMoodFeed(mood, tasteProfile)
   const recent = useMemo(() => recentIds.map(id => library[id]).filter(Boolean), [recentIds, library])
   const home = useYtHomeFeed({
+    owner: currentUser?.id ?? currentUser?.handle ?? currentUser?.email ?? (typeof currentUser === "string" ? currentUser : null),
     profile: tasteProfile,
     recentTracks: recent,
     libraryTracks: useMemo(() => Object.values(library), [library]),

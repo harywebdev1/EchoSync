@@ -137,7 +137,7 @@ export function AuthModal({ mode, reason, notice, pendingRoom, onClose, onSwitch
                   data-testid="signup-password"
                   value={form.password}
                   onChange={(event) => setForm((value) => ({ ...value, password: event.target.value }))}
-                  placeholder="At least 4 characters"
+                  minLength={6} placeholder="At least 6 characters"
                   autoComplete="new-password"
                   required
                 />

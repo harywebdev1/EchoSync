@@ -1101,12 +1101,12 @@ export function useEchoSyncController() {
   }
 
   function signUp({ email, username, handle, password, remember }) {
+    if (!password || password.length < 6) return { error: 'Use at least 6 characters for your password.' }
     if(cloud.configured)return cloud.auth('signup',{email,username,handle,password,remember})
     const typed = String(email || '').trim().toLowerCase()
     const cleanHandle = slugifyHandle(username || handle || handleFromEmail(typed))
     if (!typed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)) return { error: 'Enter a valid email address.' }
     if (cleanHandle.length < 3) return { error: 'Choose a username with at least 3 characters.' }
-    if (!password || password.length < 4) return { error: 'Use at least 4 characters for your password.' }
     const taken = Object.values(accounts).some((candidate) => candidate.handle === cleanHandle)
     if (taken) return { error: 'That username is taken. Try another.' }
     if (Object.values(accounts).some((candidate) => candidate.email?.toLowerCase() === typed)) {

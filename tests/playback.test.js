@@ -1,3 +1,4 @@
+import { homeMix } from '../src/core/homeMix.js'
 import { preloadTrack, getPreloadedTrack, clearPreloadSession, evictPreloadedTrack } from '../src/services/preloadManager.js'
 import { createYoutubeAudioHandler } from '../server/youtubeAudio.js'
 import { createApiResolver, proxyMedia } from '../src/platform/api.js'
@@ -330,4 +331,18 @@ test('native background wait survives suspension and still recovers a foreground
   document.hidden=false
   t.mock.timers.tick(8000)
   assert.deepEqual(results,['stalled'])
+})
+
+test('mix retains the other station when one provider call fails', async () => {
+  const song = {id:'a', title:'Sunrise'}
+  const tracks = await homeMix([1,2], async id => {
+    if (id === 1) throw Error('offline')
+    return [song, {...song,id:'copy'}]
+  }, () => assert.fail('unexpected chart request'))
+  assert.deepEqual(tracks,[song])
+})
+
+test('mix falls back to charts when stations contain only previews', async () => {
+  const song = {id:'b',title:'Moonlight'}
+  assert.deepEqual(await homeMix([1], async () => [{...song,preview:true}], async () => [song]), [song])
 })

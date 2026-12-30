@@ -1,3 +1,4 @@
+import { recommendationVideoId } from '../core/musicEligibility.js'
 import { watchStall } from '../services/stallWatch.js'
 import { playbackFadeGain } from '../core/playbackFade.js'
 import { buildSoloPlayOrder } from '../core/soloQueue.js'
@@ -862,7 +863,7 @@ export function usePlaybackEngine({
   // Playing any track immediately fills Up Next from that track's official
   // RDAMVM radio. The queue keeps its current order; radio rows are appended.
   function primeRadioQueue(candidate) {
-    const videoId = candidate?.youtubeVideoId || candidate?.videoId
+    const videoId = recommendationVideoId(candidate)
     if (activeRoomRef.current || !videoId) return
     const sourceQueue = soloQueueRef.current
     fetchYtRadio(videoId, { limit: 25, artist: candidate.artist })
