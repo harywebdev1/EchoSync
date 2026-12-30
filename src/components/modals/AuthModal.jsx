@@ -18,6 +18,7 @@ export function AuthModal({ mode, reason, notice, pendingRoom, onClose, onSwitch
   const [form, setForm] = useState({ email: '', username: '', identifier: '', password: '' })
   const [remember, setRemember] = useState(true)
   const [error, setError] = useState('')
+  const [confirmationEmail, setConfirmationEmail] = useState('')
   const [busy,setBusy]=useState(false)
   const [remaining, setRemaining] = useState(0)
   useEffect(() => {
@@ -34,7 +35,7 @@ export function AuthModal({ mode, reason, notice, pendingRoom, onClose, onSwitch
 
   const submit = async (event) => {
     event.preventDefault()
-    if(busy || cooling)return
+    if(busy || cooling || confirmationEmail)return
     setError('');setBusy(true)
     try {
     if(resetView || mode==='recovery'){
@@ -51,9 +52,33 @@ export function AuthModal({ mode, reason, notice, pendingRoom, onClose, onSwitch
         password: form.password,
         remember,
       }))
+    if (result?.confirmationEmail) {
+      setForm({ email: '', username: '', identifier: result.confirmationEmail, password: '' })
+      setConfirmationEmail(result.confirmationEmail)
+      return
+    }
     if (result?.retryAfter) setRemaining(result.retryAfter)
     if (result?.error) setError(result.error)
     }catch(error){setError(error.message)}finally{setBusy(false)}
+  }
+
+  if (confirmationEmail && mode === 'signup') {
+    return (
+      <ModalShell onClose={onClose} size="modal-auth">
+        <div className="auth-modal-head">
+          <div className="auth-mark"><Mail /></div>
+          <button className="icon-btn" onClick={onClose} aria-label="Close"><X /></button>
+        </div>
+        <div className="auth-modal-copy" role="status">
+          <h2>Check your email</h2>
+          <p>Open the confirmation link sent to <strong style={{ overflowWrap: 'anywhere' }}>{confirmationEmail}</strong>, then log in.</p>
+        </div>
+        <button className="primary-btn full" autoFocus onClick={() => {
+          setConfirmationEmail('')
+          onSwitch('signin')
+        }}>Go to log in <ArrowRight size={16} /></button>
+      </ModalShell>
+    )
   }
 
   const switching = mode === 'signin' ? 'signup' : 'signin'
@@ -86,8 +111,8 @@ export function AuthModal({ mode, reason, notice, pendingRoom, onClose, onSwitch
       )}
 
       {!resetView&&mode!=='recovery'&&<div className="auth-switch auth-switch-top">
-        <button className={mode === 'signin' ? 'active' : ''} onClick={() => onSwitch('signin')}>Log in</button>
-        <button className={mode === 'signup' ? 'active' : ''} onClick={() => onSwitch('signup')}>Sign up</button>
+        <button className={mode === 'signin' ? 'active' : ''} disabled={busy} onClick={() => onSwitch('signin')}>Log in</button>
+        <button className={mode === 'signup' ? 'active' : ''} disabled={busy} onClick={() => onSwitch('signup')}>Sign up</button>
       </div>}
 
       {!resetView&&mode!=='recovery'&&<button className="auth-google-btn" type="button" onClick={onGoogle} disabled={busy}><GoogleIcon /><span>Continue with Google</span></button>}
@@ -192,14 +217,14 @@ export function AuthModal({ mode, reason, notice, pendingRoom, onClose, onSwitch
 
         <button className="primary-btn full" type="submit" disabled={busy || cooling}>
           <KeyRound />
-          {mode==='recovery'?'Update password':resetView?'Send reset link':mode === 'signin' ? 'Log in' : cooling ? 'Wait ' + remaining + 's' : 'Create account'}
+          {mode==='recovery'?'Update password':resetView?'Send reset link':mode === 'signin' ? 'Log in' : cooling ? 'Wait ' + remaining + 's' : busy ? 'Creating account…' : 'Create account'}
           <ArrowRight size={16} />
         </button>
       </form>
 
       {resetView ? <button className="text-btn" onClick={()=>{setResetView(false);setFeedback('');setError('')}}>Back to sign in</button> : mode==='recovery' ? <button className="text-btn" onClick={onClose}>Return to listening</button> : <div className="auth-switch auth-switch-bottom">
         <span>{mode === 'signin' ? 'New to EchoSync?' : 'Already have an account?'}</span>
-        <button onClick={() => onSwitch(switching)}>{mode === 'signin' ? 'Create an account' : 'Log in'}</button>
+        <button disabled={busy} onClick={() => onSwitch(switching)}>{mode === 'signin' ? 'Create an account' : 'Log in'}</button>
       </div>}
 
       <p className="auth-legal"><a href="#terms" onClick={e=>{e.preventDefault();setLegal('terms')}}>Terms of Service</a> · <a href="#privacy" onClick={e=>{e.preventDefault();setLegal('privacy')}}>Privacy Policy</a> · {cloudMode?'Encrypted via Supabase Auth':'Local device storage'}</p>

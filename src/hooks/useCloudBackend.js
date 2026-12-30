@@ -113,7 +113,7 @@ export function useCloudBackend(options) {
       const client=await getSupabaseClient(),adapter=createCloudAdapter(client)
       const data=await adapter.authenticate(mode,input)
       if(data.session)await accept(data.session)
-      else latest.current.showToast('Check your email to confirm your account, then sign in')
+      else if (mode === 'signup') return { confirmationEmail: input.email.trim() }
       return {}
     }catch(error){return {error:error.message,retryAfter:error.retryAfter}}
   }
