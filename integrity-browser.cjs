@@ -641,6 +641,29 @@ let passed = 0, failed = 0, caseIndex = 0
       await page.waitForFunction(()=>document.querySelector('[data-testid=root-audio]').currentTime > 5)
       assert.ok((await page.title()).includes('Kesariya'))
     })
+    await check('Phase 10 hidden queue advances once and keeps playing on return',{},async page=>{
+      await open(page)
+      await page.locator('.station .panel-action').click()
+      await page.waitForFunction(()=>document.querySelector('audio').currentTime>0.2)
+      const audio=page.getByTestId('root-audio')
+      const first=await audio.evaluate(el=>{
+        Object.defineProperty(document,'hidden',{configurable:true,value:true})
+        document.dispatchEvent(new Event('visibilitychange'))
+        el.currentTime=el.duration-0.4
+        return el.currentSrc
+      })
+      await page.waitForFunction(src=>{
+        const el=document.querySelector('audio')
+        return el.currentSrc!==src && !el.paused && el.currentTime>0.2
+      },first,{timeout:7000})
+      const next=await audio.evaluate(el=>{
+        delete document.hidden
+        document.dispatchEvent(new Event('visibilitychange'))
+        return el.currentSrc
+      })
+      await page.waitForFunction(()=>document.querySelector('audio').currentTime>1)
+      assert.equal(await audio.evaluate(el=>el.currentSrc),next)
+    })
     await check('Phase 6 hidden native playback denial resumes on visibility',{},async page=>{
       await open(page)
       await page.evaluate(()=>{
@@ -678,7 +701,8 @@ let passed = 0, failed = 0, caseIndex = 0
       assert.equal(await page.getByTestId('audio-root').getAttribute('data-track-id'),current)
       assert.ok(await page.getByTestId('root-audio').evaluate(el=>el.paused))
     })
-    for (const pause of [false,true]) await check('Phase 6 reconnect '+(pause?'respects pause':'restores position'),{},async page=>{
+    for (const trigger of ['online','pageshow','visibilitychange'])
+    for (const pause of [false,true]) await check((trigger==='online'?'Phase 6 reconnect ':'Phase 10 '+trigger+' ')+(pause?'respects pause':'restores position'),{},async page=>{
       await page.addInitScript(()=>{
         window.actions={}
         navigator.mediaSession.setActionHandler=(action,fn)=>{window.actions[action]=fn}
@@ -689,11 +713,17 @@ let passed = 0, failed = 0, caseIndex = 0
       await page.waitForFunction(()=>document.querySelector('audio').currentTime>0.1)
       await audio.evaluate(el=>{el.currentTime=24})
       await page.waitForFunction(()=>document.querySelector('audio').currentTime>24.1)
-      await page.context().setOffline(true)
+      if(trigger==='online')await page.context().setOffline(true)
+      else await page.evaluate(()=>Object.defineProperty(navigator,'onLine',{configurable:true,value:false}))
       await audio.evaluate(el=>{el.pause();el.dispatchEvent(new Event('error'))})
       await page.waitForTimeout(300)
       if(pause)await page.evaluate(()=>window.actions.pause())
-      await page.context().setOffline(false)
+      if(trigger==='online')await page.context().setOffline(false)
+      else await page.evaluate(name=>{
+        delete navigator.onLine
+        const target=name==='pageshow'?window:document
+        target.dispatchEvent(new Event(name))
+      },trigger)
       if(!pause)await page.waitForFunction(()=>{const a=document.querySelector('audio');return !a.paused && a.currentTime>24.5},null,{timeout:6000})
       await page.waitForTimeout(500)
       const state=await audio.evaluate(el=>[el.paused,el.currentTime,el.currentSrc])

@@ -173,21 +173,26 @@ export function usePlaybackEngine({
   const preloadedNextTrackRef = useRef(null)
   const resumeOnVisibleRef = useRef(false)
   const offlineResume = useRef(null)
+  function reconnect() {
+    const pending = offlineResume.current
+    if (!pending || !navigator.onLine) return
+    offlineResume.current = null
+    if (pending.id !== track?.id || pending.room !== activeRoomRef.current ||
+        pending.attempt !== playAttemptIdRef.current || !isPlayingRef.current ||
+        sleepPausedRef.current || activeBackendRef.current !== 'audio' ||
+        (pending.room && !roomClockRef.current.isPlaying)) return
+    const time = pending.room ? roomClockTime() : pending.time
+    resumeAttemptRef.current = { trackId: pending.id, resumeTime: time, validate: true, directRetry: false }
+    setRecoverySignal(value => value + 1)
+  }
   useEffect(() => {
-    const reconnect = () => {
-      const pending = offlineResume.current
-      if (!pending || !navigator.onLine) return
-      offlineResume.current = null
-      if (pending.id !== track?.id || pending.room !== activeRoomRef.current ||
-          pending.attempt !== playAttemptIdRef.current || !isPlayingRef.current ||
-          sleepPausedRef.current || activeBackendRef.current !== 'audio' ||
-          (pending.room && !roomClockRef.current.isPlaying)) return
-      const time = pending.room ? roomClockTime() : pending.time
-      resumeAttemptRef.current = { trackId: pending.id, resumeTime: time, validate: true, directRetry: false }
-      setRecoverySignal(value => value + 1)
-    }
+    // Suspended tabs may miss the network event before the page is restored.
+    window.addEventListener('pageshow', reconnect)
     window.addEventListener('online', reconnect)
-    return () => window.removeEventListener('online', reconnect)
+    return () => {
+      window.removeEventListener('pageshow', reconnect)
+      window.removeEventListener('online', reconnect)
+    }
   }, [track?.id, roomPlaybackActive])
   const blockedVideoIdsRef = useRef(new Set())
   const failedTrackIdsRef = useRef(new Set())
@@ -2168,7 +2173,8 @@ export function usePlaybackEngine({
 
   useEffect(()=>{
     const resume=()=>{
-      if(document.hidden || offlineResume.current)return
+      if(document.hidden)return
+      if(offlineResume.current){reconnect();return}
       if(!resumeOnVisibleRef.current && !isPlayingRef.current){setBuffering(false);setStreamRecovering(false);return}
       resumeOnVisibleRef.current=false
       if(sleepPausedRef.current || (roomPlaybackActive && !roomClockRef.current.isPlaying))return
@@ -2187,7 +2193,7 @@ export function usePlaybackEngine({
     }
     document.addEventListener('visibilitychange',resume)
     return()=>document.removeEventListener('visibilitychange',resume)
-  },[roomPlaybackActive])
+  },[roomPlaybackActive,track?.id])
 
   useEffect(() => {
     handleEndedRef.current = handleEnded
