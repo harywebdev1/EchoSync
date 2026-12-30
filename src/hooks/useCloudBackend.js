@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { isSupabaseConfigured, getSupabaseClient } from '../lib/supabaseClient.js'
+import { authenticateWithPreference, isSupabaseConfigured, getSupabaseClient } from '../lib/supabaseClient.js'
 import { createCloudAdapter, cloudFingerprint, mergeMigrationTaste } from '../cloud/cloudAdapter.js'
 
 export function useCloudBackend(options) {
@@ -54,6 +54,9 @@ export function useCloudBackend(options) {
         timer = setTimeout(async () => {
           if (disposed) return
           try {
+            // Another tab can broadcast an auth change with a different session.
+            const current = await client.auth.getSession()
+            if (disposed || current.error || current.data.session?.access_token !== session?.access_token) return
             await accept(session)
             if (!disposed && event === 'PASSWORD_RECOVERY' && applied.current === session?.user?.id) latest.current.onPasswordRecovery?.()
           } catch { /* accept reports active-account failures */ }
@@ -111,7 +114,8 @@ export function useCloudBackend(options) {
   async function auth(mode,input) {
     try {
       const client=await getSupabaseClient(),adapter=createCloudAdapter(client)
-      const data=await adapter.authenticate(mode,input)
+      const authenticate = () => adapter.authenticate(mode, input)
+      const data = mode === 'signin' ? await authenticateWithPreference(input.remember, authenticate) : await authenticate()
       if(data.session)await accept(data.session)
       else if (mode === 'signup') return { confirmationEmail: input.email.trim() }
       return {}

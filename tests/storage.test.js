@@ -1,3 +1,4 @@
+import { createAuthStorage } from '../src/lib/supabaseClient.js'
 import { readQueueSession, saveQueueSession } from '../src/platform/web/queueSession.js'
 import { createCloudAdapter } from '../src/cloud/cloudAdapter.js'
 import { test } from 'node:test'
@@ -111,4 +112,38 @@ test('SMTP delivery failures are distinct from quota errors', async () => {
   } })
   await assert.rejects(adapter.authenticate('signup', {}), error =>
     !error.retryAfter && error.message.includes('continue with Google'))
+})
+
+function authStore() {
+  const values = new Map()
+  return {
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: key => values.delete(key)
+  }
+}
+
+test('unchecked login survives reload and refresh without persisting to another browser session', async () => {
+  const local = authStore(), tab = authStore()
+  const storage = createAuthStorage(local, tab)
+  await storage.duringSignIn(false, () => storage.setItem('auth', 'first'))
+  const reload = createAuthStorage(local, tab)
+  assert.equal(reload.getItem('auth'), 'first')
+  reload.setItem('auth', 'refreshed')
+  assert.equal(tab.getItem('auth'), 'refreshed')
+  assert.equal(createAuthStorage(local, authStore()).getItem('auth'), null)
+  reload.removeItem('auth')
+  assert.equal(reload.getItem('auth'), null)
+})
+
+test('failed login resets preference and remembered sessions persist until sign-out', async () => {
+  const local = authStore(), storage = createAuthStorage(local, authStore())
+  await assert.rejects(storage.duringSignIn(false, async () => { throw Error('failed') }))
+  storage.setItem('auth', 'default')
+  assert.equal(local.getItem('auth'), 'default')
+  await storage.duringSignIn(true, () => storage.setItem('auth', 'saved'))
+  const next = createAuthStorage(local, authStore())
+  assert.equal(next.getItem('auth'), 'saved')
+  next.removeItem('auth')
+  assert.equal(storage.getItem('auth'), null)
 })

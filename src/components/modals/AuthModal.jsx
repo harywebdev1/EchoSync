@@ -180,7 +180,8 @@ export function AuthModal({ mode, reason, notice, pendingRoom, onClose, onSwitch
                   data-testid="login-identifier"
                   value={form.identifier}
                   onChange={(event) => setForm((value) => ({ ...value, identifier: event.target.value }))}
-                  placeholder="Email or username"
+                  type={cloudMode ? 'email' : 'text'}
+                  placeholder={cloudMode ? 'you@example.com' : 'Email or username'}
                   autoComplete="username"
                   autoFocus
                   required
@@ -207,7 +208,7 @@ export function AuthModal({ mode, reason, notice, pendingRoom, onClose, onSwitch
         )}
 
         {!resetView&&mode==='signin'&&<button type="button" className="text-btn forgot-password" onClick={()=>{setResetView(true);setError('');setFeedback('');setForm(v=>({...v,email:v.identifier.includes('@')?v.identifier:''}))}}>Forgot password?</button>}
-        {!resetView&&mode!=='recovery'&&<label className="remember-row">
+        {!resetView&&mode!=='recovery'&&(!cloudMode || mode==='signin')&&<label className="remember-row">
           <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
           <span>Remember me on this device</span>
         </label>}
