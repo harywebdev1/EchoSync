@@ -1583,3 +1583,41 @@
 .app [data-drop="after"] {
   box-shadow: inset 0 -2px currentColor;
 }
+
+@media (max-width: 768px) {
+  .social.mobile-open > .social-top {
+    touch-action: pan-x pinch-zoom;
+    position: relative;
+  }
+  .social.mobile-open > .social-top::before {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 32px;
+    height: 3px;
+    border-radius: 8px;
+    background: currentColor;
+    opacity: 0.28;
+    pointer-events: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app .full-player .fp-art-wrap > .cover {
+    transition: scale 0.36s cubic-bezier(0.2, 0.75, 0.2, 1);
+    animation: art-reveal 0.32s ease-out;
+  }
+  .app .full-player .fp-art-wrap[data-playing="false"] > .cover {
+    scale: 0.95;
+  }
+  .app .full-player .fp-bg {
+    animation: art-reveal 0.45s ease-out;
+  }
+}
+@keyframes art-reveal {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}

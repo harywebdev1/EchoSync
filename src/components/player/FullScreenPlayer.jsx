@@ -212,19 +212,25 @@ export function FullScreenPlayer({
   const sortable = !inRoom && filter === 'All'
   const drag = useQueueDrag(onMove, sortable)
   const videoId = recommendationVideoId(track)
+  const [relatedFilter,setRelatedFilter] = useState('All')
   const [related,setRelated] = useState(null)
   useEffect(() => {
     if (mobileTab !== 'related') return
     let active = true
+    setRelatedFilter('All')
     setRelated(null)
     Promise.all([fetchYtRadio(videoId).catch(()=>[]),fetchYtArtist({name:track?.artist}).catch(()=>null)]).then(([songs,artist])=>{
       if(active)setRelated({songs:songs.filter(item=>recommendationVideoId(item)!==videoId),artists:artist?.relatedArtists || []})
     }).catch(()=>{if(active)setRelated({songs:[],artists:[]})})
     return ()=>{active=false}
   },[mobileTab,videoId,track?.artist])
+  const suggestions = related?.songs.filter(item => {
+    const familiar = liked.includes(item.id) || recentIds.includes(item.id)
+    return relatedFilter === 'All' || familiar === (relatedFilter === 'Familiar')
+  })
   return (
     <div className="full-player" ref={playerRef} role="dialog" aria-modal="true" aria-label="Now playing" onKeyDown={containFocus}>
-      {track?.cover && <div className="fp-bg" style={{ backgroundImage: `url(${track.cover})` }} />}
+      {track?.cover && <div key={track.id} className="fp-bg" style={{ backgroundImage: `url(${track.cover})` }} />}
       <div className="fp-scrim" />
       <div className="fp-inner">
         <header {...collapse} className="fp-head">
@@ -245,7 +251,7 @@ export function FullScreenPlayer({
         <div className="fp-body" data-mobile-tab={panel}>
           <div className="fp-left" role={wide?undefined:"tabpanel"} aria-labelledby={wide?undefined:"fp-tab-player"}>
             <div className="fp-art-slot">
-              <div {...swipe} className="fp-art-wrap" key={track?.id}>
+              <div {...swipe} className="fp-art-wrap" data-playing={isPlaying} key={track?.id}>
                 <Cover track={track} size="" playing={isPlaying} />
                 {canControl && total > 0 && <ArtworkSeek total={total} onSeek={onSeek} />}
               </div>
@@ -365,7 +371,11 @@ export function FullScreenPlayer({
             {!upcoming.length && <p>{filter==='All'?'Nothing up next.':'No upcoming tracks match this filter.'}</p>}
           </div>}
           {mobileTab==='related' && <section className="fp-related" role="tabpanel"><h3>Similar songs</h3>{!related ? <p role="status">Loading recommendations…</p> : !related.songs.length && <p>No similar songs available.</p>}
-            {related?.songs.map(item=><UniversalTrackRow key={item.id} track={item} tracks={related.songs} onPlay={onPlay} onLike={onLike} liked={liked.includes(item.id)} onQueue={onQueue} onOpenArtist={onOpenArtist}/>)}
+            {!!related?.songs.length && <div className="fp-filters" role="group" aria-label="Similar song filters">
+              {['All','Familiar','Discover'].map(value=><button className="text-btn" key={value} aria-pressed={relatedFilter===value} onClick={()=>setRelatedFilter(value)}>{value}</button>)}
+            </div>}
+            {!!related?.songs.length && !suggestions.length && <p role="status">No matching songs. Try All.</p>}
+            {suggestions?.map(item=><UniversalTrackRow key={item.id} track={item} tracks={suggestions} onPlay={onPlay} onLike={onLike} liked={liked.includes(item.id)} onQueue={onQueue} onOpenArtist={onOpenArtist}/>)}
             {related?.artists.length>0 && <h3>Related artists</h3>}{related?.artists.map(artist=><button key={artist.browseId || artist.name} onClick={()=>onOpenArtist(artist)}>{artist.avatar && <img src={artist.avatar} alt=""/>}{artist.name}</button>)}
           </section>}
         </div>

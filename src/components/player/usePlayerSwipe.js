@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 
 // Move only the player surface. Never intercept scrolling outside the gesture area.
-export function usePlayerSwipe({ onNext, onPrev, up, down, sheet }) {
+export function usePlayerSwipe({ onNext, onPrev, up, down, sheet, mobileOnly }) {
   const gesture = useRef(null)
   function finish(event, cancelled = false) {
     const start = gesture.current
@@ -26,6 +26,7 @@ export function usePlayerSwipe({ onNext, onPrev, up, down, sheet }) {
   return {
     onTouchStart(event) {
       finish(event, true)
+      if (mobileOnly && !matchMedia("(max-width: 768px)").matches) return
       if (event.touches.length !== 1 || event.target.closest('.mini-next,.mini-play,.fp-seek-step')) return
       const point = event.touches[0]
       gesture.current = {
@@ -58,4 +59,10 @@ export function usePlayerSwipe({ onNext, onPrev, up, down, sheet }) {
     onTouchCancel: event => finish(event, true),
     onTouchEnd: event => finish(event),
   }
+}
+
+export function useDrawerSwipe(onClose) {
+  const ref = useRef(null)
+  const header = usePlayerSwipe({ down: onClose, sheet: ref, mobileOnly: true })
+  return { ref, header }
 }

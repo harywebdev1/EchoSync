@@ -1,3 +1,4 @@
+import { useDrawerSwipe } from '../player/usePlayerSwipe'
 import { MessageContextMenu } from './MessageContextMenu.jsx'
 import { SongDrop } from './SongDrop.jsx'
 import { useSocial } from './SocialContext.jsx'
@@ -285,9 +286,10 @@ export function PublicLoungeDrawer({
     onSend()
   }
 
+  const drawer = useDrawerSwipe(onClose)
   return (
-    <aside className={`social lounge-drawer ${open ? 'mobile-open' : ''}`} data-testid="lounge-drawer">
-      <div className="social-top">
+    <aside ref={drawer.ref} className={`social lounge-drawer ${open ? 'mobile-open' : ''}`} data-testid="lounge-drawer">
+      <div className="social-top" {...drawer.header}>
         {inRoom ? (
           <div className="social-tabs">
             <button className="social-tab" onClick={() => onOpenRoomChat('chat')}>

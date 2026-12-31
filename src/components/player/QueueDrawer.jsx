@@ -1,3 +1,4 @@
+import { useDrawerSwipe } from '../player/usePlayerSwipe'
 import { useQueueDrag } from './useQueueDrag'
 import { UniversalTrackRow } from '../ui/UniversalTrackRow.jsx'
 import { RoomVote } from '../social/RoomSocialControls.jsx'
@@ -25,9 +26,10 @@ export const QueueDrawer = memo(function QueueDrawer({
   const upcoming = queue
     .map((item, index) => ({ item, index }))
     .filter(({ index }) => index > currentIndex)
+  const drawer = useDrawerSwipe(onClose)
   return (
-    <aside hidden={!open} style={!open ? { display: 'none' } : undefined} className={`${open ? 'social ' : ''}solo-queue-drawer mobile-open`} data-testid="solo-queue-drawer" aria-label="Up Next queue">
-      <div className="social-top">
+    <aside ref={drawer.ref} hidden={!open} style={!open ? { display: 'none' } : undefined} className={`${open ? 'social ' : ''}solo-queue-drawer mobile-open`} data-testid="solo-queue-drawer" aria-label="Up Next queue">
+      <div className="social-top" {...drawer.header}>
         <div className="social-tabs">
           <span className="social-tab active"><ListMusic /> Up Next</span>
         </div>

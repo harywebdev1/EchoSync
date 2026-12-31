@@ -1,3 +1,4 @@
+import { useDrawerSwipe } from '../player/usePlayerSwipe'
 import { MessageContextMenu } from './MessageContextMenu.jsx'
 import { SongDrop } from './SongDrop.jsx'
 import { useSocial } from './SocialContext.jsx'
@@ -356,9 +357,10 @@ export function ChatDrawer({
   const roleOf = (userId) => memberRoles?.[userId] || (userId === room.dj ? 'dj' : 'listener')
   const currentLabel = currentUser?.handle || 'guest'
 
+  const drawer = useDrawerSwipe(onClose)
   return (
-    <aside className={`social ${open ? 'mobile-open' : ''}`}>
-      <div className="social-top">
+    <aside ref={drawer.ref} className={`social ${open ? 'mobile-open' : ''}`}>
+      <div className="social-top" {...drawer.header}>
         <div className="social-tabs">
           <button className={`social-tab ${activeTab === 'chat' ? 'active' : ''}`} onClick={() => onTab('chat')}>
             <MessageCircle /> Room chat
