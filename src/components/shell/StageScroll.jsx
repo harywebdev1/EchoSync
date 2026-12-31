@@ -1,8 +1,14 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useImperativeHandle } from 'react'
 
-export function StageScroll({ view, children }) {
+export function StageScroll({ view, children, scrollRef }) {
   const viewport = useRef(null)
   const scroller = useRef(null)
+  useImperativeHandle(scrollRef, () => ({
+    toTop() {
+      if (scroller.current) scroller.current.scrollTo(0, { force: true })
+      else viewport.current.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+    },
+  }), [])
   useLayoutEffect(() => {
     if (scroller.current) scroller.current.scrollTo(0, { immediate: true, force: true })
     else viewport.current.scrollTo({ top: 0, behavior: 'instant' })

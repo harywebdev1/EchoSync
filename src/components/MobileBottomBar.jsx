@@ -26,9 +26,10 @@ export function MobileMiniPlayer({
   onLike,
   onNext,
   onPrev,
+  canControl,
   onOpenFull,
 }) {
-  const swipe = usePlayerSwipe({ onNext, onPrev, up: onOpenFull })
+  const swipe = usePlayerSwipe({ onNext: canControl ? onNext : undefined, onPrev, up: onOpenFull })
   const progress = usePlaybackProgress()
   if (!track?.id || track.id === 'empty') return null
   const total = duration || track?.duration || 0

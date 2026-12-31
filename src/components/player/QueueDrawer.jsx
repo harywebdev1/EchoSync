@@ -1,3 +1,4 @@
+import { useQueueDrag } from './useQueueDrag'
 import { UniversalTrackRow } from '../ui/UniversalTrackRow.jsx'
 import { RoomVote } from '../social/RoomSocialControls.jsx'
 import { memo } from 'react'
@@ -20,6 +21,7 @@ export const QueueDrawer = memo(function QueueDrawer({
   onClear,
   onShuffle,
 }) {
+  const drag = useQueueDrag(onMove, !room)
   const upcoming = queue
     .map((item, index) => ({ item, index }))
     .filter(({ index }) => index > currentIndex)
@@ -58,7 +60,7 @@ export const QueueDrawer = memo(function QueueDrawer({
         </div>
       </div>
 
-      <div className="queue-drawer-list">
+      <div className="queue-drawer-list" {...drag}>
         <div className="queue-drawer-list-head">
           <span>Up next in queue</span>
           <b>{upcoming.length}</b>
@@ -70,7 +72,7 @@ export const QueueDrawer = memo(function QueueDrawer({
             <p>Add songs from Search to build what plays next.</p>
           </div>
         ) : upcoming.map(({ item, index }) => (
-          <UniversalTrackRow key={item.id+'-'+index} className="queue-drawer-row" data-testid="queue-drawer-row" track={item} onPlay={()=>onPlayIndex(index)} onOpenArtist={onOpenArtist} actions={room?<RoomVote room={room} trackId={item.id}/>:<><button className="icon-btn" disabled={index<=currentIndex+1} title="Move up" aria-label={'Move '+item.title+' up'} onClick={()=>onMove(index,-1)}><ChevronUp/></button><button className="icon-btn" disabled={index>=queue.length-1} title="Move down" aria-label={'Move '+item.title+' down'} onClick={()=>onMove(index,1)}><ChevronDown/></button><button className="icon-btn queue-drawer-remove" title="Remove from queue" aria-label={'Remove '+item.title+' from queue'} onClick={()=>onRemove(index)}><X/></button></>}/>
+          <UniversalTrackRow key={item.id+'-'+index} data-queue-index={room ? undefined : index} className="queue-drawer-row" data-testid="queue-drawer-row" track={item} onPlay={()=>onPlayIndex(index)} onOpenArtist={onOpenArtist} actions={room?<RoomVote room={room} trackId={item.id}/>:<><button className="icon-btn" disabled={index<=currentIndex+1} title="Move up" aria-label={'Move '+item.title+' up'} onClick={()=>onMove(index,-1)}><ChevronUp/></button><button className="icon-btn" disabled={index>=queue.length-1} title="Move down" aria-label={'Move '+item.title+' down'} onClick={()=>onMove(index,1)}><ChevronDown/></button><button className="icon-btn queue-drawer-remove" title="Remove from queue" aria-label={'Remove '+item.title+' from queue'} onClick={()=>onRemove(index)}><X/></button></>}/>
         ))}
       </div>
     </aside>

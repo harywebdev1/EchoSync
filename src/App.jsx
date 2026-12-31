@@ -328,6 +328,11 @@ export default function App() {
   useEffect(()=>{if(activityOpen && unread) markNotificationsRead()},[activityOpen,unread,markNotificationsRead])
   const [pinned, setPinned] = useState(false)
   const [preview, setPreview] = useState(false)
+  const stageScroll = useRef()
+  function navigateFromRail(destination) {
+    if (destination === 'home' && view === 'home') stageScroll.current?.toTop()
+    navigateView(destination)
+  }
   const menuTimer = useRef()
   const previewMenu = (event) => {
     if (event.pointerType !== 'mouse' || !matchMedia('(min-width:961px)').matches) return
@@ -406,7 +411,7 @@ export default function App() {
             likedCount={likedSet.filter((id) => library[id]).length}
             currentUser={currentUser}
             playlists={playlists}
-            onNavigate={navigateView}
+            onNavigate={navigateFromRail}
             onJoinRoom={joinRoom}
             onJoinCode={requestJoinCode}
             onCreateRoom={requestCreateRoom}
@@ -441,12 +446,12 @@ export default function App() {
                 <AudioLines size={16} />
               </button>
             )}
-            <StageBar {...{onNotifications,unread,inRoom,chatOpen}} onRoomChat={toggleRoomPanel} roomUnread={activeRoomUnread} loungeUnread={loungeUnreadCount} onNavigate={navigateView}
+            <StageBar {...{onNotifications,unread,inRoom,chatOpen}} onRoomChat={toggleRoomPanel} roomUnread={activeRoomUnread} loungeUnread={loungeUnreadCount} onNavigate={navigateFromRail}
               view={view}
               currentUser={currentUser}
               onOpenChannel={openUserChannel}
               onSearch={openSearchExperience}
-              onHome={() => navigateView('home')}
+              onHome={() => navigateFromRail('home')}
               onLogin={() => openAuth('signin')}
               onPreview={previewMenu} onPreviewEnd={hideMenu} onShortcut={()=>{clearTimeout(menuTimer.current);setPreview(false)}} pinned={pinned}
               onOpenSidebar={() => matchMedia('(min-width:961px)').matches ? (pinned ? minimizeMenu() : setPinned(true)) : setSidebarOpen(true)}
@@ -455,7 +460,7 @@ export default function App() {
             />
 
             <ErrorBoundary resetKey={`${view}:${activeRoom?.id || ''}:${activePlaylistId || ''}`}>
-              <StageScroll view={view}>
+              <StageScroll view={view} scrollRef={stageScroll}>
                 {view === 'artist' && artistProfile && (
                   <ArtistProfileView onTitle={onRouteTitle}
                     profile={artistProfile}
@@ -633,7 +638,7 @@ export default function App() {
               />
             </ErrorBoundary>
 
-            <MobileMiniPlayer onPrev={previousTrack} onNext={nextTrack}
+            <MobileMiniPlayer onPrev={canControl ? previousTrack : undefined} onNext={nextTrack} canControl={canControl}
               track={track}
               isPlaying={isPlaying}
               playbackStopped={playbackStopped} buffering={buffering || streamRecovering}
@@ -650,7 +655,7 @@ export default function App() {
               loungeOpen={loungeOpen}
               unreadLoungeCount={loungeUnreadCount}
               unreadRoomCount={activeRoomUnread}
-              onNavigate={navigateView}
+              onNavigate={navigateFromRail}
               onLounge={openLounge}
               onChat={toggleRoomPanel}
             />

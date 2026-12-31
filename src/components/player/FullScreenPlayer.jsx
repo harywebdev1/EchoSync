@@ -1,5 +1,7 @@
+import { recommendationVideoId } from '../../core/musicEligibility.js'
+import { useQueueDrag } from './useQueueDrag'
 import {usePlayerSwipe} from './usePlayerSwipe'
-import { ArrowUp, ArrowDown, X as RemoveIcon } from 'lucide-react'
+import { RotateCcw, RotateCw, ArrowUp, ArrowDown, X as RemoveIcon } from 'lucide-react'
 import { fetchYtRadio, fetchYtArtist } from '../../lib/appServices.js'
 import { UniversalTrackRow } from '../ui/UniversalTrackRow.jsx'
 import { useEffect, useRef, useState } from 'react'
@@ -22,7 +24,7 @@ import {
   Repeat1,
 } from 'lucide-react'
 import { formatTime } from '../../lib/time'
-import { usePlaybackProgress } from '../../state/playbackStore'
+import { playbackProgressStore, usePlaybackProgress } from '../../state/playbackStore'
 import { Cover } from '../Cover'
 import { ArtistLinks } from '../ArtistLinks.jsx'
 import { TelemetryPill } from '../TelemetryPill'
@@ -30,6 +32,30 @@ import { LyricsPanel } from './LyricsPanel'
 
 function SoloQueueBadge({ count }) {
   return <b className="queue-count-badge">{count > 99 ? '99+' : count}</b>
+}
+
+function ArtworkSeek({ total, onSeek }) {
+  const [open, setOpen] = useState(false)
+  const timer = useRef()
+  useEffect(() => () => clearTimeout(timer.current), [])
+  function reveal() {
+    clearTimeout(timer.current)
+    setOpen(true)
+    timer.current = setTimeout(() => setOpen(false), 3200)
+  }
+  return <div className="fp-art-tools" data-open={open}>
+    <button className="fp-show-seek" aria-label="Show skip controls" aria-expanded={open}
+      onClick={() => open ? setOpen(false) : reveal()} />
+    {[-10, 10].map(delta => {
+      const Icon = delta < 0 ? RotateCcw : RotateCw
+      return <button key={delta} className="fp-seek-step"
+        aria-label={delta < 0 ? 'Back 10 seconds' : 'Forward 10 seconds'}
+        onClick={() => {
+          reveal()
+          onSeek(Math.max(0, Math.min(total, playbackProgressStore.get() + delta)))
+        }}><Icon size={27} aria-hidden="true"/><span>10</span></button>
+    })}
+  </div>
 }
 
 function FullPlayerTimeline({ total, canControl, onSeek, onLock }) {
@@ -175,24 +201,27 @@ export function FullScreenPlayer({
   }
   const panel = wide && mobileTab === 'player' ? 'queue' : mobileTab
   const tabs = {queue:'Up Next',lyrics:'Lyrics',related:'Related'}
-  const swipe=usePlayerSwipe({onNext,onPrev,up:()=>setMobileTab('queue'),down:onClose})
-  const collapse=usePlayerSwipe({down:onClose})
+  const swipe=usePlayerSwipe({onNext:canControl?onNext:undefined,onPrev:canControl?onPrev:undefined,up:()=>setMobileTab('queue'),down:onClose})
+  const collapse=usePlayerSwipe({down:onClose,sheet:playerRef})
   const [filter,setFilter] = useState('All')
   const upcoming = queue.map((item,index)=>({item,index})).filter(({item,index})=>{
     if (index <= currentIndex) return false
     const familiar = liked.includes(item.id) || recentIds.includes(item.id)
     return filter === 'All' || familiar === (filter === 'Familiar')
   })
+  const sortable = !inRoom && filter === 'All'
+  const drag = useQueueDrag(onMove, sortable)
+  const videoId = recommendationVideoId(track)
   const [related,setRelated] = useState(null)
   useEffect(() => {
     if (mobileTab !== 'related') return
     let active = true
     setRelated(null)
-    Promise.all([fetchYtRadio(track?.videoId).catch(()=>[]),fetchYtArtist({name:track?.artist}).catch(()=>null)]).then(([songs,artist])=>{
-      if(active)setRelated({songs:songs.filter(item=>item.videoId!==track?.videoId),artists:artist?.relatedArtists || []})
+    Promise.all([fetchYtRadio(videoId).catch(()=>[]),fetchYtArtist({name:track?.artist}).catch(()=>null)]).then(([songs,artist])=>{
+      if(active)setRelated({songs:songs.filter(item=>recommendationVideoId(item)!==videoId),artists:artist?.relatedArtists || []})
     }).catch(()=>{if(active)setRelated({songs:[],artists:[]})})
     return ()=>{active=false}
-  },[mobileTab,track?.videoId,track?.artist])
+  },[mobileTab,videoId,track?.artist])
   return (
     <div className="full-player" ref={playerRef} role="dialog" aria-modal="true" aria-label="Now playing" onKeyDown={containFocus}>
       {track?.cover && <div className="fp-bg" style={{ backgroundImage: `url(${track.cover})` }} />}
@@ -218,6 +247,7 @@ export function FullScreenPlayer({
             <div className="fp-art-slot">
               <div {...swipe} className="fp-art-wrap" key={track?.id}>
                 <Cover track={track} size="" playing={isPlaying} />
+                {canControl && total > 0 && <ArtworkSeek total={total} onSeek={onSeek} />}
               </div>
             </div>
             <div className="fp-info">
@@ -322,7 +352,7 @@ export function FullScreenPlayer({
               onToggleTranslate={onToggleTranslate}
             />
           </div>}
-          {panel==='queue' && <div className="fp-queue" role="tabpanel" aria-label="Up Next">
+          {panel==='queue' && <div {...drag} className="fp-queue" role="tabpanel" aria-label="Up Next">
             <h3>Playing from {inRoom?room.name:'your queue'}</h3>
             <div className="fp-filters" role="group" aria-label="Queue filters">
             {['All','Familiar','Discover'].map(value=><button className="text-btn" key={value} aria-pressed={filter===value} onClick={()=>setFilter(value)}>{value}</button>)}
@@ -330,7 +360,7 @@ export function FullScreenPlayer({
             {[{item:queue[currentIndex],index:currentIndex},...upcoming].map(({item,index},position)=>{
               if (!item) return null
               const current=index===currentIndex
-              return <UniversalTrackRow key={index+'-'+item.id} className="fp-queue-row" aria-current={current?'true':undefined} track={item} onOpenArtist={onOpenArtist} onPlay={()=>onPlayIndex(index)} actions={current?<span>{isPlaying?'Now playing':'Paused'}</span>:!inRoom && <><button aria-label="Move up" disabled={position===1} onClick={()=>onMove(index,upcoming[position-2].index-index,true)}><ArrowUp size={15}/></button><button aria-label="Move down" disabled={position===upcoming.length} onClick={()=>onMove(index,upcoming[position].index-index,true)}><ArrowDown size={15}/></button><button aria-label="Remove" onClick={()=>onRemove(index)}><RemoveIcon size={15}/></button></>}/>
+              return <UniversalTrackRow key={index+'-'+item.id} data-queue-index={sortable && !current ? index : undefined} className="fp-queue-row" aria-current={current?'true':undefined} track={item} onOpenArtist={onOpenArtist} onPlay={()=>onPlayIndex(index)} actions={current?<span>{isPlaying?'Now playing':'Paused'}</span>:!inRoom && <><button aria-label="Move up" disabled={position===1} onClick={()=>onMove(index,upcoming[position-2].index-index,true)}><ArrowUp size={15}/></button><button aria-label="Move down" disabled={position===upcoming.length} onClick={()=>onMove(index,upcoming[position].index-index,true)}><ArrowDown size={15}/></button><button aria-label="Remove" onClick={()=>onRemove(index)}><RemoveIcon size={15}/></button></>}/>
             })}
             {!upcoming.length && <p>{filter==='All'?'Nothing up next.':'No upcoming tracks match this filter.'}</p>}
           </div>}

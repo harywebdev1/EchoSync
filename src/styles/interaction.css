@@ -1484,3 +1484,102 @@
     display: none;
   }
 }
+
+/* The artwork stays clear until the listener taps or focuses it. */
+.app .full-player .fp-art-wrap {
+  position: relative;
+}
+.fp-art-tools {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  border-radius: inherit;
+}
+.fp-art-tools .fp-show-seek {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border-radius: inherit;
+  border: 0;
+}
+.app .full-player .fp-seek-step {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  color: #fff;
+  background: rgb(12 12 18 / 83%);
+  border: 1px solid #ffffff40;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+.app .full-player .fp-seek-step svg {
+  width: 29px;
+  height: 29px;
+  stroke-width: 1.5;
+}
+.fp-seek-step span {
+  position: absolute;
+  font: 600 11px / 1 var(--font-body);
+}
+.app .fp-art-tools:is([data-open="true"], :has(:focus-visible)) .fp-seek-step {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app .full-player .fp-seek-step {
+    transition:
+      opacity 160ms ease,
+      scale 180ms ease;
+  }
+  .app .full-player .fp-seek-step:active {
+    scale: 0.91;
+  }
+  .app .full-player .fp-body > [role="tabpanel"]:not(.fp-left) {
+    animation: glide-in 220ms var(--ease-glide);
+  }
+  @supports (animation-timeline: view()) {
+    .app .home-view .home-section.home-shelf {
+      animation: shelf-enter linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 28%;
+    }
+  }
+}
+@keyframes shelf-enter {
+  from {
+    opacity: 0.72;
+    translate: 0 12px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+.app [data-queue-index] > button:first-child {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.app [data-queue-index] > button:first-child * {
+  -webkit-user-drag: none;
+}
+.app [data-dragging="true"] {
+  position: relative;
+  z-index: 2;
+  opacity: 0.82;
+  cursor: grabbing;
+}
+.app [data-drop="before"] {
+  box-shadow: inset 0 2px currentColor;
+}
+.app [data-drop="after"] {
+  box-shadow: inset 0 -2px currentColor;
+}
