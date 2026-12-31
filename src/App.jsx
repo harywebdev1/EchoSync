@@ -522,7 +522,7 @@ export default function App() {
               )}
 
               {(view === 'album' || view === 'watch') && <CatalogRouteView route={catalogRoute} onPlay={playSelection} onLike={toggleLike} onQueue={queueSoloTrack} liked={likedSet} onOpenArtist={openArtistProfile}/>}
-              {view === 'playlist' && <PublicPlaylistView onTitle={onRouteTitle} id={sharedPlaylistId} localPlaylist={playlists.find(item=>item.id===sharedPlaylistId)} library={library} onPlay={playSelection} onLike={toggleLike} onQueue={queueSoloTrack} onOpenArtist={openArtistProfile} liked={likedSet} onSignIn={openProfile}/>}
+              {view === 'playlist' && <PublicPlaylistView members={memberIndex} onOpenChannel={openUserChannel} onTitle={onRouteTitle} id={sharedPlaylistId} localPlaylist={playlists.find(item=>item.id===sharedPlaylistId)} library={library} onPlay={playSelection} onLike={toggleLike} onQueue={queueSoloTrack} onOpenArtist={openArtistProfile} liked={likedSet} onSignIn={openProfile}/>}
               {view === 'library' && (
                 <LibraryView
                   searchTracks={searchEverything}

@@ -45,9 +45,16 @@ export function useSocialFeatures(options) {
   function profileFor(id) {
     const o = now()
     if (id === o.currentUser?.id) return snapshot()
-    const live = profiles[id]
-    if (live && Date.now()-live.ts < 6000) return live
     const user = o.members[id]
+    const published = o.publicProfiles?.[id]
+    const live = profiles[id]
+    if (live && Date.now()-live.ts < 6000) {
+      if (user?.showActivity === false || published?.sharing === false || live.sharing === false)
+        return {sharing:false, playlists:published?.playlists ?? live.playlists, rotation:[]}
+      return live
+    }
+    if (published) return published
+    if (user?.cloud || !user) return null
     const tracks = ids => [...new Set(ids)].map(key => o.library[key]).filter(Boolean).slice(0,3)
     const visible = user?.showActivity !== false
     const likedIds = visible ? readUserValue(LIKES_KEY,id,[]) : []

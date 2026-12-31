@@ -305,6 +305,41 @@ let passed = 0, failed = 0, caseIndex = 0
         }
       } finally {await guestContext.close()}
     })
+    for(const width of [360,1440]) await check('Phase 14 public profile isolation '+width,{roomPeer:true},async page=>{
+      await page.setViewportSize({width,height:800})
+      await page.goto(APP_URL+'/@peer',{waitUntil:'domcontentloaded'})
+      await page.locator('.channel-name').waitFor()
+      await page.locator('.boot').waitFor({state:'detached'})
+      await page.evaluate(()=>{
+        localStorage.setItem('echosync_playlists_v1',JSON.stringify({peer:[{id:'secret',visibility:'private',trackIds:['kesariya']}]}))
+        localStorage.setItem('echosync_recent_v1',JSON.stringify({peer:['kesariya']}))
+        const peer=new BroadcastChannel('echosync-room-sync')
+        peer.postMessage({type:'cloud-directory',sender:'cloud-directory',profiles:[{id:'peer',username:'peer',display_name:'Updated Peer',privacy_settings:{allowInvites:false,showActivity:false}}],playlists:[{id:'shared',owner_id:'peer',visibility:'public',name:'Shared mix',tracks:[]}]})
+        setTimeout(()=>peer.close(),100)
+      })
+      const profile=page.getByTestId('user-profile')
+      await profile.getByText('Updated Peer',{exact:true}).first().waitFor({timeout:5000})
+      await profile.getByText('Shared mix',{exact:true}).first().waitFor({timeout:3500})
+      assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('echosync_recent_v1')).peer),['kesariya'])
+      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('echosync_playlists_v1')).peer[0].id),'secret')
+      assert.equal(await profile.getByRole('button',{name:'Invite',exact:true}).count(),0)
+      await page.evaluate(()=>{
+        const peer=new BroadcastChannel('echosync-room-sync')
+        peer.postMessage({type:'channel-profile',sender:'profile-peer',profile:{userId:'peer',ts:Date.now(),sharing:true,activity:{id:'hidden',title:'Hidden track'},playlists:[]}})
+        setTimeout(()=>peer.close(),100)
+      })
+      await page.waitForTimeout(300)
+      assert.equal(await profile.getByTestId('channel-live').count(),0)
+      assert.equal(await profile.getByText('Shared mix',{exact:true}).count(),1)
+    })
+    await check('Phase 14 shared playlist opens author profile',{},async page=>{
+      await page.setViewportSize({width:360,height:800})
+      await page.addInitScript(()=>localStorage.setItem('echosync_playlists_v1',JSON.stringify({integrity:[{id:'mix-one',name:'Shared mix',visibility:'public',trackIds:['chaleya']}]})))
+      await page.goto(APP_URL+'/playlist/mix-one',{waitUntil:'domcontentloaded'})
+      await page.locator('.public-playlist').getByRole('button',{name:'@integrity',exact:true}).click({timeout:8000})
+      await page.locator('.channel-name').waitFor({timeout:5000})
+      assert.equal(new URL(page.url()).pathname,'/@integrity')
+    })
     await check('Surface transitions and profile layouts', {multiArtist:true}, async page=>{
       page.setDefaultTimeout(4500)
       await page.addInitScript(()=>localStorage.setItem('echosync_playlists_v1',JSON.stringify({integrity:[{id:'mix-1',name:'Long playlist title for overflow checking',trackIds:['chaleya','excuses'],visibility:'private'}]})))

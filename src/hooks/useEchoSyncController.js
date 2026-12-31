@@ -2681,6 +2681,7 @@ export function useEchoSyncController() {
     updatePublicAccount:patch=>setAccounts(previous=>({...previous,[currentUserId]:{...previous[currentUserId],handle:patch.handle,name:patch.name||displayNameFromHandle(patch.handle),bio:patch.bio??previous[currentUserId]?.bio,avatarId:patch.avatarId??previous[currentUserId]?.avatarId,av1:patch.avatar?.av1||previous[currentUserId]?.av1,av2:patch.avatar?.av2||previous[currentUserId]?.av2,showActivity:patch.showActivity,allowInvites:patch.allowInvites}})),
   })
   function rememberCloudTrack(track){const previous=libraryRef.current[track?.id];const incoming=previous?.streamUrl?{...track,streamUrl:previous.streamUrl,status:previous.status,quality:previous.quality}:track;if(incoming?.title&&cloudFingerprint(sanitizeTrack(incoming))!==cloudFingerprint(sanitizeTrack(previous||{})))rememberTrack(incoming)}
+  const [publicProfiles,setPublicProfiles] = useState({})
   function handleCloudEvent(data){
     if(data.type==='cloud-rooms'){
       const incoming=data.rooms.map(roomFromCloud).map(room=>{const previous=roomsRef.current.find(item=>item.id===room.id);return previous&&compareCommands({room}, {room:previous})<0?previous:room}),pending=new Set(data.pending),ids=new Set(incoming.map(r=>r.id))
@@ -2700,18 +2701,20 @@ export function useEchoSyncController() {
     if(data.type==='cloud-own'){cloud.handleOwn(data);return true}
     if(data.type==='cloud-tracks'){data.tracks.filter(t=>t.title).forEach(rememberCloudTrack);return true}
     if(data.type==='cloud-directory'){
-      const entries={}
+      const entries={}, directory={}
       for(const profile of data.profiles||[]){
         if(profile.id!==currentUserId)entries[profile.id]=accountDisplay({id:profile.id,handle:profile.username,name:profile.display_name,showActivity:profile.privacy_settings?.showActivity!==false,allowInvites:profile.privacy_settings?.allowInvites!==false,cloud:true})
         if(profile.id!==currentUserId){
-          writeUserValue(TASTE_PROFILE_KEY,profile.id,profile.taste_profile||{})
-          ;(profile.activity_status?.rotation||[]).forEach(rememberCloudTrack)
-          const lists=(data.playlists||[]).filter(p=>p.owner_id===profile.id&&p.visibility==='public')
+          // A public snapshot must never replace a listener's private library on this device.
+          const sharing = profile.privacy_settings?.showActivity !== false
+          const rotation = sharing ? profile.activity_status?.rotation || [] : []
+          const lists = (data.playlists || []).filter(p=>p.owner_id===profile.id && p.visibility==='public')
+          directory[profile.id] = {sharing,rotation,playlists:lists}
+          rotation.forEach(rememberCloudTrack)
           lists.flatMap(p=>p.tracks||[]).forEach(rememberCloudTrack)
-          writeUserValue(PLAYLISTS_KEY,profile.id,lists.map(p=>({...p,trackIds:(p.tracks||[]).map(t=>t.id)})))
-          writeUserValue(RECENT_KEY,profile.id,profile.activity_status?.recent||[])
         }
       }
+      setPublicProfiles(directory)
       setAccounts(previous=>{const next={...previous};for(const [id,entry]of Object.entries(entries))next[id]={...previous[id],...entry,online:previous[id]?.online};return JSON.stringify(next)===JSON.stringify(previous)?previous:next})
       return true
     }
@@ -2723,7 +2726,7 @@ export function useEchoSyncController() {
     return false
   }
   const cloudEventRef=useRef(handleCloudEvent);cloudEventRef.current=handleCloudEvent
-  const social = useSocialFeatures({ chatOpen:readingChat, messages:activeRoom ? messages[activeRoom.id] || [] : [], currentUser, tasteProfile, library, playlists, recent, liked: likedSet, members:memberIndex, rooms, activeRoom, roomPlaybackActive, isPlaying, track,
+  const social = useSocialFeatures({ publicProfiles, chatOpen:readingChat, messages:activeRoom ? messages[activeRoom.id] || [] : [], currentUser, tasteProfile, library, playlists, recent, liked: likedSet, members:memberIndex, rooms, activeRoom, roomPlaybackActive, isPlaying, track,
     channelRef, tabIdRef, roomsRef, activeRoomRef, roomClockRef, roomQueueRef, setRooms, setMessages, setPlaylists, setLoungeMessages,
     rememberTrack, toggleLike, queueSoloTrack, playSearchTrack: (candidate, context) => { searchTargetRef.current = { mode: 'solo', roomId: null }; return playSearchTrack(candidate, context) }, playPlaylist, joinRoom, inviteLoungeUser, showToast, upsertLoungeMessage, openUserChannel,
     getPlaybackTime: (...args)=>getPlaybackTime(...args), roomClockTime: (...args)=>roomClockTime(...args),

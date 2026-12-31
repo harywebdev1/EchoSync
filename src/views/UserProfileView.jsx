@@ -166,7 +166,7 @@ export function UserProfileView({
 
   const stats = [
     { label: 'Playlists', value: channelPlaylists.length },
-    { label: 'Liked songs', value: isOwn ? liked.length : (live?.likedCount ?? 0) },
+    ...(isOwn || live?.likedCount != null ? [{ label: 'Liked songs', value: isOwn ? liked.length : live.likedCount }] : []),
     { label: 'Rooms hosted', value: hostedRooms.length },
   ]
 
@@ -228,7 +228,7 @@ export function UserProfileView({
         </div>
 
         <div className="channel-actions">
-          {isOwn ? <button className="channel-action primary" onClick={onOpenSettings}><Settings/> Settings</button> : <button className="channel-action primary" onClick={()=>onInvite?.(member)}><UserPlus/> Invite</button>}
+          {isOwn ? <button className="channel-action primary" onClick={onOpenSettings}><Settings/> Settings</button> : member?.allowInvites !== false && <button className="channel-action primary" onClick={()=>onInvite?.(member)}><UserPlus/> Invite</button>}
           <button className="channel-action glass" onClick={share}><Share2 /> Share</button>
         </div>
       </header>
