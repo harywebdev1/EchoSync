@@ -387,7 +387,7 @@
   overflow-y: auto;
   overflow-x: hidden;
   padding: 28px 30px 128px;
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
 }
 
 .eyebrow {

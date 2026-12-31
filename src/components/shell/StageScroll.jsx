@@ -9,7 +9,7 @@ export function StageScroll({ view, children }) {
   }, [view])
   useEffect(() => {
     const wrapper = viewport.current
-    const media = matchMedia('(prefers-reduced-motion:no-preference)')
+    const media = matchMedia('(min-width: 961px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)')
     let version = 0
     const clear = () => {
       version++
@@ -27,9 +27,8 @@ export function StageScroll({ view, children }) {
           wrapper,
           content: wrapper.firstElementChild,
           smoothWheel: true,
-          syncTouch: true,
+          syncTouch: false,
           virtualScroll: ({deltaX,deltaY}) => Math.abs(deltaX) <= Math.abs(deltaY),
-          syncTouchLerp: 0.1,
           lerp: 0.14,
           allowNestedScroll: true,
           prevent: (node) => node.matches?.('input,textarea,select,[role=slider]'),

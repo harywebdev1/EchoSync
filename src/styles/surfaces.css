@@ -845,6 +845,13 @@
   width: 19px;
   height: 19px;
 }
+@media (max-width: 359px) {
+  .app .mix-board .mix-panel.spotlight .spotlight-search {
+    justify-content: center;
+    gap: 6px;
+    padding-inline: 8px;
+  }
+}
 .app .mix-board .mix-panel.spotlight .spotlight-search:hover {
   background: #272733;
 }
