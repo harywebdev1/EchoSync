@@ -975,6 +975,40 @@ let passed = 0, failed = 0, caseIndex = 0
       assert.ok((await drawer.locator('[data-testid=queue-now-playing]').innerText()).includes(chosenTitle))
       assert.deepEqual(await page.locator('[data-testid=root-audio]').evaluate((audio, previous) => ({ same: audio === previous, paused: audio.paused, source: audio.currentSrc }), original), { same: true, paused: false, source })
     })
+    for(const mobile of [false,true]) await check('Phase 15 '+(mobile?'mobile swipe and lyrics resume':'fullscreen keyboard seek'),{},async page=>{
+      await page.setViewportSize({width:mobile?390:1440,height:840})
+      await page.route('**/lrclib.net/**',route=>route.fulfill({json:{syncedLyrics:Array.from({length:45},(_,i)=>'[00:'+String(i).padStart(2,'0')+'.00] Test line '+i).join('\n')}}))
+      await open(page)
+      await page.getByRole('button',{name:'Play Chaleya',exact:true}).first().click()
+      const audio=page.getByTestId('root-audio')
+      await page.waitForFunction(()=>document.querySelector('audio').currentTime>0.2)
+      if(mobile){
+        const cdp=await page.context().newCDPSession(page)
+        const box=await page.getByTestId('mobile-mini-player').boundingBox()
+        const point={x:box.x+65,y:box.y+box.height/2}
+        for(const [type,dy] of [['touchStart',0],['touchMove',35],['touchMove',105],['touchEnd',105]])
+          await cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x:point.x,y:point.y-dy}]})
+      }else await page.getByRole('button',{name:'Open full player',exact:true}).filter({visible:true}).click()
+      const sheet=page.locator('.full-player')
+      await sheet.waitFor({timeout:4000})
+      await audio.evaluate(el=>{el.currentTime=85})
+      await page.waitForFunction(()=>document.querySelector('audio').currentTime>85.2)
+      if(!mobile){
+        const slider=sheet.getByRole('slider',{name:'Playback position'})
+        await slider.press('Home')
+        await page.waitForFunction(()=>document.querySelector('audio').currentTime<4,null,{timeout:2000})
+        return
+      }
+      await sheet.getByRole('tab',{name:'Lyrics'}).click()
+      const body=sheet.locator('.lyrics-body')
+      await body.locator('.lyric-line.active').waitFor({timeout:5000})
+      await page.waitForTimeout(800)
+      await body.evaluate(el=>{el.dispatchEvent(new WheelEvent('wheel',{bubbles:true}));el.scrollTo({top:0,behavior:'instant'})})
+      await sheet.getByText('Auto-scroll paused').waitFor({state:'attached',timeout:2000})
+      await page.waitForTimeout(500)
+      assert.equal(await body.evaluate(el=>el.scrollTop),0)
+      await page.waitForFunction(()=>document.querySelector('.full-player .lyrics-body').scrollTop>100,null,{timeout:8000})
+    })
     await check('Full player omits Sleep Timer and keeps playback running', {}, async page => {
       await open(page)
       await page.getByRole('button', { name: 'Play Chaleya', exact: true }).first().click()

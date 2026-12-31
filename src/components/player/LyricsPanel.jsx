@@ -17,7 +17,6 @@ export function LyricsPanel({
   onToggleTranslate,
 }) {
   const scrollRef = useRef(null)
-  const pauseUntil = useRef(0)
   const resumeTimer = useRef(null)
   const [autoScroll, setAutoScroll] = useState(true)
   const [pausedHint, setPausedHint] = useState(false)
@@ -46,19 +45,21 @@ export function LyricsPanel({
 
   useEffect(() => {
     if (!autoScroll || activeIndex < 0 || !scrollRef.current) return
-    if (Date.now() < pauseUntil.current) return
+    if (pausedHint) return
     const container = scrollRef.current
     const line = container.querySelector(`[data-lyric-index="${activeIndex}"]`)
     if (!line) return
     const top = line.offsetTop - container.clientHeight * 0.32
     container.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
-  }, [activeIndex, autoScroll])
+  }, [activeIndex, autoScroll, pausedHint, track?.id])
 
-  useEffect(() => () => clearTimeout(resumeTimer.current), [])
+  useEffect(() => {
+    setPausedHint(false)
+    return () => clearTimeout(resumeTimer.current)
+  }, [track?.id, autoScroll])
 
   const pauseAutoScroll = () => {
     if (!autoScroll) return
-    pauseUntil.current = Date.now() + 6000
     setPausedHint(true)
     clearTimeout(resumeTimer.current)
     resumeTimer.current = setTimeout(() => setPausedHint(false), 6000)

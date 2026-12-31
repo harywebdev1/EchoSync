@@ -69,18 +69,16 @@ function FullPlayerTimeline({ total, canControl, onSeek, onLock }) {
         aria-valuenow={Math.round(progress)}
         tabIndex={0}
         onKeyDown={(event) => {
-          if (!canControl) {
-            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') onLock()
-            return
+          const targets = {
+            Home: 0, End: total,
+            ArrowRight: progress + 5, ArrowUp: progress + 5,
+            ArrowLeft: progress - 5, ArrowDown: progress - 5,
           }
-          if (event.key === 'ArrowRight') {
-            event.preventDefault()
-            onSeek(Math.min(total, progress + 5))
-          }
-          if (event.key === 'ArrowLeft') {
-            event.preventDefault()
-            onSeek(Math.max(0, progress - 5))
-          }
+          if (!Object.hasOwn(targets, event.key)) return
+          event.preventDefault()
+          event.stopPropagation()
+          if (!canControl) return onLock()
+          if (total > 0) onSeek(Math.max(0, Math.min(total, targets[event.key])))
         }}
       >
         <div className="timeline-fill" style={{ width: `${pct}%` }} />
