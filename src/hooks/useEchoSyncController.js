@@ -1017,7 +1017,7 @@ export function useEchoSyncController() {
     const userRecent = readUserValue(RECENT_KEY, id, [])
     const userSettings = { ...DEFAULT_SETTINGS, ...(readUserValue(SETTINGS_KEY, id, {}) || {}) }
     ;(Array.isArray(userLikes) ? userLikes : []).forEach((entry) => {
-      if (!entry || typeof entry !== 'object') return
+      if (!entry?.title) return
       const track = sanitizeTrack(entry)
       if (track.id) saveLibraryEntry(track.id, track)
     })
@@ -2655,8 +2655,8 @@ export function useEchoSyncController() {
       const p=data.profile,privacy=p.privacy_settings||{},preset=randomAvatarPreset(p.username||user.id)
       const account=accountDisplay({id:user.id,handle:p.username,name:p.display_name,email:user.email,bio:privacy.bio||'',avatarId:privacy.avatarId,av1:privacy.av1||preset.av1,av2:privacy.av2||preset.av2,showActivity:privacy.showActivity!==false,allowInvites:privacy.allowInvites!==false,cloud:true})
       setAccounts(previous=>({...previous,[user.id]:account}))
-      const tracks=[...(p.liked_tracks||[]),...data.playlists.flatMap(list=>list.tracks||[])]
-      tracks.forEach(rememberTrack)
+      const tracks=[...(p.activity_status?.rotation||[]),...(p.liked_tracks||[]),...data.playlists.flatMap(list=>list.tracks||[])]
+      tracks.filter(item=>item?.title).forEach(rememberTrack)
       writeUserValue(LIKES_KEY,user.id,p.liked_tracks||[])
       writeUserValue(TASTE_PROFILE_KEY,user.id,p.taste_profile||{})
       writeUserValue(RECENT_KEY,user.id,p.activity_status?.recent||[])
@@ -2668,7 +2668,7 @@ export function useEchoSyncController() {
       setRooms([]);setMessages({});setLoungeMessages([])
     },
     onRemoteLibrary:data=>{
-      const p=data.profile;[...(p.liked_tracks||[]),...data.playlists.flatMap(list=>list.tracks||[])].forEach(rememberCloudTrack)
+      const p=data.profile;[...(p.activity_status?.rotation||[]),...(p.liked_tracks||[]),...data.playlists.flatMap(list=>list.tracks||[])].forEach(rememberCloudTrack)
       setRecent(p.activity_status?.recent||[])
       setLiked(likedIdsFrom(p.liked_tracks||[]));setTasteProfile(previous => ({...normalizeTasteProfile(p.taste_profile), sessionMomentum: previous.sessionMomentum || []}));setPlaylists(data.playlists.map(list=>({...list,trackIds:(list.tracks||[]).map(t=>t.id)})))
       setAccounts(previous=>({...previous,[p.id]:{...previous[p.id],handle:p.username,name:p.display_name,showActivity:p.privacy_settings?.showActivity!==false,allowInvites:p.privacy_settings?.allowInvites!==false}}))

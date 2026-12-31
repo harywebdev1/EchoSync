@@ -5,7 +5,17 @@ export function mergeMigrationTaste(a={},b={}) {
 }
 export const cloudFingerprint=value=>JSON.stringify(value,(_key,entry)=>entry&&typeof entry==='object'&&!Array.isArray(entry)?Object.fromEntries(Object.entries(entry).sort(([a],[b])=>a.localeCompare(b))):entry)
 const unwrap = result => { if(result?.error) throw new Error(result.error.message || 'Cloud request failed'); return result?.data }
-const unique = items => [...new Map(items.filter(t=>t?.id).map(t=>[t.id,t])).values()]
+function mergeCloudLikes(items) {
+  const tracks = new Map()
+  for (const item of items) {
+    const track = typeof item === 'string' ? { id: item } : item
+    const id = track?.id || track?.trackId
+    if (!id) continue
+    // Cloud entries come first. A partial local copy must not erase their metadata.
+    tracks.set(id, { ...track, ...tracks.get(id), id })
+  }
+  return [...tracks.values()]
+}
 export const EVENT_ALIASES={CHAT_READ:'typing',ROLE_REQUEST:'role-request',ROOM_STATE:'state',CLOCK_SYNC:'state',FORCE_RESYNC:'FORCE_RESYNC',QUEUE_VOTE:'room-vote',MEMBER_TELEMETRY:'member-telemetry',ROLE_UPDATE:'room-updated',CHAT_MESSAGE:'chat',VOICE_NOTE:'chat'}
 export function roomToCloud(room,library={}) {
   return {id:room.id,code:room.code,name:room.name,tagline:room.tagline,description:room.description,gradient:room.gradient,privacy:room.private?'private':'public',host_id:room.ownerId||room.createdBy||room.dj||room.leader,queue:(room.trackIds||[]).map(id=>library[id]||{id}),members:room.members||[],roles:room.roles||{},metadata:{stateVersion:room.stateVersion||0,lastActorId:room.lastActorId||null,accent:room.accent,accent2:room.accent2,c1:room.c1,c2:room.c2,requests:room.requests||[],queueVotes:room.queueVotes||{},queueOrder:room.queueOrder||room.trackIds||[],ownerId:room.ownerId||room.createdBy||room.host_id||null,vibe:room.vibe||'',currentTrack:room.currentTrack||null,isPrivate:Boolean(room.private)}}
@@ -39,7 +49,7 @@ export function createCloudAdapter(client) {
     async hydrate(user,local={}) {
       const owned=await this.loadOwn(user.id), previous=owned.profile
       const migrate=!previous?.privacy_settings?.local_migrated
-      const liked=unique([...(previous?.liked_tracks||[]),...(migrate?local.likes||[]:[])])
+      const liked=mergeCloudLikes([...(previous?.liked_tracks||[]),...(migrate?local.likes||[]:[])])
       const taste={...(migrate?local.taste||{}:{}),...(previous?.taste_profile||{})}
       if(migrate){taste.tuned=[...new Set([...(local.taste?.tuned||[]),...(previous?.taste_profile?.tuned||[])])];taste.events=Math.max(local.taste?.events||0,previous?.taste_profile?.events||0);taste.searches=[...new Map([...(local.taste?.searches||[]),...(previous?.taste_profile?.searches||[])].map(entry=>[entry.query,entry])).values()].slice(-12)}
       if(migrate) for(const key of ['artists','genres','vibes','languages']) {taste[key]={...taste[key]};for(const [id,value] of Object.entries(local.taste?.[key]||{})){const old=taste[key][id];if(!old || Number(value.weight)>Number(old.weight))taste[key][id]=value}}
@@ -48,9 +58,10 @@ export function createCloudAdapter(client) {
       await query(client.from('profiles').upsert(profile))
       let playlists=owned.playlists
       if(migrate) {
-        const incoming=(local.playlists||[]).map(p=>({id:user.id+':'+p.id,owner_id:user.id,name:p.name,description:p.description||'',visibility:p.visibility==='private'?'private':'public',tracks:(p.trackIds||[]).map(id=>local.library?.[id]||{id,title:'Unavailable track',artist:'',duration:0,status:'pending'})}))
-        for(const playlist of incoming) await query(client.from('playlists').upsert(playlist))
-        playlists=[...playlists,...incoming.filter(p=>!playlists.some(old=>old.id===p.id))]
+        const existingIds = new Set(playlists.map(list => list.id))
+        const incoming=(local.playlists||[]).filter(p => !existingIds.has(user.id+':'+p.id)).map(p=>({id:user.id+':'+p.id,owner_id:user.id,name:p.name,description:p.description||'',visibility:p.visibility==='private'?'private':'public',tracks:(p.trackIds||[]).map(id=>local.library?.[id]||{id,title:'Unavailable track',artist:'',duration:0,status:'pending'})}))
+        for(const playlist of incoming) await query(client.from('playlists').insert(playlist))
+        playlists=[...playlists,...incoming]
         profile.privacy_settings.local_migrated=true
         await query(client.from('profiles').upsert(profile))
       }

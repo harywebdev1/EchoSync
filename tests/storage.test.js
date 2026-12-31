@@ -147,3 +147,39 @@ test('failed login resets preference and remembered sessions persist until sign-
   next.removeItem('auth')
   assert.equal(storage.getItem('auth'), null)
 })
+
+function migrationFixture(profile, playlists = []) {
+  const writes = []
+  const adapter = createCloudAdapter({from: table => ({
+    insert(row) { return this.upsert(row) },
+    upsert(row) { writes.push([table, structuredClone(row)]); return {data:row} }
+  })})
+  adapter.loadOwn = async () => ({profile, playlists})
+  return {adapter, writes}
+}
+
+test('cloud login retains legacy likes and richer song metadata', async () => {
+  const {adapter, writes} = migrationFixture({liked_tracks:['a',{trackId:'b',title:'Blue'},{id:'c',title:'Cloud'}]})
+  const result = await adapter.hydrate({id:'one'}, {likes:[{id:'c'}, {id:'d'}]})
+  assert.deepEqual(result.profile.liked_tracks.map(t=>t.id), ['a','b','c','d'])
+  assert.equal(writes[0][1].liked_tracks[2].title,'Cloud')
+})
+
+test('retrying a migration preserves playlist edits and only imports missing lists', async () => {
+  const existing = {id:'one:p',name:'Edited',tracks:[{id:'new'}]}
+  const {adapter,writes} = migrationFixture({},[existing])
+  const result = await adapter.hydrate({id:'one'}, {playlists:[
+    {id:'p',name:'Old',trackIds:['old']},{id:'q',name:'Other',trackIds:['second']}
+  ]})
+  assert.deepEqual(writes.filter(([table])=>table==='playlists').map(([,row])=>row.id),['one:q'])
+  assert.deepEqual(result.playlists[0],existing)
+})
+
+test('already migrated profile ignores another account’s local likes, taste and playlists', async () => {
+  const {adapter,writes} = migrationFixture({privacy_settings:{local_migrated:true},liked_tracks:['mine'],taste_profile:{events:2}})
+  const data = await adapter.hydrate({id:'two'}, {likes:[{id:'other'}],taste:{events:9},playlists:[{id:'other'}]})
+  assert.deepEqual(data.profile.liked_tracks,[{id:'mine'}])
+  assert.equal(data.profile.taste_profile.events,2)
+  assert.deepEqual(data.playlists,[])
+  assert.deepEqual(writes.map(([table])=>table),['profiles'])
+})
