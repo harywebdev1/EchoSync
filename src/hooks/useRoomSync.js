@@ -655,9 +655,10 @@ export function useRoomSync({
 
       if (data.type === 'chat' && data.roomId && data.message) {
         const messageId = data.message.id
-        const isFreshMessage = !receivedChatIdsRef.current.has(messageId)
+        const receipt = JSON.stringify([data.roomId, messageId])
+        const isFreshMessage = !receivedChatIdsRef.current.has(receipt)
         if (isFreshMessage) {
-          rememberBoundedId(receivedChatIdsRef.current, messageId)
+          rememberBoundedId(receivedChatIdsRef.current, receipt)
           const isVisible = Boolean(activeRoomRef.current)
             && chatOpenRef.current
             && !document.hidden && activeRoomRef.current === data.roomId

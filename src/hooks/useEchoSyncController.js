@@ -1871,6 +1871,7 @@ export function useEchoSyncController() {
 
   function rememberRoomUnread(roomId, message) {
     if (!roomId || !message || message.author === currentUserId) return
+    if (messagesRef.current[roomId]?.some(item => item.id === message.id)) return
     const member = memberIndexRef.current[message.author]
     const sender = message.userName || member?.name || member?.handle || 'Someone'
     const rawText = message.type === 'voice' ? '🎙️ Voice note' : String(message.text || 'New message')
@@ -1913,8 +1914,12 @@ export function useEchoSyncController() {
     const rawText = message.type === 'voice' ? '🎙️ Voice note' : String(message.text || 'New message')
     const text = rawText.replace(/\s+/g, ' ').trim().slice(0, 74)
     const handle = currentUserRef.current?.handle?.toLowerCase()
-    if (handle && rawText.match(/(?<![\w@.-])@[\w-]+(?:\.[\w-]+)*/g)?.some(tag=>tag.slice(1).toLowerCase()===handle)) {
-      showToast({title:'Mention in Public Lounge',subtitle:text,category:'chat',action:{label:'Open',onClick:()=>{setQueueOpen(false);openLounge()}}})
+    const viewer = currentUserRef.current?.id
+    const reply = viewer && message.replyTo?.id && loungeMessagesRef.current.some(
+      original => original.id === message.replyTo.id && original.author === viewer && isFreshLoungeMessage(original)
+    )
+    if (reply || (handle && rawText.match(/(?<![\w@.-])@[\w-]+(?:\.[\w-]+)*/g)?.some(tag=>tag.slice(1).toLowerCase()===handle))) {
+      showToast({title:reply?'Reply in Public Lounge':'Mention in Public Lounge',subtitle:text,category:'chat',action:{label:'Open',onClick:()=>{setQueueOpen(false);openLounge()}}})
     }
     setLoungeUnreadCount((previous) => {
       const next = Math.min(999, previous + 1)

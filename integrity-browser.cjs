@@ -68,6 +68,38 @@ let passed = 0, failed = 0, caseIndex = 0
     await page.keyboard.press('Escape')
     await menu.waitFor({state:'detached'})
   }
+  for(const room of [true,false]) await check('Phase 13 '+(room?'room replay':'direct reply'),{roomPeer:true},async page=>{
+    await page.setViewportSize({width:360,height:780})
+    await page.addInitScript(()=>{
+      const original={id:'original',author:'integrity',authorHandle:'integrity',text:'Question',time:'12:00',createdAt:Date.now()}
+      localStorage.setItem('echosync_public_lounge_v1',JSON.stringify([original]))
+      localStorage.setItem('echosync_messages_v3',JSON.stringify({'integrity-room':[{...original,id:'cached',author:'peer'}]}))
+    })
+    await open(page)
+    if(room){
+      await open.room(page)
+      const close=page.locator('.social:not(.lounge-drawer,.solo-queue-drawer)').first().getByRole('button',{name:'Close panel',exact:true})
+      if(await close.isVisible())await close.click()
+    }
+    await page.evaluate(room=>{
+      const peer=new BroadcastChannel('echosync-room-sync')
+      const send=(id,parent)=>peer.postMessage({type:room?'chat':'lounge-message',roomId:'integrity-room',sender:'test-peer',message:{
+        id,author:'peer',authorHandle:'peer',text:'Response '+id,time:'12:01',createdAt:Date.now(),
+        replyTo:{id:parent,handle:'integrity',text:'Question'}
+      }})
+      send('cached','missing')
+      send('answer','original')
+      send('answer','original')
+      setTimeout(()=>peer.close(),100)
+    },room)
+    const bell=page.getByRole('button',{name:'Notifications',exact:true})
+    await bell.getByTestId('activity-unread').waitFor({timeout:3500})
+    await bell.click()
+    const dialog=page.getByRole('dialog')
+    await dialog.getByText('Response answer',{exact:true}).waitFor({timeout:3500})
+    assert.equal(await dialog.getByText('Response cached').count(),0)
+    if(!room)await dialog.getByText('Reply in Public Lounge').waitFor({timeout:3500})
+  })
   for(const width of [360,1440]) await check('Realtime room activity '+width,{roomPeer:true},async page=>{
     await page.setViewportSize({width,height:780})
     await open(page)
