@@ -626,6 +626,55 @@ let passed = 0, failed = 0, caseIndex = 0
       assert.equal(state[1],repeatMode==='all'?first:last)
       if(repeatMode!=='off')assert.ok(state[2]>0 && state[2]<5)
     })
+    for(const width of [1440,360]) await check('Phase 11 search recovery and playback '+width,{},async page=>{
+      await page.setViewportSize({width,height:800})
+      await open(page)
+      let calls=0
+      await page.route('**/api/ytmusic?**',async route=>{
+        const params=new URL(route.request().url()).searchParams
+        if(params.get('action')==='search' && params.get('q')?.toLowerCase()==='chaleya' && ++calls===1)
+          return route.fulfill({status:503,json:{}})
+        return route.fallback()
+      })
+      await page.locator('.spotlight-search').click()
+      const input=page.locator('#canonical-search-input')
+      await input.fill('Chaleya')
+      await input.press('Enter')
+      await page.locator('.search-recovery button').click({timeout:5000})
+      await page.waitForFunction(()=>!document.querySelector('.search-loading,.search-recovery'))
+      assert.equal(calls,2)
+      const result=page.locator('.search-top-result.search-result').first()
+      if(width===1440)await result.press('Space')
+      else await result.locator('.search-play').click()
+      await page.waitForFunction(()=>document.title.includes('Chaleya') && !document.querySelector('audio').paused && document.querySelector('audio').currentTime>0.3,null,{timeout:5000})
+    })
+    await check('Phase 11 slow search cannot replace newer selection',{},async page=>{
+      await open(page)
+      let release, started
+      const gate=new Promise(resolve=>{release=resolve})
+      const request=new Promise(resolve=>{started=resolve})
+      await page.route('**/api/ytmusic?**',async route=>{
+        const params=new URL(route.request().url()).searchParams
+        if(params.get('action')==='search' && params.get('q')?.toLowerCase()==='chaleya'){
+          started()
+          await gate
+        }
+        return route.fallback()
+      })
+      await page.locator('.spotlight-search').click()
+      const input=page.locator('#canonical-search-input')
+      await input.fill('Chaleya')
+      await input.press('Enter')
+      const timeout=new Promise((_,reject)=>setTimeout(()=>reject(new Error('Search request did not start')),5000).unref())
+      try {
+        await Promise.race([request,timeout])
+        await input.fill('Kesariya')
+        await input.press('Enter')
+        await page.locator('.search-top-result.search-result').filter({hasText:'Kesariya'}).first().press('Enter')
+      } finally {release()}
+      await page.waitForFunction(()=>document.querySelector('audio').currentTime>5,null,{timeout:10000})
+      assert.ok((await page.title()).includes('Kesariya'))
+    })
     await check('Rapid track selection keeps the last choice playing', {}, async page => {
       await open(page)
       await page.locator('.boot').waitFor({state:'detached'})

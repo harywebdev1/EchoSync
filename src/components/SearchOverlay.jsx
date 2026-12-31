@@ -290,7 +290,12 @@ export function SearchOverlay({
                   onFocus={() => schedulePrefetch(track)}
                   onBlur={cancelPrefetch}
                   onClick={() => onPlay(track, visibleResults)}
-                  onKeyDown={(event) => event.target === event.currentTarget && event.key === 'Enter' && onPlay(track, visibleResults)}
+                  onKeyDown={event => {
+                    if (event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return
+                    event.preventDefault()
+                    event.stopPropagation()
+                    if (!event.repeat) onPlay(track, visibleResults)
+                  }}
                 >
                   <Cover track={track} size="cover-size-sm" />
                   <div className="search-copy">
