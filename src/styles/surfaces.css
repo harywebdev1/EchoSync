@@ -1177,3 +1177,124 @@
     transform: translateY(4px);
   }
 }
+
+.app .modal.chat-tools {
+  width: min(460px, 100%);
+  overflow: auto;
+}
+.chat-tools-content {
+  display: grid;
+  gap: 14px;
+  padding: clamp(16px, 4vw, 24px);
+  min-width: 0;
+}
+.chat-tools-content header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.chat-tools-content h2 {
+  flex: 1;
+  font-size: 19px;
+  margin: 0;
+}
+.chat-tools-content form,
+.chat-results {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.chat-results {
+  overflow: auto;
+  max-height: 44dvh;
+  overscroll-behavior: contain;
+}
+.chat-tools-content :is(input, textarea) {
+  padding: 12px 14px;
+  color: var(--text);
+  background: var(--neutral);
+  border: var(--edge);
+  border-radius: 20px;
+  font: inherit;
+  min-width: 0;
+  width: 100%;
+  resize: vertical;
+}
+.chat-results button {
+  display: grid;
+  justify-content: stretch;
+  text-align: left;
+  gap: 5px;
+  padding: 10px;
+  background: var(--neutral);
+  border-radius: 16px;
+  color: var(--text);
+  min-width: 0;
+}
+.chat-results button > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app .social .social-top .social-tabs {
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.app .social .social-top .icon-btn {
+  flex: none;
+}
+.app .message-context-menu .message-reaction-row {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.app .message-context-menu .message-reaction-row button {
+  padding: 0;
+  flex: 0 0 33px;
+}
+.app .social .voice-note-bubble {
+  min-width: 0;
+  width: clamp(152px, 51vw, 254px);
+  max-width: 100%;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.app .social .voice-note-wave {
+  position: relative;
+  min-width: 46px;
+  overflow: hidden;
+  gap: 1px;
+}
+.app .voice-note-wave input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.app .voice-note-wave:focus-within {
+  outline: 2px solid currentColor;
+}
+.voice-speed {
+  border: 0;
+  background: var(--neutral);
+  color: inherit;
+  min-height: 32px;
+  border-radius: 99px;
+  padding: 0 7px;
+  font-size: 12px;
+}
+.app .social .recording-console {
+  touch-action: pan-y;
+}
+@media (max-width: 480px) {
+  .app .social .lounge-online-count {
+    display: none;
+  }
+}
+
+.app .social .voice-note-btn {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}

@@ -693,6 +693,25 @@ const artistPayload = {
       assert.deepEqual(writes,['listener','listener'])
     })
 
+    await check('failed chat sends retry with the same ID and only relay after success',async()=>{
+      const {createRealtimeTransport}=await import('./src/cloud/realtimeTransport.js')
+      const relayed=[],ids=[]
+      class Channel{postMessage(event){relayed.push(event.message.id)} close(){}}
+      const client={
+        auth:{onAuthStateChange:()=>({}),getSession:async()=>({data:{session:{user:{id:'listener'}}}})},
+        rpc:async(_,args)=>{ids.push(args.p_event.message.id);return ids.length===1?{error:{message:'offline'}}:{data:{}}},
+        channel:()=>({on(){},subscribe(){}}),removeChannel(){}
+      }
+      const transport=createRealtimeTransport({getClient:async()=>client,configured:true,Broadcast:Channel})
+      const message={type:'chat',roomId:'test',message:{id:'retry-me',text:'Hello'}}
+      try{
+        assert.equal(await transport.postMessage(message),false)
+        assert.deepEqual(relayed,[])
+        assert.equal(await transport.postMessage(message),true)
+        assert.deepEqual(relayed,['retry-me'])
+        assert.deepEqual(ids,['retry-me','retry-me'])
+      }finally{transport.close()}
+    })
     await check('cloud reconnect restores a paused clock and ignores delayed responses after switching rooms',async()=>{
       const {createRealtimeTransport}=await import('./src/cloud/realtimeTransport.js')
       const pending=[],errors=[],states=[]

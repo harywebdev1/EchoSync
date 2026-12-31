@@ -195,7 +195,7 @@ export default function App() {
     typingMemberId,
     draft,
     handleDraft,
-    sendMessage,
+    chatActions, sendMessage,
     sendVoiceNote,
     setVoiceNotePlaying,
     reactToMessage,
@@ -674,7 +674,7 @@ export default function App() {
               typingMemberId={typingMemberId}
               draft={draft}
               onDraft={handleDraft}
-              onSend={sendMessage}
+              chatActions={chatActions} onSend={sendMessage}
               onSendVoice={sendVoiceNote}
               onVoiceNotePlay={setVoiceNotePlaying}
               onReact={reactToMessage}
@@ -739,7 +739,7 @@ export default function App() {
               inRoom={inRoom && view === 'room'}
               draft={loungeDraft}
               onDraft={handleLoungeDraft}
-              onSend={sendLoungeMessage}
+              chatActions={chatActions} onSend={sendLoungeMessage}
               onSendVoice={sendLoungeVoiceNote}
               onVoiceNotePlay={setLoungeVoicePlaying}
               onReact={reactToLoungeMessage}

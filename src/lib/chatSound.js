@@ -45,3 +45,39 @@ export function pingChat() {
   tone.start(start)
   tone.stop(start + .18)
 }
+
+const muted = new Set()
+export function isMuted(roomId) {
+  const id='echosync.mute.'+(roomId||'lounge')
+  try {return localStorage.getItem(id)==='1'} catch {return muted.has(id)}
+}
+export function toggleMute(roomId) {
+  const id='echosync.mute.'+(roomId||'lounge')
+  const next=!isMuted(roomId)
+  if(next)muted.add(id)
+  else muted.delete(id)
+  try {localStorage.setItem(id,next?'1':'0')} catch {}
+  return next
+}
+export function alertsEnabled(){
+  try{return window.Notification?.permission==='granted' && localStorage.getItem('echosync.alerts')==='1'}catch{return false}
+}
+export async function toggleAlerts(){
+  if(!alertsEnabled() && await Notification.requestPermission()!=='granted')return false
+  if(!alertsEnabled() && navigator.serviceWorker)await navigator.serviceWorker.register('/chat-alerts.js')
+  localStorage.setItem('echosync.alerts',alertsEnabled()?'0':'1')
+  return alertsEnabled()
+}
+export function alertChat(roomId,open) {
+  if(isMuted(roomId))return
+  pingChat()
+  if(!document.hidden || !alertsEnabled())return
+  const title=roomId?'New room message':'Mention in Public Lounge'
+  const options={data:{roomId},tag:'echosync-'+(roomId||'lounge'),silent:true}
+  try{
+    const n=new Notification(title,options)
+    n.onclick=()=>{window.focus();open();n.close()}
+  }catch{
+    navigator.serviceWorker?.getRegistration().then(reg=>reg?.showNotification(title,options)).catch(()=>{})
+  }
+}

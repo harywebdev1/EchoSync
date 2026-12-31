@@ -1,4 +1,4 @@
-import { chatSoundsEnabled, setChatSounds } from '../../lib/chatSound.js'
+import { alertsEnabled,toggleAlerts,chatSoundsEnabled, setChatSounds } from '../../lib/chatSound.js'
 import {flushSync} from 'react-dom'
 import {RailButton} from './RailButton'
 import { ActivityIcon } from './ActivityIcon'
@@ -39,6 +39,8 @@ export function SidebarTools({onSettings,currentUser}) {
 }
 
 export function ActivityDialog({notifications,onClear,onClose}){
+  const [alerts,setAlerts]=useState(alertsEnabled)
+  const [blocked,setBlocked]=useState(false)
   const [sounds,setSounds]=useState(chatSoundsEnabled)
   return <ModalShell onClose={onClose} size="activity-sheet">
     <section className="side-activity" aria-label="Recent activity and notifications">
@@ -49,6 +51,9 @@ export function ActivityDialog({notifications,onClear,onClose}){
       <button className="text-btn chat-sound-toggle" aria-pressed={sounds} onClick={()=>{setChatSounds(!sounds);setSounds(!sounds)}}>
         {sounds?<Volume2 size={16}/>:<VolumeX size={16}/>} Room & mention sounds
       </button>
+      {window.Notification && <button className="text-btn chat-sound-toggle" aria-pressed={alerts} onClick={async()=>{
+        try {const next=await toggleAlerts();setAlerts(next);setBlocked(!alerts&&!next)} catch {setBlocked(true)}
+      }}><Bell size={16}/>{blocked?'Check browser permissions':alerts?'Browser alerts on':'Enable browser alerts'}</button>}
       <div className="activity-list" data-lenis-prevent>
         {notifications.length ? notifications.map(item=><article key={item.id}>
           <span aria-hidden="true"><ActivityIcon category={item.category}/></span>

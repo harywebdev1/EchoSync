@@ -1,3 +1,4 @@
+import {useChatTools} from './useChatTools'
 import { followsAuthor, useChatFlow } from './useChatFlow.jsx'
 import { useDrawerSwipe } from '../player/usePlayerSwipe'
 import { MessageContextMenu } from './MessageContextMenu.jsx'
@@ -20,7 +21,7 @@ import { MessageText } from '../MessageText'
 import { VoiceNoteBubble } from '../VoiceNoteBubble'
 import { LYRIC_EMOJIS } from '../../lib/chat'
 import { formatTime } from '../../lib/time'
-import { blobToDataUrl, makeVoiceWaveform, isUsableVoiceBlob } from '../../lib/voice'
+import { blobToDataUrl, isUsableVoiceBlob } from '../../lib/voice'
 
 export function PublicLoungeDrawer({
   open,
@@ -32,7 +33,7 @@ export function PublicLoungeDrawer({
   inRoom,
   draft,
   onDraft,
-  onSend,
+  chatActions, onSend,
   onSendVoice,
   onVoiceNotePlay,
   onReact,
@@ -78,6 +79,7 @@ export function PublicLoungeDrawer({
       .slice(0, 6)
     : []
 
+  const tools=useChatTools(chatActions,null,open,messages,chatRef)
   const flow = useChatFlow(chatRef, open && 'lounge', messages, currentUser?.id, typingMember?.id, inputRef)
 
   useEffect(() => {
@@ -202,6 +204,7 @@ export function PublicLoungeDrawer({
       return
     }
     setRecordHint('Sending voice note…')
+    const waveform=[]
     let dataUrl = ''
     try {
       if (recorder && recorder.state !== 'inactive' && !recordFailedRef.current) {
@@ -212,7 +215,7 @@ export function PublicLoungeDrawer({
             settled = true
             try {
               const blob = new Blob(recordChunksRef.current, { type: recorder.mimeType || 'audio/webm' })
-              resolve(await isUsableVoiceBlob(blob) ? await blobToDataUrl(blob) : '')
+              resolve(await isUsableVoiceBlob(blob,waveform) ? await blobToDataUrl(blob) : '')
             } catch {
               resolve('')
             }
@@ -232,11 +235,10 @@ export function PublicLoungeDrawer({
     }
     stopRecordingHardware()
     const sentDuration = duration
-    const seed = `lounge-${Date.now()}-${dataUrl.length}`
     try { await onSendVoice?.({
       dataUrl,
       duration: Number(sentDuration.toFixed(1)),
-      waveform: makeVoiceWaveform(seed, 32),
+      waveform,
     }) } catch { failRecording('Voice note upload failed — nothing was sent. Retry.'); return }
     recordStartedAtRef.current = 0
     recordCancelledRef.current = false
@@ -306,6 +308,7 @@ export function PublicLoungeDrawer({
           </div>
         )}
         <span className="lounge-online-count"><i className="lounge-online-dot" /> {Object.values(members).filter(member => member.online).length} online</span>
+        {tools.tools}
         <button className="icon-btn social-close" onClick={onClose} aria-label="Close lounge" data-testid="lounge-close-btn">
           <X />
         </button>
@@ -362,9 +365,9 @@ export function PublicLoungeDrawer({
                   ) : (
                     <MessageText text={message.text} members={members} currentUserId={currentUser?.id} onTag={insertMention} />
                   )}
-                  <span className="bubble-meta">{message.time}</span>
+                  {mine && tools.status(message)}<span className="bubble-meta">{message.time}</span>
                   <button className="message-chevron" aria-label="Lounge message options" aria-haspopup="menu" aria-expanded={menuFor?.id === message.id} onClick={event=>setMenuFor(menuFor?.id===message.id?null:{id:message.id,anchor:event.currentTarget})}><ChevronDown size={17} aria-hidden="true"/></button>
-                  {menuFor?.id === message.id && <MessageContextMenu text={message.text} anchor={menuFor.anchor} onClose={()=>setMenuFor(null)} onReply={()=>{onReply(message, author);requestAnimationFrame(()=>inputRef.current?.focus({preventScroll:true}))}} onProfile={()=>social.openProfile(author.id)} onPlay={message.track ? ()=>social.play(message.track) : undefined} onDelete={mine ? ()=>onDelete(message.id) : undefined} onReact={emoji=>onReact(message.id,emoji)} />}
+                  {menuFor?.id === message.id && <MessageContextMenu {...tools.menu(message,mine)} text={message.text} anchor={menuFor.anchor} onClose={()=>setMenuFor(null)} onReply={()=>{onReply(message, author);requestAnimationFrame(()=>inputRef.current?.focus({preventScroll:true}))}} onProfile={()=>social.openProfile(author.id)} onPlay={message.track ? ()=>social.play(message.track) : undefined} onDelete={mine ? ()=>onDelete(message.id) : undefined} onReact={emoji=>onReact(message.id,emoji)} />}
                 </div>
                 {message.reactions?.length > 0 && (
                   <div className="msg-reactions">
@@ -432,15 +435,15 @@ export function PublicLoungeDrawer({
             </div>
           )}
           {recording ? (
-            <div className="recording-console" data-testid="lounge-recording-bar">
-              <span className="recording-dot" />
+            <div className="recording-console" {...tools.recordGesture(cancelRecording)} data-testid="lounge-recording-bar">
+              <span className="recording-dot" aria-label="Hands-free recording" />
               <span className="recording-timer">{formatTime(recordSeconds)}</span>
               <div className="recording-wave" aria-hidden="true">
                 {[0.35, 0.68, 0.94, 0.52, 0.8, 0.42, 0.72, 0.58, 0.88, 0.46, 0.76, 0.62].map((height, index) => (
                   <i key={index} style={{ height: `${Math.max(3, height * 18)}px`, animationDelay: `${index * 0.08}s` }} />
                 ))}
               </div>
-              <span className="recording-hint">{recordHint || `Recording · ${formatTime(45 - recordSeconds)} left`}</span>
+              <span className="recording-hint" title="Hands-free · Swipe left to cancel">{recordHint || `Recording · ${formatTime(45 - recordSeconds)} left`}</span>
               <button className="record-cancel" onClick={cancelRecording}>Cancel</button>
               <button className="record-send" onClick={() => finishRecording(false)}>
                 <Send /> Send
@@ -491,8 +494,7 @@ export function PublicLoungeDrawer({
                   data-testid="lounge-input"
                 />
                 <button className="share-song-btn" aria-label="Share song" title="Share current song" onClick={()=>social.shareSong('lounge')}>♫</button>
-                <button className="voice-note-btn"
-                  onClick={startRecording}
+                <button className="voice-note-btn" {...tools.micGesture(startRecording,cancelRecording,finishRecording)}
                   aria-label="Record a Lounge voice note"
                   title="Record a voice note"
                   data-testid="lounge-voice-btn"
@@ -513,6 +515,6 @@ export function PublicLoungeDrawer({
           <button onClick={onLogin}>Log in to join</button>
         </div>
       )}
-    </aside>
+    {tools.modal}</aside>
   )
 }

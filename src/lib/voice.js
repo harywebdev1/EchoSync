@@ -18,13 +18,24 @@ export function blobToDataUrl(blob) {
   })
 }
 
-export async function isUsableVoiceBlob(blob) {
+export async function isUsableVoiceBlob(blob, peaks) {
   if (!blob || blob.size <= 120) return false
   const AudioContextClass = window.AudioContext || window.webkitAudioContext
   if (!AudioContextClass) return false
   const context = new AudioContextClass()
   try {
     const decoded = await context.decodeAudioData(await blob.arrayBuffer())
+    if (peaks && decoded.length) {
+      const samples = decoded.getChannelData(0)
+      const stride = Math.ceil(samples.length / 28)
+      for(let i=0;i<samples.length;i+=stride) {
+        let peak=0
+        for(let j=i;j<Math.min(i+stride,samples.length);j++) peak=Math.max(peak,Math.abs(samples[j]))
+        peaks.push(peak)
+      }
+      const max=Math.max(.01,...peaks)
+      peaks.forEach((value,i)=>{peaks[i]=value/max})
+    }
     return decoded.length > 0 && decoded.duration > 0
   } catch {
     return false

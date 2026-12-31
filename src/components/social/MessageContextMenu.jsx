@@ -1,7 +1,7 @@
-import { Copy, Reply, UserRound, Music2, Trash2 } from 'lucide-react'
+import { Pencil, Forward, Copy, Reply, UserRound, Music2, Trash2 } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-export function MessageContextMenu({ text, anchor, onClose, onReply, onProfile, onPlay, onDelete, onReact }) {
+export function MessageContextMenu({ onEdit, onForward, text, anchor, onClose, onReply, onProfile, onPlay, onDelete, onReact }) {
   const [copyError,setCopyError]=useState(false)
   const ref = useRef(null)
   const closeRef = useRef(onClose)
@@ -79,7 +79,7 @@ export function MessageContextMenu({ text, anchor, onClose, onReply, onProfile, 
   return createPortal(
     <div ref={ref} className="message-context-menu" role="menu" aria-label="Message actions" style={position}>
       <div className="message-reaction-row">
-        {['❤️', '🔥', '👏', '😂', '😮'].map((emoji) => (
+        {['❤️', '🔥', '👏', '😂', '😮', '👍', '😢'].map((emoji) => (
           <button key={emoji} role="menuitem" aria-label={'React ' + emoji} onClick={run(() => onReact(emoji))}>
             {emoji}
           </button>
@@ -88,6 +88,8 @@ export function MessageContextMenu({ text, anchor, onClose, onReply, onProfile, 
       <button role="menuitem" onClick={run(onReply)}>
         <Reply size={17} /> Reply
       </button>
+      {onEdit && <button role="menuitem" onClick={run(onEdit)}><Pencil size={17}/> Edit</button>}
+      {onForward && <button role="menuitem" onClick={run(onForward)}><Forward size={17}/> Forward</button>}
       {text && <button role="menuitem" onClick={async()=>{
         try { await navigator.clipboard.writeText(text); onClose() }
         catch { setCopyError(true) }

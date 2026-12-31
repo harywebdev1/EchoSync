@@ -1,3 +1,4 @@
+import {useChatTools} from './useChatTools'
 import { followsAuthor, useChatFlow } from './useChatFlow.jsx'
 import { useDrawerSwipe } from '../player/usePlayerSwipe'
 import { MessageContextMenu } from './MessageContextMenu.jsx'
@@ -23,7 +24,7 @@ import {
 } from 'lucide-react'
 import { LYRIC_EMOJIS, } from '../../lib/chat'
 import { formatTime } from '../../lib/time'
-import { blobToDataUrl, makeVoiceWaveform, isUsableVoiceBlob } from '../../lib/voice'
+import { blobToDataUrl, isUsableVoiceBlob } from '../../lib/voice'
 import { useMembers } from '../shared/MembersContext'
 import { AvatarStack } from '../shared/AvatarStack'
 import { ROLE_COPY } from '../shared/roomRoles'
@@ -49,7 +50,7 @@ export function ChatDrawer({
   typingMemberId,
   draft,
   onDraft,
-  onSend,
+  chatActions, onSend,
   onSendVoice,
   onVoiceNotePlay,
   onReact,
@@ -128,6 +129,7 @@ export function ChatDrawer({
     : []
 
   const seen=Math.max(0,...Object.entries(social.readReceipts?.[room.id] || {}).filter(([id])=>id!==currentUser?.id).map(([,at])=>at));
+  const tools=useChatTools(chatActions,room.id,open,messages,chatRef)
   const flow = useChatFlow(chatRef, open && activeTab === 'chat' && room.id, messages, currentUser?.id, typingMemberId, inputRef)
 
   useEffect(() => {
@@ -272,6 +274,7 @@ export function ChatDrawer({
       return
     }
     setRecordHint('Sending voice note…')
+    const waveform=[]
     let dataUrl = ''
     try {
       if (recorder && recorder.state !== 'inactive' && !recordFailedRef.current) {
@@ -282,7 +285,7 @@ export function ChatDrawer({
             settled = true
             try {
               const blob = new Blob(recordChunksRef.current, { type: recorder.mimeType || 'audio/webm' })
-              resolve(await isUsableVoiceBlob(blob) ? await blobToDataUrl(blob) : '')
+              resolve(await isUsableVoiceBlob(blob,waveform) ? await blobToDataUrl(blob) : '')
             } catch {
               resolve('')
             }
@@ -302,11 +305,10 @@ export function ChatDrawer({
     }
     stopRecordingHardware()
     const sentDuration = duration
-    const seed = `${room.id}-${Date.now()}-${dataUrl.length}`
     try { await onSendVoice?.({
       dataUrl,
       duration: Number(sentDuration.toFixed(1)),
-      waveform: makeVoiceWaveform(seed),
+      waveform,
     }) } catch { failRecording('Voice note upload failed — nothing was sent. Retry.'); return }
     recordStartedAtRef.current = 0
     recordCancelledRef.current = false
@@ -381,6 +383,7 @@ export function ChatDrawer({
             <Sparkles /> Lyrics
           </button>
         </div>
+        {tools.tools}
         <button className="icon-btn social-close" onClick={onClose} aria-label="Close panel">
           <X />
         </button>
@@ -465,12 +468,12 @@ export function ChatDrawer({
                       ) : (
                         <MessageText text={message.text} members={members} currentUserId={currentUser?.id} onTag={insertMention} />
                       )}
-                      <span className="bubble-meta">
+                      {mine && tools.status(message)}<span className="bubble-meta">
                         {message.time}
-                        {mine && (()=>{  const read=Number(message.createdAt)>0 && Number(message.createdAt)<=seen;const delivered=peerOnline||read||deliveredIds.current.has(message.id);return <span aria-label={read?'Seen':delivered?'Delivered':'Sent'} style={{color:read?'#38bdf8':'#94a3b8'}}>{delivered ? <CheckCheck style={{color:'inherit'}}/> : <Check style={{color:'inherit'}}/>}</span> })()}
+                        {mine && !chatActions.sendStates[message.id] && (()=>{  const read=Number(message.createdAt)>0 && Number(message.createdAt)<=seen;const delivered=peerOnline||read||deliveredIds.current.has(message.id);return <span aria-label={read?'Seen':delivered?'Delivered':'Sent'} style={{color:read?'#38bdf8':'#94a3b8'}}>{delivered ? <CheckCheck style={{color:'inherit'}}/> : <Check style={{color:'inherit'}}/>}</span> })()}
                       </span>
                           <button className="message-chevron" aria-label="Message options" aria-haspopup="menu" aria-expanded={menuFor?.id === message.id} onClick={event=>setMenuFor(menuFor?.id===message.id?null:{id:message.id,anchor:event.currentTarget})}><ChevronDown size={17} aria-hidden="true"/></button>
-                      {menuFor?.id === message.id && <MessageContextMenu text={message.text} anchor={menuFor.anchor} onClose={()=>setMenuFor(null)} onReply={()=>{onReply(message);requestAnimationFrame(()=>inputRef.current?.focus({preventScroll:true}))}} onProfile={()=>social.openProfile(author.id)} onPlay={message.track ? ()=>social.play(message.track) : undefined} onDelete={canDelete ? ()=>onDeleteMessage(message.id) : undefined} onReact={emoji=>onReact(message.id,emoji)} />}
+                      {menuFor?.id === message.id && <MessageContextMenu {...tools.menu(message,mine)} text={message.text} anchor={menuFor.anchor} onClose={()=>setMenuFor(null)} onReply={()=>{onReply(message);requestAnimationFrame(()=>inputRef.current?.focus({preventScroll:true}))}} onProfile={()=>social.openProfile(author.id)} onPlay={message.track ? ()=>social.play(message.track) : undefined} onDelete={canDelete ? ()=>onDeleteMessage(message.id) : undefined} onReact={emoji=>onReact(message.id,emoji)} />}
                     </div>
                     {message.reactions?.length > 0 && (
                       <div className="msg-reactions">
@@ -534,15 +537,15 @@ export function ChatDrawer({
               </div>
             )}
             {recording ? (
-              <div className="recording-console" data-testid="recording-bar">
-                <span className="recording-dot" />
+              <div className="recording-console" {...tools.recordGesture(cancelRecording)} data-testid="recording-bar">
+                <span className="recording-dot" aria-label="Hands-free recording" />
                 <span className="recording-timer">{formatTime(recordSeconds)}</span>
                 <div className="recording-wave" aria-hidden="true">
                   {[0.35, 0.68, 0.94, 0.52, 0.8, 0.42, 0.72, 0.58, 0.88, 0.46, 0.76, 0.62].map((height, index) => (
                     <i key={index} style={{ height: `${Math.max(3, height * 18)}px`, animationDelay: `${index * 0.08}s` }} />
                   ))}
                 </div>
-                <span className="recording-hint">{recordHint || 'Recording voice note…'}</span>
+                <span className="recording-hint" title="Hands-free · Swipe left to cancel">{recordHint || 'Recording voice note…'}</span>
                 <button className="record-cancel" onClick={cancelRecording}>Cancel</button>
                 <button className="record-send" onClick={() => finishRecording(false)}>
                   <Send /> Send
@@ -593,8 +596,7 @@ export function ChatDrawer({
                     aria-label="Room message"
                   />
                   <button className="share-song-btn" aria-label="Share song" title="Share current song" onClick={()=>social.shareSong('room')}>♫</button>
-                  <button className="voice-note-btn"
-                    onClick={startRecording}
+                  <button className="voice-note-btn" {...tools.micGesture(startRecording,cancelRecording,finishRecording)}
                     aria-label="Record voice note"
                     title="Record voice note"
                     data-testid="voice-note-btn"
@@ -625,6 +627,6 @@ export function ChatDrawer({
           onToggleTranslate={onToggleTranslate}
         />
       )}
-    </aside>
+    {tools.modal}</aside>
   )
 }

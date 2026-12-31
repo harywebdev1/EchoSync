@@ -1,4 +1,4 @@
-import { listenForChatAudio, pingChat } from '../lib/chatSound.js'
+import { listenForChatAudio, alertChat, isMuted } from '../lib/chatSound.js'
 import { readQueueSession, saveQueueSession } from '../platform/web/queueSession.js'
 import { createRemoteVoice } from '../services/remoteVoice.js'
 import { useDynamicTasteCatalog } from './useDynamicTasteCatalog.js'
@@ -341,6 +341,16 @@ export function useEchoSyncController() {
     typeof window === 'undefined' ? '/' : `${window.location.pathname}${window.location.search}`,
   )
   useEffect(listenForChatAudio, [])
+  useEffect(()=>{
+    function openNotification({data}) {
+      if(data?.type!=='echo-open-chat')return
+      if(!data.roomId)openLounge()
+      else if(activeRoomRef.current===data.roomId)openRoomChat()
+      else navigateView('rooms')
+    }
+    navigator.serviceWorker?.addEventListener('message',openNotification)
+    return ()=>navigator.serviceWorker?.removeEventListener('message',openNotification)
+  },[currentUserId,activeRoomId])
   const { notifications, notify, markNotificationsRead, clearNotifications } = useNotifications(setToast)
   const roleRequestRef = useRef(resolveRoleRequest); roleRequestRef.current = resolveRoleRequest
   useEffect(()=>{clearNotifications()},[currentUserId,clearNotifications])
@@ -1880,9 +1890,9 @@ export function useEchoSyncController() {
     const text = rawText.replace(/\s+/g, ' ').trim().slice(0, 74)
     const source = roomsRef.current.find(room=>room.id===roomId)
     if (roomId !== activeRoomRef.current && !source?.members?.includes(currentUserRef.current?.id)) return
-    pingChat()
+    alertChat(roomId,()=>activeRoomRef.current===roomId?openRoomChat():navigateView('rooms'))
     if (roomId === activeRoomRef.current && chatOpenRef.current && !document.hidden) return
-    showToast({title:'@' + (message.authorHandle || member?.handle || sender) + (source?.name?' · '+source.name:''), subtitle:text, category:'chat', action:{label:'Open Chat',onClick:()=>{
+    if(!isMuted(roomId))showToast({title:'@' + (message.authorHandle || member?.handle || sender) + (source?.name?' · '+source.name:''), subtitle:text, category:'chat', action:{label:'Open Chat',onClick:()=>{
       setQueueOpen(false)
       if (activeRoomRef.current===roomId) openRoomChat()
       else navigateView('rooms')
@@ -1918,9 +1928,9 @@ export function useEchoSyncController() {
       original => original.id === message.replyTo.id && original.author === viewer && isFreshLoungeMessage(original)
     )
     const mentioned = handle && rawText.match(/(?<![\w@.-])@[\w-]+(?:\.[\w-]+)*/g)?.some(tag=>tag.slice(1).toLowerCase()===handle)
-    if (mentioned && !loungeMessagesRef.current.some(item=>item.id===message.id)) pingChat()
+    if (mentioned && !loungeMessagesRef.current.some(item=>item.id===message.id)) alertChat(null,openLounge)
     if (loungeOpenRef.current && document.visibilityState === 'visible') return
-    if (reply || mentioned) {
+    if (!isMuted(null) && (reply || mentioned)) {
       showToast({title:reply?'Reply in Public Lounge':'Mention in Public Lounge',subtitle:text,category:'chat',action:{label:'Open',onClick:()=>{setQueueOpen(false);openLounge()}}})
     }
     setLoungeUnreadCount((previous) => {
@@ -2020,6 +2030,52 @@ export function useEchoSyncController() {
     })
   }
 
+  const [sendStates,setSendStates] = useState({})
+  const unsettled=useRef(new Set())
+  useEffect(()=>{unsettled.current.clear();setSendStates({})},[currentUserId])
+  async function deliverMessage(message,roomId) {
+    if(message.author!==currentUserId)return false
+    const update=status=>setSendStates(old=>{
+      const next={...old}
+      if(status)next[message.id]=status
+      else delete next[message.id]
+      return next
+    })
+    unsettled.current.add(message.id)
+    update('sending')
+    try {
+      const ok=await channelRef.current?.postMessage({type:roomId?'chat':'lounge-message',roomId,sender:tabIdRef.current,message})
+      if(!ok)throw new Error('Not sent')
+      unsettled.current.delete(message.id)
+      update(null)
+      return true
+    } catch { update('failed'); return false }
+  }
+  const chatActions={
+    sendStates, retry:deliverMessage, room:activeRoom,
+    async edit(message,text,roomId){
+      if(message.author!==currentUserId || !text.trim())return false
+      if(cloud.configured){
+        const client=await getSupabaseClient()
+        const {data,error}=await client.rpc('echosync_edit_text',{p_id:message.id,p_text:text.trim(),p_previous:message.text})
+        if(error || !data)return false
+      }
+      const edited={...message,text:text.trim()}
+      if(roomId)setMessages(old=>({...old,[roomId]:(old[roomId]||[]).map(m=>m.id===message.id?{...m,text:edited.text}:m)}))
+      else upsertLoungeMessage(edited)
+      if(!cloud.configured)channelRef.current?.postMessage({type:roomId?'chat-updated':'lounge-message',roomId,sender:tabIdRef.current,message:edited})
+      return true
+    },
+    async forward(text,roomId,id){
+      if(!currentUserId || !text.trim() || text.length>(roomId?500:1000) || (roomId && roomId!==activeRoomId))return false
+      const message={id,author:currentUserId,userName:currentUser.name,authorHandle:currentUser.handle,text,time:clockNow(),createdAt:Date.now(),reactions:[]}
+      if(!await deliverMessage(message,roomId))return false
+      if(roomId)setMessages(old=>({...old,[roomId]:[...(old[roomId]||[]).filter(m=>m.id!==id),message]}))
+      else upsertLoungeMessage(message)
+      return true
+    },
+    forwardId:()=>uid('forward')
+  }
   function sendLoungeMessage() {
     if (!loungeDraft.trim()) return
     if (requireAuth(null, 'Log in to join the Public Lounge conversation.')) return
@@ -2045,11 +2101,7 @@ export function useEchoSyncController() {
       ...(replySnapshot ? { replyTo: replySnapshot } : {}),
     }
     upsertLoungeMessage(message)
-    channelRef.current?.postMessage({
-      type: 'lounge-message',
-      sender: tabIdRef.current,
-      message,
-    })
+    deliverMessage(message,null)
     setLoungeDraft('')
     setLoungeReplyTo(null)
   }
@@ -2084,11 +2136,7 @@ export function useEchoSyncController() {
       ...(replySnapshot ? { replyTo: replySnapshot } : {}),
     }
     upsertLoungeMessage(message)
-    channelRef.current?.postMessage({
-      type: 'lounge-message',
-      sender: tabIdRef.current,
-      message,
-    })
+    deliverMessage(message,null)
     setLoungeReplyTo(null)
   }
 
@@ -2148,12 +2196,7 @@ export function useEchoSyncController() {
       ...(replySnapshot ? { replyTo: replySnapshot } : {}),
     }
     setMessages((previous) => ({ ...previous, [activeRoomId]: [...(previous[activeRoomId] || []), message] }))
-    channelRef.current?.postMessage({
-      type: 'chat',
-      roomId: activeRoomId,
-      sender: tabIdRef.current,
-      message,
-    })
+    deliverMessage(message,activeRoomId)
     setDraft('')
     setReplyTo(null)
     clearTimeout(typingTimerRef.current)
@@ -2182,12 +2225,7 @@ export function useEchoSyncController() {
       ...(replySnapshot ? { replyTo: replySnapshot } : {}),
     }
     setMessages((previous) => ({ ...previous, [activeRoomId]: [...(previous[activeRoomId] || []), message] }))
-    channelRef.current?.postMessage({
-      type: 'chat',
-      roomId: activeRoomId,
-      sender: tabIdRef.current,
-      message,
-    })
+    deliverMessage(message,activeRoomId)
     setReplyTo(null)
     clearTimeout(typingTimerRef.current)
     broadcastTyping(false)
@@ -2693,7 +2731,7 @@ export function useEchoSyncController() {
       return true
     }
     if(data.type==='cloud-history'){
-      const pending=new Set(data.pending),lounge=[],grouped={}
+      const pending=new Set([...data.pending,...unsettled.current]),lounge=[],grouped={}
       for(const row of data.rows){const message=messageFromCloud(row);if(row.context_type==='lounge'){if(isFreshLoungeMessage(message))lounge.push(message)}else(grouped[row.context_id] ||= []).push(message)}
       const combine=(saved,old)=>[...saved,...old.filter(m=>pending.has(m.id)&&!saved.some(item=>item.id===m.id))]
       setLoungeMessages(previous=>{const next=combine(lounge,previous);return cloudFingerprint(next)===cloudFingerprint(previous)?previous:next})
@@ -3427,7 +3465,7 @@ export function useEchoSyncController() {
     typingMemberId,
     draft,
     handleDraft,
-    sendMessage,
+    chatActions, sendMessage,
     sendVoiceNote,
     setVoiceNotePlaying,
     reactToMessage,

@@ -26,7 +26,6 @@ export function createRealtimeTransport({ channelName='echosync-room-sync', Broa
     if(!visible&&tracked.get(topic)){tracked.delete(topic);await channel.untrack?.()}
   }
   function fail(error){if(!closed)onError(error)}
-  function enqueue(action){serial=serial.then(()=>closed?undefined:action()).catch(fail);return serial}
   function postMessage(event) {
     const data={...event,_eventId:event._eventId||globalThis.crypto?.randomUUID?.()||Math.random().toString(36)}
     const roomId=data.roomId||data.room?.id
@@ -36,8 +35,23 @@ export function createRealtimeTransport({ channelName='echosync-room-sync', Broa
     if(configured&&data.message?.id)pendingMessages.add(data.message.id)
     if(configured&&data.type==='room-added'&&data.room?.id)pendingRooms.add(data.room.id)
     if(roomId)commandVersions.set(roomId,Math.max(commandVersions.get(roomId)||0,Number(data.stateVersion)||0))
-    if(!configured || data.type!=='ROLE_UPDATE')local?.postMessage(data)
-    if(configured) { const publish=async()=>{await ready;if(!client)return; const session=await client.auth.getSession();if(session.error)throw session.error;if(!session.data?.session){if(!['channel-profile','member-telemetry'].includes(data.type))throw new Error('Sign in to sync with the cloud');return} if(owner && session.data.session.user.id!==owner)throw new Error('Account changed before sync; action was not sent');await adapter.publish(data,getContext().library||{});if(data.message?.id)pendingMessages.delete(data.message.id);if(data.type==='room-added')pendingRooms.delete(data.room?.id)};if(priority)prioritySerial=prioritySerial.then(publish).then(()=>{if(data.type==='ROLE_UPDATE')local?.postMessage(data)}).catch(fail);else enqueue(publish)}
+    const waitForCloud=configured && ['chat','lounge-message'].includes(data.type)
+    if(!configured || (!waitForCloud && data.type!=='ROLE_UPDATE'))local?.postMessage(data)
+    if(!configured)return Promise.resolve(true)
+    if(configured) { const publish=async()=>{await ready;if(!client)throw new Error('Cloud unavailable'); const session=await client.auth.getSession();if(session.error)throw session.error;if(!session.data?.session){if(!['channel-profile','member-telemetry'].includes(data.type))throw new Error('Sign in to sync with the cloud');return} if(owner && session.data.session.user.id!==owner)throw new Error('Account changed before sync; action was not sent');await adapter.publish(data,getContext().library||{});if(data.message?.id)pendingMessages.delete(data.message.id);if(data.type==='room-added')pendingRooms.delete(data.room?.id)};if(priority)prioritySerial=prioritySerial.then(publish).then(()=>{if(data.type==='ROLE_UPDATE')local?.postMessage(data)}).catch(fail);else {
+      const sent=serial.then(async()=>{
+        if(closed)return false
+        await publish()
+        if(waitForCloud && !closed)local?.postMessage(data)
+        return true
+      }).catch(error=>{
+        if(data.message?.id)pendingMessages.delete(data.message.id)
+        fail(error)
+        return false
+      })
+      serial=sent
+      return sent
+    }}
   }
   // Paused rooms do not emit heartbeats. Recover the last persisted command
   // even if the host disconnected while this listener was offline.
