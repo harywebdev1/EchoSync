@@ -20,3 +20,11 @@
 - Read only the specific modular CSS/JSX file needed for the task instead of dumping entire directories.
 - Run `npm run audit:clean` (`knip` + `biome`) and `npm run build` (`< 500 KB` main chunk) before committing.
 - Always delete temporary verification scripts and screenshots before finishing a turn.
+
+## Interaction reference
+
+Use [Echo Music](https://github.com/EchoMusicApp/Echo-Music/tree/f818a8314408605787575c70749c8d452c93cad9/app/src/main/kotlin/com/music/echo/ui) at commit `f818a8314408605787575c70749c8d452c93cad9` as the pinned interaction reference. Review the corresponding Kotlin source before changing the flow. Preserve EchoSync's visual theme, native mobile scrolling, keyboard access, reduced motion and room permissions.
+
+- See `player/MiniPlayer.kt` for playback state, metadata and control availability. Keep the audio engine independent of panel rendering, routing and recovery.
+- See `component/BottomSheet.kt` and `player/Queue.kt` for gestures and queue interactions. Keep touch targets separate from scroll regions and offer equivalent buttons.
+- See `screens/HomeScreen.kt` for discovery navigation. Verify responsive behavior in mobile and desktop browsers with local fixtures.

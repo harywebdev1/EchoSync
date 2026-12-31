@@ -14,13 +14,24 @@ class ChunkBoundary extends Component {
   render(){return this.state.failed?<div className="surface-retry" role="alert">This panel could not open. <button className="primary-btn" onClick={this.props.onRetry}>Retry panel</button></div>:this.props.children}
 }
 export function makeLazySurface(load, name, kind='modal', retryLoad=load) {
-  let pending, retryRequested=false
-  // Browsers cache failed module URLs; retry uses a distinct built module URL.
-  const loadModule=()=>pending ||= (retryRequested ? retryLoad : load)().catch(error=>{pending=null;throw error})
+  let pending
+  // Failed module URLs can stay rejected for the document lifetime. Share a
+  // single recovery request between preloads and every mounted consumer.
+  function loadModule(manual = false) {
+    if (pending && !manual) return pending
+    const request = (manual ? retryLoad : load)().catch(async error => {
+      if (manual || retryLoad === load) throw error
+      await new Promise(resolve => setTimeout(resolve, 300))
+      return retryLoad()
+    })
+    pending = request
+    request.catch(() => { if (pending === request) pending = null })
+    return request
+  }
   function Surface(props){
     const [attempt,setAttempt]=useState(0)
-    const View=useMemo(()=>lazy(()=>loadModule().then(module=>({default:module[name]}))),[attempt])
-    const retry=()=>{pending=null;retryRequested=true;setAttempt(n=>n+1)}
+    const View=useMemo(()=>lazy(()=>loadModule(attempt > 0).then(module=>({default:module[name]}))),[attempt])
+    const retry=()=>setAttempt(n=>n+1)
     return <ChunkBoundary key={attempt} onRetry={retry}><Suspense fallback={<SurfaceSkeleton kind={kind} onRetry={retry}/>}><View {...props}/></Suspense></ChunkBoundary>
   }
   Surface.preload=()=>loadModule().catch(()=>undefined)

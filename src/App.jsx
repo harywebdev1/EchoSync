@@ -8,7 +8,7 @@ import { SocialContext } from './components/social/SocialContext.jsx'
 import { ArtworkContext } from './components/Cover'
 import { MembersContext } from './components/shared/MembersContext'
 import { AudioRootContainer } from './components/player/AudioRoot.jsx'
-const Sidebar = makeLazySurface(() => import('./components/shell/Sidebar.jsx'), 'Sidebar', 'sidebar')
+const Sidebar = makeLazySurface(() => import('./components/shell/Sidebar.jsx'), 'Sidebar', 'sidebar', () => import('./components/shell/Sidebar.jsx?retry=1'))
 import { ROLE_COPY } from './components/shared/roomRoles'
 import { formatTime } from './lib/time'
 import { AudioLines } from 'lucide-react'
@@ -16,17 +16,17 @@ import { ActivityDialog, StageBar } from './components/shell/StageBar.jsx'
 import { ErrorBoundary } from './components/shell/ErrorBoundary.jsx'
 import { HomeView } from './views/HomeView'
 import { searchEverything, normalizeRoomCode } from './lib/appServices.js'
-const PlayerDock = makeLazySurface(() => import('./components/player/PlayerDock'), 'PlayerDock', 'dock')
+const PlayerDock = makeLazySurface(() => import('./components/player/PlayerDock'), 'PlayerDock', 'dock', () => import('./components/player/PlayerDock?retry=1'))
 import { PreviewEndedCard } from './components/player/PreviewEndedCard'
 import { MobileMiniPlayer, MobileBottomBar } from './components/MobileBottomBar'
-const QueueDrawer = makeLazySurface(() => import('./components/player/QueueDrawer'), 'QueueDrawer', 'drawer')
+const QueueDrawer = makeLazySurface(() => import('./components/player/QueueDrawer'), 'QueueDrawer', 'drawer', () => import('./components/player/QueueDrawer?retry=1'))
 import { InviteBanner } from './components/shell/InviteBanner.jsx'
 import { ToastViewport } from './components/shell/Toast.jsx'
 import { GUEST_PREVIEW_BANNER } from './hooks/usePlaybackEngine.js'
 
 const RoomsView = makeLazySurface(() => import('./views/RoomsView'), 'RoomsView', 'view', () => import('./views/RoomsView?retry=1'))
-const CatalogRouteView = makeLazySurface(()=>import('./views/CatalogRouteView.jsx'),'CatalogRouteView','view')
-const PublicPlaylistView = makeLazySurface(()=>import('./views/PublicPlaylistView.jsx'),'PublicPlaylistView','view')
+const CatalogRouteView = makeLazySurface(()=>import('./views/CatalogRouteView.jsx'),'CatalogRouteView','view', () => import('./views/CatalogRouteView.jsx?retry=1'))
+const PublicPlaylistView = makeLazySurface(()=>import('./views/PublicPlaylistView.jsx'),'PublicPlaylistView','view', () => import('./views/PublicPlaylistView.jsx?retry=1'))
 const LibraryView = makeLazySurface(() => import('./views/LibraryView'), 'LibraryView', 'view', () => import('./views/LibraryView?retry=1'))
 const RoomView = makeLazySurface(() => import('./views/RoomView'), 'RoomView', 'view', () => import('./views/RoomView?retry=1'))
 const ChatPanel = makeLazySurface(() => import('./components/social/ChatDrawer'), 'ChatDrawer', 'drawer', () => import('./components/social/ChatDrawer?retry=1'))

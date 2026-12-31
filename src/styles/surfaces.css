@@ -720,9 +720,13 @@
   width: min(460px, calc(100vw - 24px));
   max-height: 80dvh;
   overflow: hidden;
-  padding: var(--gutter);
+  padding: 0;
 }
 .app .side-activity {
+  padding: clamp(16px, 3vw, 24px);
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  gap: 12px;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   max-height: calc(80dvh - 2 * var(--gutter));
@@ -733,8 +737,9 @@
   margin: 0;
 }
 .app .side-activity header {
-  padding-top: 0;
-  gap: 6px;
+  padding: 0;
+  gap: 8px;
+  flex-shrink: 0;
 }
 .app .side-activity .activity-list {
   overflow: auto;
@@ -742,6 +747,8 @@
   min-height: 0;
 }
 .app .side-activity article {
+  gap: 12px;
+  padding: 14px 0;
   align-items: flex-start;
 }
 .app .side-activity article > span {
@@ -822,7 +829,7 @@
   .app .modal.activity-sheet {
     width: 100%;
     max-height: 88dvh;
-    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    padding-bottom: 0;
   }
 }
 

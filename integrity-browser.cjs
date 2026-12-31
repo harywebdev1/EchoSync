@@ -68,6 +68,35 @@ let passed = 0, failed = 0, caseIndex = 0
     await page.keyboard.press('Escape')
     await menu.waitFor({state:'detached'})
   }
+  for(const width of [390,1440]) await check('Phase 20 activity '+width,{},async page=>{
+    await page.setViewportSize({width,height:800})
+    await open(page)
+    await page.getByRole('button',{name:'Notifications',exact:true}).filter({visible:true}).first().click({timeout:3500})
+    const dialog=page.locator('.activity-sheet')
+    await dialog.locator('header').hover({timeout:3000})
+    const inset=await dialog.evaluate(el=>{
+      const outer=el.getBoundingClientRect(), inner=el.querySelector('header').getBoundingClientRect()
+      return [inner.left-outer.left,outer.right-inner.right,inner.top-outer.top]
+    })
+    assert.ok(inset.every(n=>n>=12),JSON.stringify(inset))
+  })
+  await check('Phase 20 room recovery',{roomPeer:true},async page=>{
+    await page.setViewportSize({width:1440,height:840})
+    const dropped=new Set()
+    await page.route(/\/assets\/(RoomsView|RoomView|ChatDrawer)-.*\.js$/,route=>{
+      const name=route.request().url().split('/').pop().split('-')[0]
+      if(dropped.has(name))return route.continue()
+      dropped.add(name)
+      return route.abort('failed')
+    })
+    await open(page)
+    await page.evaluate(()=>{window.__initialAudio=document.querySelector('audio')})
+    await open.room(page)
+    await page.locator('.social .social-top').first().waitFor({state:'attached',timeout:3500})
+    assert.equal(await page.getByText('Retry panel').count(),0)
+    assert.ok(await page.evaluate(()=>window.__initialAudio===document.querySelector('audio')))
+    if(await page.locator('script[src*="/assets/"]').count()) assert.ok(dropped.has('RoomView') && dropped.has('ChatDrawer'))
+  })
   for(const room of [true,false]) await check('Phase 13 '+(room?'room replay':'direct reply'),{roomPeer:true},async page=>{
     await page.setViewportSize({width:360,height:780})
     await page.addInitScript(()=>{
