@@ -46,13 +46,24 @@ export const HomeView = memo(function HomeView({ dynamicCatalogTracks = [], curr
   }, [recent, liked, library, live.tracks, home.quick, home.mixed, home.fresh, dynamicCatalogTracks])
   const ranked = useMemo(() => rankListenerTracks(catalog, options), [catalog, options])
   const quickPool = useMemo(() => {const pool=mergeMoodCatalog(mood==='all'?home.quick:[...live.tracks,...home.quick], []).filter(isMusicRecommendation);return mergeMoodCatalog(pool,Object.values(library)).slice(0,pool.length)}, [live.tracks, home.quick, library, mood])
+  const discoveries = useMemo(() => {
+    const known = new Set([...liked, ...recentIds])
+    const artists = new Set([...favorites, ...recent].map(track => track.artist?.trim().toLowerCase()).filter(Boolean))
+    const preferred = [], other = []
+    for (const track of home.fresh.length ? home.fresh : ranked) {
+      if (known.has(track.id)) continue
+      const list = artists.has(track.artist?.trim().toLowerCase()) ? preferred : other
+      list.push(track)
+    }
+    return [...preferred, ...other]
+  }, [home.fresh, ranked, liked, recentIds, favorites, recent])
   const sections = useMemo(
     () => allocateHomeShelves(
       quickPool.length ? quickPool : ranked,
       home.familiar.length ? home.familiar : ranked,
-      home.fresh.length ? home.fresh : ranked,
+      discoveries,
     ),
-    [quickPool, home.familiar, home.fresh, ranked],
+    [quickPool, home.familiar, discoveries, ranked],
   )
   const quickPicks = sections.quickPicks
   const radio = home.supermix.length ? home.supermix : quickPicks

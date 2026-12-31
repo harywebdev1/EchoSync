@@ -50,7 +50,7 @@ export function LyricsPanel({
     const line = container.querySelector(`[data-lyric-index="${activeIndex}"]`)
     if (!line) return
     const top = line.offsetTop - container.clientHeight * 0.32
-    container.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+    container.scrollTo({ top: Math.max(0, top), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
   }, [activeIndex, autoScroll, pausedHint, track?.id])
 
   useEffect(() => {
@@ -65,11 +65,18 @@ export function LyricsPanel({
     resumeTimer.current = setTimeout(() => setPausedHint(false), 6000)
   }
 
+  function toggleFollow() {
+    clearTimeout(resumeTimer.current)
+    if (pausedHint) setPausedHint(false)
+    else setAutoScroll(value => !value)
+  }
+
   const seekLine = (line) => {
     if (!canControl) {
       onLock()
       return
     }
+    if (pausedHint) toggleFollow()
     onSeek(line.time)
   }
 
@@ -144,7 +151,7 @@ export function LyricsPanel({
                 <button
                   key={`${line.time}-${index}`}
                   className={`lyric-line ${index === activeIndex ? 'active' : ''} ${translated ? 'translated' : ''}`}
-                  data-lyric-index={index}
+                  data-lyric-index={index} aria-current={index === activeIndex ? 'true' : undefined}
                   onClick={() => seekLine(line)}
                   title={translated ? (line.sourceText || line.text) : undefined}
                 >
@@ -185,9 +192,9 @@ export function LyricsPanel({
             {translating ? 'Translating lyrics to English…' : translateOn ? 'Showing English' : 'Translate to English'}
           </button>
         )}
-        {lyrics?.status === 'ready' && lyrics.type === 'synced' && <button className={`auto-toggle ${autoScroll ? 'on' : ''}`} onClick={() => setAutoScroll((value) => !value)}>
+        {lyrics?.status === 'ready' && lyrics.type === 'synced' && <button className={`auto-toggle ${autoScroll ? 'on' : ''}`} aria-pressed={autoScroll && !pausedHint} onClick={toggleFollow}>
           <Sparkles />
-          {pausedHint && autoScroll ? 'Auto-scroll paused' : autoScroll ? 'Auto-scroll' : 'Synced'}
+          {pausedHint && autoScroll ? 'Resume sync' : autoScroll ? 'Auto-scroll' : 'Enable auto-scroll'}
         </button>}
       </div>
     </div>

@@ -186,7 +186,7 @@ export function FullScreenPlayer({
   }
   function navigateQueue() {
     setMobileTab("queue")
-    playerRef.current.querySelector("#fp-tab-queue")?.focus()
+    playerRef.current.querySelector("#fp-tab-queue")?.focus({preventScroll:true})
   }
   function navigateTabs(event) {
     const items = [...event.currentTarget.querySelectorAll('[role=tab]')]
@@ -201,8 +201,26 @@ export function FullScreenPlayer({
   }
   const panel = wide && mobileTab === 'player' ? 'queue' : mobileTab
   const tabs = {queue:'Up Next',lyrics:'Lyrics',related:'Related'}
-  const swipe=usePlayerSwipe({onNext:canControl?onNext:undefined,onPrev:canControl?onPrev:undefined,up:()=>setMobileTab('queue'),down:onClose})
-  const collapse=usePlayerSwipe({down:onClose,sheet:playerRef})
+  const closing = useRef(false)
+  function minimize() {
+    const node = playerRef.current
+    if (closing.current) return
+    if (!node || matchMedia('(prefers-reduced-motion: reduce)').matches) return onClose()
+    closing.current = true
+    const animation = node.animate([
+      {opacity:1, scale:'1', translate:getComputedStyle(node).translate},
+      {opacity:0, scale:'.9', translate:'0 22vh'}
+    ], {duration:180, easing:'ease-in', fill:'forwards'})
+    animation.finished.then(() => { if (node.isConnected) onClose() }, () => { closing.current = false })
+  }
+  const bodyRef = useRef(null)
+  const tabSwipe = usePlayerSwipe({
+    sheet: bodyRef,
+    up: !wide && panel === 'player' ? navigateQueue : undefined,
+    down: !wide && panel !== 'player' ? () => setMobileTab('player') : undefined,
+  })
+  const swipe=usePlayerSwipe({onNext:canControl?onNext:undefined,onPrev:canControl?onPrev:undefined,up:()=>setMobileTab('queue'),down:minimize})
+  const collapse=usePlayerSwipe({down:minimize,sheet:playerRef})
   const [filter,setFilter] = useState('All')
   const upcoming = queue.map((item,index)=>({item,index})).filter(({item,index})=>{
     if (index <= currentIndex) return false
@@ -234,7 +252,7 @@ export function FullScreenPlayer({
       <div className="fp-scrim" />
       <div className="fp-inner">
         <header {...collapse} className="fp-head">
-          <button className="icon-btn" onClick={onClose} aria-label="Close full player"><ChevronDown /></button>
+          <button className="icon-btn" onClick={minimize} aria-label="Close full player"><ChevronDown /></button>
           <div className="fp-head-copy">
             <span>{inRoom ? 'Room' : 'Now playing'}</span>
             <strong>{inRoom ? `${room.name} · ${room.members.length} listeners` : `${queue.length} in queue`}</strong>
@@ -242,13 +260,13 @@ export function FullScreenPlayer({
           <div className="head-spacer" />
         </header>
 
-        <div className="fp-mobile-tabs" role="tablist" onKeyDown={navigateTabs} aria-label="Player panels">
+        <div {...tabSwipe} className="fp-mobile-tabs" role="tablist" onKeyDown={navigateTabs} aria-label="Player panels">
           {Object.entries(wide ? tabs : {player:'Player',...tabs}).map(([key,label])=>(
             <button key={key} role="tab" tabIndex={panel===key?0:-1} id={"fp-tab-"+key} aria-selected={panel===key} className={panel===key?'active':''} onClick={()=>setMobileTab(key)}>{label}</button>
           ))}
         </div>
 
-        <div className="fp-body" data-mobile-tab={panel}>
+        <div ref={bodyRef} className="fp-body" data-mobile-tab={panel}>
           <div className="fp-left" role={wide?undefined:"tabpanel"} aria-labelledby={wide?undefined:"fp-tab-player"}>
             <div className="fp-art-slot">
               <div {...swipe} className="fp-art-wrap" data-playing={isPlaying} key={track?.id}>
