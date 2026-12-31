@@ -1770,25 +1770,19 @@ export function usePlaybackEngine({
         lockToast()
         return
       }
-    } else if (requireAuth(
-      { type: 'queueSolo', track: candidate },
-      'Log in to build your queue.',
-    )) return
-    const targetRoomId = targetRoom?.id || null
-    ensurePlayable(candidate).then((ready) => {
-      if (!ready) return
-      if (targetRoomId) {
-        const room = roomsRef.current.find((item) => item.id === targetRoomId)
-        if (!room || room.id !== activeRoomRef.current || !['admin','dj','listener'].includes(room.roles?.[currentUserId])) return
-        addTrackToRoomQueue(room, ready.id)
-        showToast(`Added "${ready.title}" to ${room.name}`)
-      } else {
-        if (!soloQueueRef.current.includes(ready.id)) {
-          commitSoloQueue([...soloQueueRef.current, ready.id], { currentId: track?.id })
-        }
-        showToast(`Added "${ready.title}" to your queue`)
-      }
-    })
+    } else {
+      queueSoloTrack(candidate)
+      return
+    }
+    const targetRoomId=targetRoom.id
+    ensurePlayable(candidate).then(ready=>{
+      const room=roomsRef.current.find(item=>item.id===targetRoomId)
+      if(!room || activeRoomRef.current!==targetRoomId || !['admin','dj','listener'].includes(room.roles?.[currentUserId]))return
+      if(!ready){showToast('Could not add this song');return}
+      if(room.trackIds?.includes(ready.id)){showToast('Already in the room queue');return}
+      addTrackToRoomQueue(room,ready.id)
+      showToast('Added to '+room.name)
+    }).catch(()=>{if(activeRoomRef.current===targetRoomId)showToast('Could not add this song')})
   }
 
   async function playSoloQueue(ids, startIndex = 0) {
@@ -1869,11 +1863,11 @@ export function usePlaybackEngine({
   function queueSoloTrack(candidate) {
     if (!candidate?.id) return
     if (requireAuth({ type: 'queueSolo', track: candidate }, 'Log in to build your queue.')) return
+    if (!isFullLengthTrack(candidate)) {showToast('Could not add this song');return}
+    if (soloQueueRef.current.includes(candidate.id)) {showToast('Already in your queue');return}
     rememberTrack(candidate)
-    if (!soloQueueRef.current.includes(candidate.id)) {
-      commitSoloQueue([...soloQueueRef.current, candidate.id], { currentId: track?.id })
-      showToast(`Added “${candidate.title}” to your queue`)
-    }
+    commitSoloQueue([...soloQueueRef.current, candidate.id], { currentId: track?.id })
+    showToast(`Added “${candidate.title}” to your queue`)
   }
 
   async function findFullVersion(targetTrack) {
@@ -2191,8 +2185,15 @@ export function usePlaybackEngine({
         scheduleAdvanceCheck(audioRef.current,playAttemptIdRef.current,audioRef.current.currentTime,progressRef.current)
       }
     }
+    const restore=event=>{
+      if(event.persisted && (resumeOnVisibleRef.current || audioRef.current?.paused || offlineResume.current)) resume()
+    }
     document.addEventListener('visibilitychange',resume)
-    return()=>document.removeEventListener('visibilitychange',resume)
+    window.addEventListener('pageshow',restore)
+    return()=>{
+      document.removeEventListener('visibilitychange',resume)
+      window.removeEventListener('pageshow',restore)
+    }
   },[roomPlaybackActive,track?.id])
 
   useEffect(() => {

@@ -1654,3 +1654,46 @@
 .app .full-player {
   overflow: clip;
 }
+
+.app .collection-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(96px, 142px) auto;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+}
+.app .collection-tools :is(input, select),
+.app .full-player .queue-find {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 99px;
+  border: var(--edge);
+  background: var(--neutral);
+  color: var(--text);
+  padding: 0 14px;
+  font: inherit;
+  font-size: 16px;
+}
+.app .collection-tools select {
+  text-overflow: ellipsis;
+  font-size: 14px;
+}
+.app .full-player .queue-find {
+  margin: 0 0 10px;
+  flex-shrink: 0;
+}
+@media (max-width: 480px) {
+  .app .collection-tools {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .app .collection-tools input {
+    grid-column: 1 / -1;
+  }
+  .app .full-player .fp-queue-row:has([aria-label="Play next"]) .utr-actions {
+    display: grid;
+    grid-template-columns: repeat(2, 36px);
+    gap: 2px;
+  }
+}

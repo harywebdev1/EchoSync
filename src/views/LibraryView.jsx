@@ -59,11 +59,33 @@ export function LibraryView({
   const [playlistQuery, setPlaylistQuery] = useState('')
   const [playlistResults, setPlaylistResults] = useState([])
   const [playlistSearchStatus, setPlaylistSearchStatus] = useState('idle')
+  const [filterText,setFilterText]=useState('')
+  const [sortBy,setSortBy]=useState('original')
+  useLayoutEffect(()=>{setFilterText('');setSortBy('original')},[activePlaylistId,tab,currentUser?.id])
   const likedTracks = liked.map((id) => library[id]).filter(Boolean)
   const recent = recentIds.map((id) => library[id]).filter(Boolean)
   const activePlaylist = playlists.find((playlist) => playlist.id === activePlaylistId) || null
   const playlistTracks = activePlaylist ? activePlaylist.trackIds.map((id) => library[id]).filter(Boolean) : []
 
+  const collection=activePlaylist?playlistTracks:tab==='liked'?likedTracks:tab==='recent'?recent:[]
+  const needle=filterText.trim().toLowerCase()
+  const visible=collection.filter(t=>[t.title,t.artist,t.album?.name].some(v=>String(v||'').toLowerCase().includes(needle)))
+  if(sortBy==='reverse')visible.reverse()
+  else if(sortBy!=='original')visible.sort((a,b)=>String(a[sortBy]||'').localeCompare(String(b[sortBy]||''),undefined,{numeric:true,sensitivity:'base'}))
+  const showingSubset=needle || sortBy!=='original'
+  const tools=collection.length>0 && <>
+    <div className="collection-tools">
+      <input type="search" aria-label="Filter saved tracks" placeholder="Filter by song or artist" value={filterText} onChange={e=>setFilterText(e.target.value)}/>
+      <select value={sortBy} aria-label="Sort saved tracks" onChange={e=>setSortBy(e.target.value)}>
+        <option value="original">Original order</option>
+        <option value="reverse">Reverse order</option>
+        <option value="title">Song title</option>
+        <option value="artist">Artist</option>
+      </select>
+      {!activePlaylist && <button className="icon-btn" aria-label="Play filtered songs" disabled={!visible.length} onClick={()=>onPlay(visible[0],visible)}><Play/></button>}
+    </div>
+    {!visible.length && <p role="status">No matching tracks.</p>}
+  </>
   useEffect(() => {
     if (activePlaylistId) setTab('playlists')
   }, [activePlaylistId])
@@ -130,9 +152,9 @@ export function LibraryView({
               <span className="eyebrow"><span className="seg" /> PLAYLIST</span>
               <h2>{activePlaylist.name}</h2>
               <p>{activePlaylist.description || `Made by ${currentUser?.name || 'you'} · ${playlistTracks.length} track${playlistTracks.length === 1 ? '' : 's'}`}</p>
-              <div className="playlist-detail-actions"><button className="primary-btn" disabled={!playlistTracks.length} onClick={() => onPlayPlaylist(activePlaylist)}><Play /> Play</button><button className="text-btn" onClick={()=>onSharePlaylist?.(activePlaylist)}><Link2 size={16}/> Share</button><details className="playlist-more"><summary className="text-btn"><Ellipsis size={16}/> More</summary><div className="playlist-more-menu"><button className="text-btn" aria-label="Playlist visibility" onClick={()=>social.toggleVisibility(activePlaylist.id)}>{activePlaylist.visibility==='private'?'Private':'Public'}</button>
+              <div className="playlist-detail-actions"><button className="primary-btn" disabled={!visible.length} onClick={() => showingSubset?onPlay(visible[0],visible):onPlayPlaylist(activePlaylist)}><Play /> Play</button><button className="text-btn" onClick={()=>onSharePlaylist?.(activePlaylist)}><Link2 size={16}/> Share</button><details className="playlist-more"><summary className="text-btn"><Ellipsis size={16}/> More</summary><div className="playlist-more-menu"><button className="text-btn" aria-label="Playlist visibility" onClick={()=>social.toggleVisibility(activePlaylist.id)}>{activePlaylist.visibility==='private'?'Private':'Public'}</button>
 
-                <button className="text-btn" disabled={!playlistTracks.length} onClick={() => onShufflePlaylist(activePlaylist)}><Shuffle size={12} /> Shuffle</button>
+                <button className="text-btn" disabled={!visible.length} onClick={() => onShufflePlaylist({...activePlaylist,trackIds:visible.map(t=>t.id)})}><Shuffle size={12} /> Shuffle</button>
                 <button className="text-btn" disabled={!playlistTracks.length} onClick={() => onImportPlaylist?.(activePlaylist)}><Radio size={12} /> Add to Room</button>
                 <button className="text-btn" onClick={() => onRenamePlaylist(activePlaylist)}><Pencil size={12} /> Edit</button>
                 <button className="text-btn danger-btn" onClick={() => onDeletePlaylist(activePlaylist)}><Trash2 size={12} /> Delete</button>
@@ -185,6 +207,7 @@ export function LibraryView({
             )}
           </div>
 
+          {tools}
           <div className="library-list">
             {playlistTracks.length === 0 ? (
               <div className="library-empty">
@@ -193,7 +216,7 @@ export function LibraryView({
                 <p>Add a song with +.</p>
                 <button className="text-btn" onClick={onSearch}><Search size={12} /> Find songs</button>
               </div>
-            ) : playlistTracks.map(track=><UniversalTrackRow key={track.id} className="library-row" track={track} tracks={playlistTracks} onPlay={onPlay} onLike={onLike} liked={liked.includes(track.id)} onOpenArtist={onOpenArtist} actions={<><button className="queue-heart queue-add" onClick={()=>onAddToPlaylist(track)} aria-label="Add to playlist"><ListPlus/></button><button className="queue-heart" onClick={()=>onRemoveFromPlaylist(activePlaylist.id,track.id)} aria-label="Remove from playlist"><X/></button></>}/>)}
+            ) : visible.map(track=><UniversalTrackRow key={track.id} className="library-row" track={track} tracks={visible} onPlay={onPlay} onLike={onLike} liked={liked.includes(track.id)} onOpenArtist={onOpenArtist} actions={<><button className="queue-heart queue-add" onClick={()=>onAddToPlaylist(track)} aria-label="Add to playlist"><ListPlus/></button><button className="queue-heart" onClick={()=>onRemoveFromPlaylist(activePlaylist.id,track.id)} aria-label="Remove from playlist"><X/></button></>}/>)}
           </div>
         </section>
       ) : (
@@ -206,6 +229,7 @@ export function LibraryView({
 
           </div>
 
+          {tools}
           {tab === 'playlists' && (
             playlists.length === 0 ? (
               <div className="library-empty">
@@ -258,7 +282,7 @@ export function LibraryView({
                   <p>Tap the heart on any song to save it.</p>
                   <button className="text-btn" onClick={onSearch}><Search size={12} /> Find something new</button>
                 </div>
-              ) : likedTracks.map(track=><UniversalTrackRow key={track.id} className="library-row" track={track} tracks={likedTracks} onPlay={onPlay} onLike={onLike} liked={true} onOpenArtist={onOpenArtist} actions={<button className="queue-heart queue-add" onClick={()=>onAddToPlaylist(track)} aria-label="Add to playlist"><ListPlus/></button>}/>)}
+              ) : visible.map(track=><UniversalTrackRow key={track.id} className="library-row" track={track} tracks={visible} onPlay={onPlay} onLike={onLike} liked={true} onOpenArtist={onOpenArtist} actions={<button className="queue-heart queue-add" onClick={()=>onAddToPlaylist(track)} aria-label="Add to playlist"><ListPlus/></button>}/>)}
             </div>
           )}
 
@@ -271,7 +295,7 @@ export function LibraryView({
                   <p>Songs you play will show up here.</p>
                   <button className="text-btn" onClick={onSearch}><Search size={12} /> Play something</button>
                 </div>
-              ) : recent.map((track,index)=><UniversalTrackRow key={track.id+'-'+index} className="library-row" track={track} tracks={recent} onPlay={onPlay} onLike={onLike} liked={liked.includes(track.id)} onOpenArtist={onOpenArtist} actions={<button className="queue-heart queue-add" onClick={()=>onAddToPlaylist(track)} aria-label="Add to playlist"><ListPlus/></button>}/>)}
+              ) : visible.map((track,index)=><UniversalTrackRow key={track.id+'-'+index} className="library-row" track={track} tracks={visible} onPlay={onPlay} onLike={onLike} liked={liked.includes(track.id)} onOpenArtist={onOpenArtist} actions={<button className="queue-heart queue-add" onClick={()=>onAddToPlaylist(track)} aria-label="Add to playlist"><ListPlus/></button>}/>)}
             </div>
           )}
         </>

@@ -64,7 +64,27 @@ export function SearchOverlay({
   const [entities,setEntities]=useState({artists:[],albums:[],playlists:[],topResult:null})
   const callbacks=useRef({onSearchCommit});callbacks.current={onSearchCommit}
   const recent=recentSearches.filter(value=>value && (!query.trim() || value.toLowerCase().includes(query.toLowerCase().trim()))).slice(0,6)
-  const choices=[...recent.map(value=>({value,recent:true})),...liveSuggestions.filter(value=>!recent.includes(value)).map(value=>({value,recent:false}))]
+  const choices=useMemo(()=>{
+    const seen=new Set()
+    const list=[]
+    function add(value,source) {
+      if(!value?.trim() || seen.has(value.trim().toLowerCase()))return
+      seen.add(value.trim().toLowerCase())
+      list.push({value:value.trim(),recent:source==='recent',source})
+    }
+    recent.forEach(value=>add(value,'recent'))
+    const needle=query.trim().toLowerCase()
+    if(needle) {
+      const saved=liked.map(id=>catalog[id]).filter(Boolean)
+      for(const item of saved){
+        if(list.length>=8)break
+        if(item.title?.toLowerCase().includes(needle))add(item.title,'saved')
+        if(item.artist?.toLowerCase().includes(needle))add(item.artist,'saved')
+      }
+      liveSuggestions.forEach(value=>add(value,'live'))
+    } else suggestions.slice(0,5).forEach(item=>add(item.query,'taste'))
+    return list.slice(0,12)
+  },[query,recentSearches,liked,catalog,liveSuggestions,suggestions])
   const runQuery=value=>{
     const next=String(value || '').trim();if(!next)return
     setFilter('All');setQuery(next);setSubmittedQuery(next);setEditing(false);setActiveSuggestion(-1)
@@ -76,7 +96,7 @@ export function SearchOverlay({
     const focused=event=>{if(event.target===input)setEditing(true)}
     const key=event=>{
       if(event.key==='Escape'){event.preventDefault();onClose();return}
-      if(event.target!==input)return
+      if(event.target!==input || event.isComposing)return
       if(event.key==='Enter'){event.preventDefault();event.stopPropagation();runQuery(editing && activeSuggestion>=0?(choices[activeSuggestion]?.value || query):query);return}
       if(!['ArrowDown','ArrowUp'].includes(event.key))return
       event.preventDefault();event.stopPropagation();setEditing(true)
@@ -218,7 +238,16 @@ export function SearchOverlay({
         </div>
         <div className="search-toolbar">
           {!editing ? (
-            <div className="search-filter-tabs" role="tablist" aria-label="Search categories">{['All','Songs','Artists','Albums','Playlists'].map(value=><UniversalButton key={value} role="tab" aria-selected={filter===value} variant={filter===value?'glass':'ghost'} size="sm" onClick={()=>setFilter(value)}>{value}</UniversalButton>)}</div>
+            <div className="search-filter-tabs" role="tablist" aria-label="Search categories" onKeyDown={event=>{
+              const tabs=Array.from(event.currentTarget.querySelectorAll('[role=tab]'))
+              const i=tabs.indexOf(event.target)
+              const next={ArrowLeft:(i+tabs.length-1)%tabs.length,ArrowRight:(i+1)%tabs.length,Home:0,End:tabs.length-1}[event.key]
+              if(i<0 || !Number.isInteger(next))return
+              event.preventDefault()
+              event.stopPropagation()
+              tabs[next].focus()
+              tabs[next].click()
+            }}>{['All','Songs','Artists','Albums','Playlists'].map(value=><UniversalButton key={value} role="tab" aria-selected={filter===value} variant={filter===value?'glass':'ghost'} size="sm" onClick={()=>setFilter(value)}>{value}</UniversalButton>)}</div>
           ) : query.trim() ? (
             <button className="search-submit" onClick={()=>runQuery(query)}><Search size={16}/><span>Search for “{query.trim()}”</span></button>
           ) : recent.length ? (
@@ -229,7 +258,7 @@ export function SearchOverlay({
         {context.mode === 'room' && <div className="search-room-context" data-testid="search-context"><Radio size={14} /> {context.roomName}{!canAddToRoom && ' · Admin/DJ only'}</div>}
         <div className={`search-results ${!editing?'searching':''}`}>
           {editing ? <div className="search-autocomplete" role="listbox" aria-label="Search suggestions">
-            {choices.map((item,index)=>{const value=item.value;const prefix=value.toLowerCase().startsWith(query.toLowerCase())?query.length:0;return <div id={'search-suggestion-'+index} role="option" aria-selected={activeSuggestion===index} className={'search-suggestion-row '+(activeSuggestion===index?'active':'')} key={(item.recent?'recent:':'live:')+value}><button className="search-suggestion-select" onMouseEnter={()=>setActiveSuggestion(index)} onClick={()=>runQuery(value)}>{item.recent?<Clock3 size={16}/>:<Search size={16}/>}<span>{value.slice(0,prefix)}<strong>{value.slice(prefix)}</strong></span></button>{item.recent&&<button className="icon-btn" aria-label={'Remove '+value+' from recent searches'} onClick={()=>onRemoveRecentSearch?.(value)}><X size={14}/></button>}</div>})}
+            {choices.map((item,index)=>{const value=item.value;const prefix=value.toLowerCase().startsWith(query.toLowerCase())?query.length:0;return <div id={'search-suggestion-'+index} role="option" data-source={item.source} aria-selected={activeSuggestion===index} className={'search-suggestion-row '+(activeSuggestion===index?'active':'')} key={(item.recent?'recent:':'live:')+value}><button className="search-suggestion-select" onMouseEnter={()=>setActiveSuggestion(index)} onClick={()=>runQuery(value)}>{item.recent?<Clock3 size={16}/>:item.source==='saved'?<Heart size={16}/>:item.source==='taste'?<Radio size={16}/>:<Search size={16}/>}<span>{value.slice(0,prefix)}<strong>{value.slice(prefix)}</strong></span></button>{item.recent&&<button className="icon-btn" aria-label={'Remove '+value+' from recent searches'} onClick={()=>onRemoveRecentSearch?.(value)}><X size={14}/></button>}</div>})}
           </div> : <>
           {submittedQuery && <>
             {entityHero&&<><div className="search-caption"><span>Top result</span></div><section className="search-top-result search-entity-top"><button className="search-entity-open" onClick={()=>entityHero.kind==='artist'?openArtist(entityHero):entityHero.kind==='album'?onOpenAlbum?.(entityHero):onOpenPlaylist?.(entityHero.browseId)}><img src={entityHero.avatar || entityHero.cover} alt=""/><span><strong>{entityHero.name}</strong><small>{entityHero.kind} · {entityHero.subtitle || entityHero.artist}</small></span></button><div className="search-result-actions"><UniversalButton variant="glass" size="sm" onClick={()=>playEntity(false)}><Play size={14}/> Play</UniversalButton><UniversalButton variant="glass" size="sm" onClick={()=>playEntity(true)}><Radio size={14}/> Radio</UniversalButton></div></section></>}

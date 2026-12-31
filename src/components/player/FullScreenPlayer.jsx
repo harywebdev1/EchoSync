@@ -1,7 +1,7 @@
 import { recommendationVideoId } from '../../core/musicEligibility.js'
 import { useQueueDrag } from './useQueueDrag'
 import {usePlayerSwipe} from './usePlayerSwipe'
-import { RotateCcw, RotateCw, ArrowUp, ArrowDown, X as RemoveIcon } from 'lucide-react'
+import { ListStart, RotateCcw, RotateCw, ArrowUp, ArrowDown, X as RemoveIcon } from 'lucide-react'
 import { fetchYtRadio, fetchYtArtist } from '../../lib/appServices.js'
 import { UniversalTrackRow } from '../ui/UniversalTrackRow.jsx'
 import { useEffect, useRef, useState } from 'react'
@@ -222,12 +222,15 @@ export function FullScreenPlayer({
   const swipe=usePlayerSwipe({onNext:canControl?onNext:undefined,onPrev:canControl?onPrev:undefined,up:()=>setMobileTab('queue'),down:minimize})
   const collapse=usePlayerSwipe({down:minimize,sheet:playerRef})
   const [filter,setFilter] = useState('All')
+  const [queueQuery,setQueueQuery]=useState('')
+  const queueNeedle=queueQuery.trim().toLowerCase()
   const upcoming = queue.map((item,index)=>({item,index})).filter(({item,index})=>{
-    if (index <= currentIndex) return false
+    if (!item || index <= currentIndex) return false
+    if (queueNeedle && ![item.title,item.artist].some(value=>String(value||'').toLowerCase().includes(queueNeedle)))return false
     const familiar = liked.includes(item.id) || recentIds.includes(item.id)
     return filter === 'All' || familiar === (filter === 'Familiar')
   })
-  const sortable = !inRoom && filter === 'All'
+  const sortable = !inRoom && filter === 'All' && !queueNeedle
   const drag = useQueueDrag(onMove, sortable)
   const videoId = recommendationVideoId(track)
   const [relatedFilter,setRelatedFilter] = useState('All')
@@ -378,15 +381,16 @@ export function FullScreenPlayer({
           </div>}
           {panel==='queue' && <div {...drag} className="fp-queue" role="tabpanel" aria-label="Up Next">
             <h3>Playing from {inRoom?room.name:'your queue'}</h3>
+            {(queue.length>3 || queueQuery) && <input type="search" className="queue-find" aria-label="Find in queue" placeholder="Find in queue" value={queueQuery} onChange={e=>setQueueQuery(e.target.value)}/>}
             <div className="fp-filters" role="group" aria-label="Queue filters">
             {['All','Familiar','Discover'].map(value=><button className="text-btn" key={value} aria-pressed={filter===value} onClick={()=>setFilter(value)}>{value}</button>)}
             </div>
             {[{item:queue[currentIndex],index:currentIndex},...upcoming].map(({item,index},position)=>{
               if (!item) return null
               const current=index===currentIndex
-              return <UniversalTrackRow key={index+'-'+item.id} data-queue-index={sortable && !current ? index : undefined} className="fp-queue-row" aria-current={current?'true':undefined} track={item} onOpenArtist={onOpenArtist} onPlay={()=>onPlayIndex(index)} actions={current?<span>{isPlaying?'Now playing':'Paused'}</span>:!inRoom && <><button aria-label="Move up" disabled={position===1} onClick={()=>onMove(index,upcoming[position-2].index-index,true)}><ArrowUp size={15}/></button><button aria-label="Move down" disabled={position===upcoming.length} onClick={()=>onMove(index,upcoming[position].index-index,true)}><ArrowDown size={15}/></button><button aria-label="Remove" onClick={()=>onRemove(index)}><RemoveIcon size={15}/></button></>}/>
+              return <UniversalTrackRow key={index+'-'+item.id} data-queue-index={sortable && !current ? index : undefined} className="fp-queue-row" aria-current={current?'true':undefined} track={item} onOpenArtist={onOpenArtist} onPlay={()=>onPlayIndex(index)} actions={current?<span>{isPlaying?'Now playing':'Paused'}</span>:!inRoom && <>{index>currentIndex+1 && <button aria-label="Play next" title="Play next" onClick={()=>{onMove(index,currentIndex+1-index);setQueueQuery('');setFilter('All')}}><ListStart size={16}/></button>}<button aria-label="Move up" disabled={position===1} onClick={()=>onMove(index,upcoming[position-2].index-index,true)}><ArrowUp size={15}/></button><button aria-label="Move down" disabled={position===upcoming.length} onClick={()=>onMove(index,upcoming[position].index-index,true)}><ArrowDown size={15}/></button><button aria-label="Remove" onClick={()=>onRemove(index)}><RemoveIcon size={15}/></button></>}/>
             })}
-            {!upcoming.length && <p>{filter==='All'?'Nothing up next.':'No upcoming tracks match this filter.'}</p>}
+            {!upcoming.length && <p>{filter==='All'&&!queueNeedle?'Nothing up next.':'No upcoming tracks match this filter.'}</p>}
           </div>}
           {mobileTab==='related' && <section className="fp-related" role="tabpanel"><h3>Similar songs</h3>{!related ? <p role="status">Loading recommendations…</p> : !related.songs.length && <p>No similar songs available.</p>}
             {!!related?.songs.length && <div className="fp-filters" role="group" aria-label="Similar song filters">
