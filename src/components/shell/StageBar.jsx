@@ -1,8 +1,9 @@
+import { chatSoundsEnabled, setChatSounds } from '../../lib/chatSound.js'
 import {flushSync} from 'react-dom'
 import {RailButton} from './RailButton'
 import { ActivityIcon } from './ActivityIcon'
 import { useEffect, useState } from 'react'
-import { LayoutGrid, Radio, Library, Sun, Moon, Bell, Menu, Search, MessageCircle, MessagesSquare, UserRound, Settings, X } from 'lucide-react'
+import { LayoutGrid, Radio, Library, Sun, Moon, Bell, Menu, Search, MessageCircle, MessagesSquare, UserRound, Settings, Volume2, VolumeX, X } from 'lucide-react'
 
 import { ModalShell } from '../modals/ModalShell.jsx'
 
@@ -38,12 +39,16 @@ export function SidebarTools({onSettings,currentUser}) {
 }
 
 export function ActivityDialog({notifications,onClear,onClose}){
+  const [sounds,setSounds]=useState(chatSoundsEnabled)
   return <ModalShell onClose={onClose} size="activity-sheet">
     <section className="side-activity" aria-label="Recent activity and notifications">
       <header><h2>Recent activity</h2>
         {notifications.length>0 && <button className="text-btn" onClick={onClear}>Clear all</button>}
         <button className="icon-btn" aria-label="Close notifications" onClick={onClose}><X/></button>
       </header>
+      <button className="text-btn chat-sound-toggle" aria-pressed={sounds} onClick={()=>{setChatSounds(!sounds);setSounds(!sounds)}}>
+        {sounds?<Volume2 size={16}/>:<VolumeX size={16}/>} Room & mention sounds
+      </button>
       <div className="activity-list" data-lenis-prevent>
         {notifications.length ? notifications.map(item=><article key={item.id}>
           <span aria-hidden="true"><ActivityIcon category={item.category}/></span>

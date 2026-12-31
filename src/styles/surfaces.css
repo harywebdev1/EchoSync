@@ -1073,3 +1073,107 @@
   color: #15172a;
   background: #e4e8f5;
 }
+
+.app .social .msg-row .bubble {
+  touch-action: pan-y pinch-zoom;
+  transition: translate 0.18s ease-out;
+  -webkit-touch-callout: none;
+}
+.app .social .msg-row .bubble[data-swiping] {
+  transition: none;
+}
+.app .social .msg-row .bubble[data-swiping]::before {
+  content: "↩";
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 8px);
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--text);
+  background: var(--neutral);
+}
+.app .social .msg-row .bubble[data-swiping="ready"]::before {
+  background: var(--studio-blue);
+  color: white;
+}
+.app .social .chat-jump {
+  position: relative;
+  height: 0;
+  flex: none;
+  z-index: 3;
+}
+.app .social .chat-jump button {
+  position: absolute;
+  bottom: 12px;
+  right: 18px;
+  color: white;
+  background: var(--studio-blue);
+  box-shadow: 0 3px 14px #0003;
+}
+.chat-jump b {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  background: white;
+  color: #122053;
+  padding: 2px 6px;
+  border-radius: 99px;
+  font-size: 12px;
+}
+.app .side-activity .chat-sound-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .social .msg-row .bubble {
+    transition: none;
+  }
+}
+
+.app .social .chat-body {
+  row-gap: 12px;
+  overflow-x: clip;
+  scroll-behavior: auto;
+}
+.app .social .msg-row[data-grouped="true"] {
+  margin-top: -7px;
+}
+.app .social .msg-row[data-grouped="true"] .msg-author {
+  display: none;
+}
+.app .social .msg-row[data-grouped="true"] .bubble {
+  border-radius: 15px;
+}
+.app .social .msg-row[data-grouped="true"] .bubble:after {
+  display: none;
+}
+.app .social .msg-row:has(+ [data-grouped="true"]) .lounge-avatar-btn {
+  visibility: hidden;
+}
+.app .social .msg-row .bubble .bubble-meta {
+  font-variant-numeric: tabular-nums;
+  align-items: center;
+}
+.app .social .msg-row .bubble .bubble-meta svg {
+  width: 15px;
+  height: 15px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app .social .msg-row:last-of-type .msg-main,
+  .app .social .chat-jump button {
+    animation: message-pop 0.15s ease-out;
+  }
+}
+@keyframes message-pop {
+  from {
+    opacity: 0.3;
+    transform: translateY(4px);
+  }
+}

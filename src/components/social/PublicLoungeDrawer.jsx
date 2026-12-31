@@ -1,3 +1,4 @@
+import { followsAuthor, useChatFlow } from './useChatFlow.jsx'
 import { useDrawerSwipe } from '../player/usePlayerSwipe'
 import { MessageContextMenu } from './MessageContextMenu.jsx'
 import { SongDrop } from './SongDrop.jsx'
@@ -77,11 +78,7 @@ export function PublicLoungeDrawer({
       .slice(0, 6)
     : []
 
-  useEffect(() => {
-    if (!open) return
-    const node = chatRef.current
-    if (node) node.scrollTo({ top: node.scrollHeight })
-  }, [open, messages.length, typingMember?.id])
+  const flow = useChatFlow(chatRef, open && 'lounge', messages, currentUser?.id, typingMember?.id, inputRef)
 
   useEffect(() => {
     if (!open) return
@@ -314,7 +311,7 @@ export function PublicLoungeDrawer({
         </button>
       </div>
 
-      <div className="chat-body lounge-body" ref={chatRef}>
+      <div className="chat-body lounge-body" ref={chatRef} onScroll={flow.scroll}>
         <div className="chat-day"><span>Messages clear after 24h</span></div>
         {!messages.length && (
           <div className="lounge-empty">
@@ -323,7 +320,7 @@ export function PublicLoungeDrawer({
             <p>Say hello, share a voice note, or invite someone you met here into a private room.</p>
           </div>
         )}
-        {messages.map((message) => {
+        {messages.map((message,index) => {
           const author = members[message.author] || {
             id: message.author,
             name: message.userName || 'Listener',
@@ -332,7 +329,7 @@ export function PublicLoungeDrawer({
           const mine = message.author === currentUser?.id
           return (
             <div
-              className={`msg-row lounge-msg ${mine ? 'mine' : ''} ${highlightId === message.id ? 'highlight' : ''}`}
+              data-grouped={followsAuthor(messages,index)} className={`msg-row lounge-msg ${mine ? 'mine' : ''} ${highlightId === message.id ? 'highlight' : ''}`}
               key={message.id}
               data-lounge-id={message.id}
               data-testid="lounge-message"
@@ -343,7 +340,7 @@ export function PublicLoungeDrawer({
                 </button>
               )}
               <div className="msg-main">
-<div className={`bubble lounge-bubble ${message.type === 'voice' ? 'voice' : ''}`}>
+<div {...flow.bubble(()=>onReply(message, author))} className={`bubble lounge-bubble ${message.type === 'voice' ? 'voice' : ''}`}>
                 {!mine && (
                   <div className="msg-author">
                     <button className="lounge-author-btn" onClick={() => social.openProfile(author.id)}>@{author.handle}</button>
@@ -367,7 +364,7 @@ export function PublicLoungeDrawer({
                   )}
                   <span className="bubble-meta">{message.time}</span>
                   <button className="message-chevron" aria-label="Lounge message options" aria-haspopup="menu" aria-expanded={menuFor?.id === message.id} onClick={event=>setMenuFor(menuFor?.id===message.id?null:{id:message.id,anchor:event.currentTarget})}><ChevronDown size={17} aria-hidden="true"/></button>
-                  {menuFor?.id === message.id && <MessageContextMenu anchor={menuFor.anchor} onClose={()=>setMenuFor(null)} onReply={()=>onReply(message, author)} onProfile={()=>social.openProfile(author.id)} onPlay={message.track ? ()=>social.play(message.track) : undefined} onDelete={mine ? ()=>onDelete(message.id) : undefined} onReact={emoji=>onReact(message.id,emoji)} />}
+                  {menuFor?.id === message.id && <MessageContextMenu text={message.text} anchor={menuFor.anchor} onClose={()=>setMenuFor(null)} onReply={()=>{onReply(message, author);requestAnimationFrame(()=>inputRef.current?.focus({preventScroll:true}))}} onProfile={()=>social.openProfile(author.id)} onPlay={message.track ? ()=>social.play(message.track) : undefined} onDelete={mine ? ()=>onDelete(message.id) : undefined} onReact={emoji=>onReact(message.id,emoji)} />}
                 </div>
                 {message.reactions?.length > 0 && (
                   <div className="msg-reactions">
@@ -400,6 +397,7 @@ export function PublicLoungeDrawer({
         )}
       </div>
 
+          {flow.jump}
       {currentUser ? (
         <div className="chat-composer lounge-composer">
           {!recording && recordHint && (

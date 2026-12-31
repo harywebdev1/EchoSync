@@ -659,10 +659,7 @@ export function useRoomSync({
         const isFreshMessage = !receivedChatIdsRef.current.has(receipt)
         if (isFreshMessage) {
           rememberBoundedId(receivedChatIdsRef.current, receipt)
-          const isVisible = Boolean(activeRoomRef.current)
-            && chatOpenRef.current
-            && !document.hidden && activeRoomRef.current === data.roomId
-          if (!isVisible && data.message.author !== currentUserRef.current?.id) rememberRoomUnread(data.roomId, data.message)
+          rememberRoomUnread(data.roomId, data.message)
         }
         setMessages((previous) => {
           const list = previous[data.roomId] || []

@@ -50,6 +50,16 @@ let passed = 0, failed = 0, caseIndex = 0
     await page.locator('.room-head').waitFor()
   }
   try {
+  async function monitorPings(page) {
+    await page.addInitScript(()=>{
+      window.__pings=0
+      const start=OscillatorNode.prototype.start
+      OscillatorNode.prototype.start=function(...args) {
+        window.__pings++
+        return start.apply(this,args)
+      }
+    })
+  }
   async function checkBubbleMenu(page,copy) {
     const bubble=copy.locator('xpath=ancestor-or-self::*[contains(concat(" ",normalize-space(@class)," ")," msg-row ")][1]')
     const trigger=bubble.locator('.message-chevron')
@@ -67,7 +77,53 @@ let passed = 0, failed = 0, caseIndex = 0
     }
     await page.keyboard.press('Escape')
     await menu.waitFor({state:'detached'})
+    if(page.viewportSize().width<600){
+      const cdp=await page.context().newCDPSession(page)
+      const b=await bubble.locator('.message-copy').first().boundingBox()
+      const touch=(type,dx)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x:b.x+10+dx,y:b.y+10}]})
+      await touch('touchStart',0)
+      await touch('touchMove',68)
+      await touch('touchEnd',68)
+      await page.getByLabel('Cancel reply',{exact:true}).filter({visible:true}).first().click({timeout:3000})
+      await cdp.detach()
+    }
   }
+  await check('Phase 21 scroll and mute',{roomPeer:true},async page=>{
+    await monitorPings(page)
+    await page.setViewportSize({width:390,height:800})
+    await open(page)
+    await page.getByRole('button',{name:'Notifications',exact:true}).filter({visible:true}).click()
+    await page.getByRole('button',{name:'Room & mention sounds'}).click()
+    await page.getByRole('button',{name:'Close notifications'}).click()
+    await page.getByTestId('lounge-mobile-btn').click()
+    const panel=page.getByTestId('lounge-drawer')
+    const body=panel.locator('.chat-body')
+    await body.waitFor()
+    const send=n=>page.evaluate(n=>{
+      const peer=new BroadcastChannel('echosync-room-sync')
+      for(let i=0;i<n;i++)peer.postMessage({type:'lounge-message',sender:'test-peer',message:{id:'batch-'+n+'-'+i,author:'peer',authorHandle:'peer',text:'New note '+n+'-'+i+' @integrity',createdAt:Date.now()+i,time:'12:00',reactions:[]}})
+      setTimeout(()=>peer.close(),100)
+    },n)
+    await send(25)
+    await panel.locator('[data-lounge-id="batch-25-24"]').waitFor({timeout:3500})
+    await body.evaluate(el=>{el.scrollTop=0})
+    const jump=panel.getByLabel('Jump to latest message')
+    await jump.waitFor({timeout:3000})
+    await send(1)
+    await jump.getByText('1',{exact:true}).waitFor({timeout:3000})
+    assert.equal(await body.evaluate(el=>el.scrollTop),0)
+    await jump.click({timeout:3000})
+    await jump.waitFor({state:'hidden',timeout:2500})
+    assert.ok(await body.evaluate(el=>el.scrollHeight-el.scrollTop-el.clientHeight<3))
+    assert.equal(await page.evaluate(()=>window.__pings),0)
+    const last=panel.locator('[data-lounge-id="batch-1-0"] .message-copy')
+    const b=await last.boundingBox()
+    const cdp=await page.context().newCDPSession(page)
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+8,y:b.y+8}]})
+    await page.getByRole('menuitem',{name:'Copy',exact:true}).waitFor({timeout:1800})
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+    await page.keyboard.press('Escape')
+  })
   for(const width of [390,1440]) await check('Phase 20 activity '+width,{},async page=>{
     await page.setViewportSize({width,height:800})
     await open(page)
@@ -131,6 +187,7 @@ let passed = 0, failed = 0, caseIndex = 0
   })
   for(const width of [360,1440]) await check('Realtime room activity '+width,{roomPeer:true},async page=>{
     await page.setViewportSize({width,height:780})
+    await monitorPings(page)
     await open(page)
     await open.room(page)
     await page.evaluate(()=>{document.documentElement.dataset.theme='light'})
@@ -150,6 +207,7 @@ let passed = 0, failed = 0, caseIndex = 0
     await dialog.getByRole('button',{name:'Open Chat',exact:true}).click()
     const copy=panel.locator('.message-copy').filter({hasText:'Hello @integrity'})
     await copy.waitFor()
+    assert.equal(await page.evaluate(()=>window.__pings),1)
     await checkBubbleMenu(page,copy)
     assert.equal(await copy.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true)
     await panel.locator('.social-tab').filter({hasText:'Lyrics'}).click()
@@ -167,9 +225,11 @@ let passed = 0, failed = 0, caseIndex = 0
     assert.equal(await page.getByRole('button',{name:'Room chat',exact:true}).locator('.mobile-tab-badge').count(),0)
   })
   for(const width of [320,390,1440]) await check('Realtime mentions '+width,{roomPeer:true},async page=>{
+    await monitorPings(page)
     await page.setViewportSize({width,height:width===320?568:810})
     await page.addInitScript(()=>localStorage.setItem('echosync.theme','light'))
     await open(page)
+    await page.keyboard.press('Tab')
     await page.evaluate(()=>{
       const peer=new BroadcastChannel('echosync-room-sync')
       for(const [id,text] of [['other','@integrity2'],['tag','Hello @Integrity. '+ 'x'.repeat(130)],['tag','Hello @Integrity.']]) {
@@ -187,6 +247,7 @@ let passed = 0, failed = 0, caseIndex = 0
     await dialog.getByRole('button',{name:'Open',exact:true}).click()
     const msg=page.getByTestId('lounge-message').filter({hasText:'Hello @Integrity'})
     await msg.waitFor()
+    assert.equal(await page.evaluate(()=>window.__pings),1)
     await checkBubbleMenu(page,msg)
     await page.waitForTimeout(400)
     assert.equal(await msg.locator('.bubble').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(238, 240, 248)')

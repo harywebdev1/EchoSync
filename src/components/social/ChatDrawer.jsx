@@ -1,3 +1,4 @@
+import { followsAuthor, useChatFlow } from './useChatFlow.jsx'
 import { useDrawerSwipe } from '../player/usePlayerSwipe'
 import { MessageContextMenu } from './MessageContextMenu.jsx'
 import { SongDrop } from './SongDrop.jsx'
@@ -126,12 +127,8 @@ export function ChatDrawer({
       .slice(0, 6)
     : []
 
-  useEffect(() => {
-    if (activeTab !== 'chat') return
-    const node = chatRef.current
-    if (!node) return
-    node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' })
-  }, [messages.length, typingMemberId, activeTab, room.id])
+  const seen=Math.max(0,...Object.entries(social.readReceipts?.[room.id] || {}).filter(([id])=>id!==currentUser?.id).map(([,at])=>at));
+  const flow = useChatFlow(chatRef, open && activeTab === 'chat' && room.id, messages, currentUser?.id, typingMemberId, inputRef)
 
   useEffect(() => {
     setEmojiOpen(false)
@@ -423,9 +420,9 @@ export function ChatDrawer({
 
       {activeTab === 'chat' ? (
         <>
-          <div className="chat-body" ref={chatRef}>
+          <div className="chat-body" ref={chatRef} onScroll={flow.scroll}>
             <div className="chat-day"><span>Today · {room.name}</span></div>
-            {messages.map((message) => {
+            {messages.map((message,index) => {
               if (message.system) {
                 return (
                   <div className="msg-system" key={message.id}>
@@ -439,13 +436,13 @@ export function ChatDrawer({
               const canDelete = mine || canModerate
               return (
                 <div
-                  className={`msg-row ${mine ? 'mine' : ''} ${highlightId === message.id ? 'highlight' : ''}`}
+                  data-grouped={followsAuthor(messages,index)} className={`msg-row ${mine ? 'mine' : ''} ${highlightId === message.id ? 'highlight' : ''}`}
                   key={message.id}
                   data-msg-id={message.id}
                 >
                   {!mine && <button className="lounge-avatar-btn" onClick={()=>social.openProfile(author.id)} aria-label={`Open ${author.name}'s profile`}><Avatar member={author} size="sm" /></button>}
                   <div className="msg-main">
-    <div className={`bubble ${message.type === 'voice' ? 'voice' : ''}`}>
+    <div {...flow.bubble(()=>onReply(message))} className={`bubble ${message.type === 'voice' ? 'voice' : ''}`}>
                 {!mine && (
                       <div className="msg-author">
                         <button className="lounge-author-btn" onClick={()=>social.openProfile(author.id)}>@{author.handle}</button>
@@ -470,10 +467,10 @@ export function ChatDrawer({
                       )}
                       <span className="bubble-meta">
                         {message.time}
-                        {mine && (()=>{ const seen=Math.max(0,...Object.entries(social.readReceipts?.[room.id] || {}).filter(([id])=>id!==currentUser?.id).map(([,at])=>at)); const read=Number(message.createdAt)>0 && Number(message.createdAt)<=seen;const delivered=peerOnline||read||deliveredIds.current.has(message.id);return <span aria-label={read?'Seen':delivered?'Delivered':'Sent'} style={{color:read?'#38bdf8':'#94a3b8'}}>{delivered ? <CheckCheck style={{color:'inherit'}}/> : <Check style={{color:'inherit'}}/>}</span> })()}
+                        {mine && (()=>{  const read=Number(message.createdAt)>0 && Number(message.createdAt)<=seen;const delivered=peerOnline||read||deliveredIds.current.has(message.id);return <span aria-label={read?'Seen':delivered?'Delivered':'Sent'} style={{color:read?'#38bdf8':'#94a3b8'}}>{delivered ? <CheckCheck style={{color:'inherit'}}/> : <Check style={{color:'inherit'}}/>}</span> })()}
                       </span>
                           <button className="message-chevron" aria-label="Message options" aria-haspopup="menu" aria-expanded={menuFor?.id === message.id} onClick={event=>setMenuFor(menuFor?.id===message.id?null:{id:message.id,anchor:event.currentTarget})}><ChevronDown size={17} aria-hidden="true"/></button>
-                      {menuFor?.id === message.id && <MessageContextMenu anchor={menuFor.anchor} onClose={()=>setMenuFor(null)} onReply={()=>onReply(message)} onProfile={()=>social.openProfile(author.id)} onPlay={message.track ? ()=>social.play(message.track) : undefined} onDelete={canDelete ? ()=>onDeleteMessage(message.id) : undefined} onReact={emoji=>onReact(message.id,emoji)} />}
+                      {menuFor?.id === message.id && <MessageContextMenu text={message.text} anchor={menuFor.anchor} onClose={()=>setMenuFor(null)} onReply={()=>{onReply(message);requestAnimationFrame(()=>inputRef.current?.focus({preventScroll:true}))}} onProfile={()=>social.openProfile(author.id)} onPlay={message.track ? ()=>social.play(message.track) : undefined} onDelete={canDelete ? ()=>onDeleteMessage(message.id) : undefined} onReact={emoji=>onReact(message.id,emoji)} />}
                     </div>
                     {message.reactions?.length > 0 && (
                       <div className="msg-reactions">
@@ -503,6 +500,7 @@ export function ChatDrawer({
             )}
           </div>
 
+          {flow.jump}
           <div className="chat-composer">
             {!recording && recordHint && (
               <div className="recording-error" role="alert">

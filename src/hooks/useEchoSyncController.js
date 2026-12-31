@@ -1,3 +1,4 @@
+import { listenForChatAudio, pingChat } from '../lib/chatSound.js'
 import { readQueueSession, saveQueueSession } from '../platform/web/queueSession.js'
 import { createRemoteVoice } from '../services/remoteVoice.js'
 import { useDynamicTasteCatalog } from './useDynamicTasteCatalog.js'
@@ -339,6 +340,7 @@ export function useEchoSyncController() {
   const lastRoutePathRef = useRef(
     typeof window === 'undefined' ? '/' : `${window.location.pathname}${window.location.search}`,
   )
+  useEffect(listenForChatAudio, [])
   const { notifications, notify, markNotificationsRead, clearNotifications } = useNotifications(setToast)
   const roleRequestRef = useRef(resolveRoleRequest); roleRequestRef.current = resolveRoleRequest
   useEffect(()=>{clearNotifications()},[currentUserId,clearNotifications])
@@ -1876,12 +1878,10 @@ export function useEchoSyncController() {
     const sender = message.userName || member?.name || member?.handle || 'Someone'
     const rawText = message.type === 'voice' ? '🎙️ Voice note' : String(message.text || 'New message')
     const text = rawText.replace(/\s+/g, ' ').trim().slice(0, 74)
-    // The unread badge and the interactive toast belong to a closed chat only;
-    // a message that lands while the drawer is open must stay silent.
-    const readingRoom = roomId === activeRoomRef.current && chatOpenRef.current && !document.hidden
-    if (readingRoom) return
     const source = roomsRef.current.find(room=>room.id===roomId)
     if (roomId !== activeRoomRef.current && !source?.members?.includes(currentUserRef.current?.id)) return
+    pingChat()
+    if (roomId === activeRoomRef.current && chatOpenRef.current && !document.hidden) return
     showToast({title:'@' + (message.authorHandle || member?.handle || sender) + (source?.name?' · '+source.name:''), subtitle:text, category:'chat', action:{label:'Open Chat',onClick:()=>{
       setQueueOpen(false)
       if (activeRoomRef.current===roomId) openRoomChat()
@@ -1909,7 +1909,6 @@ export function useEchoSyncController() {
 
   function rememberLoungeUnread(message) {
     if (!message || message.author === currentUserRef.current?.id) return
-    if (loungeOpenRef.current && document.visibilityState === 'visible') return
     const sender = message.authorHandle || 'listener'
     const rawText = message.type === 'voice' ? '🎙️ Voice note' : String(message.text || 'New message')
     const text = rawText.replace(/\s+/g, ' ').trim().slice(0, 74)
@@ -1918,7 +1917,10 @@ export function useEchoSyncController() {
     const reply = viewer && message.replyTo?.id && loungeMessagesRef.current.some(
       original => original.id === message.replyTo.id && original.author === viewer && isFreshLoungeMessage(original)
     )
-    if (reply || (handle && rawText.match(/(?<![\w@.-])@[\w-]+(?:\.[\w-]+)*/g)?.some(tag=>tag.slice(1).toLowerCase()===handle))) {
+    const mentioned = handle && rawText.match(/(?<![\w@.-])@[\w-]+(?:\.[\w-]+)*/g)?.some(tag=>tag.slice(1).toLowerCase()===handle)
+    if (mentioned && !loungeMessagesRef.current.some(item=>item.id===message.id)) pingChat()
+    if (loungeOpenRef.current && document.visibilityState === 'visible') return
+    if (reply || mentioned) {
       showToast({title:reply?'Reply in Public Lounge':'Mention in Public Lounge',subtitle:text,category:'chat',action:{label:'Open',onClick:()=>{setQueueOpen(false);openLounge()}}})
     }
     setLoungeUnreadCount((previous) => {

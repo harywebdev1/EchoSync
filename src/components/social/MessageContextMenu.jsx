@@ -1,7 +1,8 @@
-import { Reply, UserRound, Music2, Trash2 } from 'lucide-react'
+import { Copy, Reply, UserRound, Music2, Trash2 } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-export function MessageContextMenu({ anchor, onClose, onReply, onProfile, onPlay, onDelete, onReact }) {
+export function MessageContextMenu({ text, anchor, onClose, onReply, onProfile, onPlay, onDelete, onReact }) {
+  const [copyError,setCopyError]=useState(false)
   const ref = useRef(null)
   const closeRef = useRef(onClose)
   closeRef.current = onClose
@@ -87,6 +88,10 @@ export function MessageContextMenu({ anchor, onClose, onReply, onProfile, onPlay
       <button role="menuitem" onClick={run(onReply)}>
         <Reply size={17} /> Reply
       </button>
+      {text && <button role="menuitem" onClick={async()=>{
+        try { await navigator.clipboard.writeText(text); onClose() }
+        catch { setCopyError(true) }
+      }}><Copy size={17}/>{copyError ? 'Copy unavailable' : 'Copy'}</button>}
       <button role="menuitem" onClick={run(onProfile)}>
         <UserRound size={17} /> View channel
       </button>
