@@ -111,6 +111,45 @@ let passed = 0, failed = 0, caseIndex = 0
     await mic.waitFor({timeout:2500})
     assert.equal(await panel.locator('.voice-note-bubble').count(),0)
   })
+  for(const width of [390,1440]) await check('Phase 24 room invites and resync '+width,{roomPeer:true},async page=>{
+    await page.setViewportSize({width,height:800})
+    await page.addInitScript(()=>{
+      Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw Error('Denied')}}})
+      const send=BroadcastChannel.prototype.postMessage
+      window.syncRequests=[]
+      BroadcastChannel.prototype.postMessage=function(data){
+        if(data.type==='join-sync-request')window.syncRequests.push(data.roomId)
+        return send.call(this,data)
+      }
+    })
+    await open(page)
+    await open.room(page)
+    page.setDefaultTimeout(4500)
+    await page.locator('.room-head').getByRole('button',{name:'Invite',exact:true}).click()
+    await page.locator('.invite-link-btn').click()
+    const field=page.locator('.manual-invite input')
+    const code=await page.locator('.invite-code strong').innerText()
+    if(await field.inputValue()!==new URL('/room/'+encodeURIComponent(code),page.url()).href)throw Error('Invite route')
+    await page.locator('.invite-code').click()
+    if(await field.inputValue()!==code || await page.locator('.invite-code-row .copied').count())throw Error('False copy receipt')
+    const rect=await field.boundingBox()
+    if(rect.x<0 || rect.x+rect.width>width)throw Error('Invite overflow')
+    await page.getByLabel('Close members').click()
+    await page.evaluate(()=>{
+      const peer=new BroadcastChannel('echosync-room-sync')
+      for(const [id,userId,requested] of [['a','peer','admin'],['b','missing','dj'],['c','peer','dj'],['d','peer','dj']]){
+        peer.postMessage({type:'ROLE_REQUEST',roomId:'integrity-room',sender:'test-peer',request:{id,userId,requested,at:Date.now()}})
+      }
+      peer.close()
+    })
+    await page.locator('.room-head').getByRole('button',{name:'Invite',exact:true}).click()
+    await page.locator('.request-approve').click()
+    await page.locator('.request-approve').waitFor({state:'detached'})
+    await page.getByLabel('Close members').click()
+    const before=await page.evaluate(()=>window.syncRequests.length)
+    await page.getByRole('button',{name:'Resync',exact:true}).first().click()
+    await page.waitForFunction(n=>window.syncRequests.length>n,before,{timeout:3000})
+  })
   for(const width of [390,1440]) await check('Phase 22 message tools '+width,{roomPeer:true},async page=>{
     await page.setViewportSize({width,height:800})
     await open(page)

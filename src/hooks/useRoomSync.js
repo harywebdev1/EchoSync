@@ -620,10 +620,15 @@ export function useRoomSync({
       }
 
       if (['role-request','ROLE_REQUEST'].includes(data.type) && data.request && data.roomId) {
+        const sourceRoom = roomsRef.current.find(room => room.id === data.roomId)
+        const { id, userId, requested } = data.request
+        if (!id || requested !== 'dj' || !sourceRoom?.members.includes(userId) ||
+            (sourceRoom.roles?.[userId] || 'listener') !== 'listener' ||
+            sourceRoom.requests?.some(item => item.id === id || item.userId === userId)) return
         notifyRoleRequest?.(data.roomId, data.request)
         setRooms((previous) => previous.map((room) => {
           if (room.id !== data.roomId) return room
-          if ((room.requests || []).some((request) => request.id === data.request.id)) return room
+          if ((room.requests || []).some((request) => request.id === id || request.userId === userId)) return room
           return { ...room, requests: [...(room.requests || []), data.request] }
         }))
         return
@@ -770,6 +775,7 @@ export function useRoomSync({
   }, [])
   return {
     broadcastRoom,
+    requestRoomSync,
     scheduleRoomSync,
     setRoomClock,
     roomClockTime,

@@ -62,7 +62,6 @@ export function usePlaybackEngine({
     setCrossfadeGain,
     setStreamRecovering,
     setRecoverySignal,
-    joinPill,
     guestPreview,
     setGuestPreview,
     setPreviewCard,
@@ -1544,14 +1543,14 @@ export function usePlaybackEngine({
 
   function acceptJoin() {
     const stored = loadRoomStateSnapshot()
-    let target = joinPill?.time || 0
-    if (roomClockRef.current?.roomId === activeRoomId) target = roomClockTime()
-    else if (stored?.roomId === activeRoomId && stored.ts) {
-      target = (stored.time || 0) + (stored.isPlaying ? Math.max(0, Date.now() - stored.ts) / 1000 : 0)
-    }
+    if (!activeRoomId || activeRoomRef.current !== activeRoomId) return
+    const live = roomClockRef.current?.roomId === activeRoomId
+    if (!live && (stored?.roomId !== activeRoomId || !stored.ts)) return
+    const target = live ? roomClockTime() :
+      (stored.time || 0) + (stored.isPlaying ? Math.max(0, Date.now() - stored.ts) / 1000 : 0)
     pendingSeekRef.current = target
     setSeekSignal((value) => value + 1)
-    const playing = Boolean(roomClockRef.current?.isPlaying ?? stored?.isPlaying)
+    const playing = Boolean(live ? roomClockRef.current.isPlaying : stored.isPlaying)
     setIsPlaying(playing)
     if (!playing) audioRef.current?.pause()
     setJoinPill(null)

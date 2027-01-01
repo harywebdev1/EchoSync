@@ -1708,7 +1708,7 @@ export function useEchoSyncController() {
     joinRoom(room)
   }
 
-  function requestRole(requested) {
+  function requestRole() {
     if (!activeRoom || role !== 'listener') return
     const existing = (activeRoom.requests || []).find((request) => request.userId === currentUserId)
     if (existing) {
@@ -1718,7 +1718,7 @@ export function useEchoSyncController() {
     const request = {
       id: uid('req'),
       userId: currentUserId,
-      requested: requested === 'admin' ? 'admin' : 'dj',
+      requested: 'dj',
       at: Date.now(),
     }
     const nextRoom = { ...activeRoom, requests: [...(activeRoom.requests || []), request] }
@@ -1735,7 +1735,14 @@ export function useEchoSyncController() {
     const request = (activeRoom.requests || []).find((item) => item.id === requestId)
     if (!request) return
     const roles = { ...(activeRoom.roles || {}) }
-    if (approve) roles[request.userId] = request.requested
+    if (approve) {
+      if (request.requested !== 'dj' || !activeRoom.members.includes(request.userId) ||
+          (roles[request.userId] || 'listener') !== 'listener') {
+        showToast('This request is no longer valid.')
+        return
+      }
+      roles[request.userId] = 'dj'
+    }
     const nextRoom = {
       ...activeRoom,
       roles,
@@ -1758,13 +1765,13 @@ export function useEchoSyncController() {
       lockToast()
       return
     }
-    if (!['admin', 'dj', 'listener'].includes(nextRole)) return
+    if (!activeRoom.members.includes(userId) || !['admin', 'dj', 'listener'].includes(nextRole)) return
     const roles = { ...(activeRoom.roles || {}), [userId]: nextRole }
-    if (!Object.values(roles).includes('admin')) {
+    if (!activeRoom.members.some(id => roles[id] === 'admin')) {
       showToast('A room needs at least one Admin.', 'lock')
       return
     }
-    const nextRoom = { ...activeRoom, roles }
+    const nextRoom = { ...activeRoom, roles, requests: (activeRoom.requests || []).filter(r => r.userId !== userId) }
     setRooms((previous) => previous.map((room) => (room.id === nextRoom.id ? nextRoom : room)))
     broadcastRoom(nextRoom)
     pushSystemMessage(nextRoom.id, `${accounts[userId]?.name || 'A member'} is now ${ROLE_COPY[nextRole]?.label || 'Listener'}`)
@@ -2543,7 +2550,7 @@ export function useEchoSyncController() {
     handleAudioBuffering,
     handleAudioReady,
     handleAudioError,
-    acceptJoin,
+    acceptJoin: seekToRoomClock,
     removeRoomQueueTrack,
     clearRoomQueue,
     importPlaylistToRoom,
@@ -2775,6 +2782,7 @@ export function useEchoSyncController() {
   const socialRef = useRef(social); socialRef.current = social
   const {
     broadcastRoom,
+    requestRoomSync,
     scheduleRoomSync,
     setRoomClock,
     roomClockTime,
@@ -3400,7 +3408,10 @@ export function useEchoSyncController() {
     requestLeaveRoom,
     confirmLeaveRoom, keepRoomInBackground,
     inRoom,
-    acceptJoin,
+    acceptJoin() {
+      seekToRoomClock()
+      requestRoomSync(activeRoomId, { reconnect: true })
+    },
     chatOpen,
     activeRoomUnread,
     setChatOpen,

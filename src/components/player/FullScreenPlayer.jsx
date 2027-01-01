@@ -1,3 +1,4 @@
+import { RoomVote } from '../social/RoomSocialControls.jsx'
 import { recommendationVideoId } from '../../core/musicEligibility.js'
 import { useQueueDrag } from './useQueueDrag'
 import {usePlayerSwipe} from './usePlayerSwipe'
@@ -388,7 +389,7 @@ export function FullScreenPlayer({
             {[{item:queue[currentIndex],index:currentIndex},...upcoming].map(({item,index},position)=>{
               if (!item) return null
               const current=index===currentIndex
-              return <UniversalTrackRow key={index+'-'+item.id} data-queue-index={sortable && !current ? index : undefined} className="fp-queue-row" aria-current={current?'true':undefined} track={item} onOpenArtist={onOpenArtist} onPlay={()=>onPlayIndex(index)} actions={current?<span>{isPlaying?'Now playing':'Paused'}</span>:!inRoom && <>{index>currentIndex+1 && <button aria-label="Play next" title="Play next" onClick={()=>{onMove(index,currentIndex+1-index);setQueueQuery('');setFilter('All')}}><ListStart size={16}/></button>}<button aria-label="Move up" disabled={position===1} onClick={()=>onMove(index,upcoming[position-2].index-index,true)}><ArrowUp size={15}/></button><button aria-label="Move down" disabled={position===upcoming.length} onClick={()=>onMove(index,upcoming[position].index-index,true)}><ArrowDown size={15}/></button><button aria-label="Remove" onClick={()=>onRemove(index)}><RemoveIcon size={15}/></button></>}/>
+              return <UniversalTrackRow key={index+'-'+item.id} data-queue-index={sortable && !current ? index : undefined} className="fp-queue-row" aria-current={current?'true':undefined} track={item} onOpenArtist={onOpenArtist} onPlay={()=>onPlayIndex(index)} actions={current?<span>{isPlaying?'Now playing':'Paused'}</span>:inRoom ? <RoomVote room={room} trackId={item.id} title={item.title}/> : <>{index>currentIndex+1 && <button aria-label="Play next" title="Play next" onClick={()=>{onMove(index,currentIndex+1-index);setQueueQuery('');setFilter('All')}}><ListStart size={16}/></button>}<button aria-label="Move up" disabled={position===1} onClick={()=>onMove(index,upcoming[position-2].index-index,true)}><ArrowUp size={15}/></button><button aria-label="Move down" disabled={position===upcoming.length} onClick={()=>onMove(index,upcoming[position].index-index,true)}><ArrowDown size={15}/></button><button aria-label="Remove" onClick={()=>onRemove(index)}><RemoveIcon size={15}/></button></>}/>
             })}
             {!upcoming.length && <p>{filter==='All'&&!queueNeedle?'Nothing up next.':'No upcoming tracks match this filter.'}</p>}
           </div>}

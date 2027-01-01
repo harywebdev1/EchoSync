@@ -111,7 +111,7 @@ export function RoomView({
             </button>
           )}
           <button className="text-btn" onClick={onOpenMembers}>
-            <UsersRound size={12} /> {room.members.length} {room.members.length === 1 ? 'member' : 'members'} · Manage roles
+            <UsersRound size={12} /> {room.members.length} {room.members.length === 1 ? 'member' : 'members'}{role === 'admin' ? ' · Manage roles' : ' · View members'}
           </button>
           {role === 'admin' && (
             <button className="text-btn" onClick={onOpenSettings}>
@@ -248,7 +248,7 @@ export function RoomView({
           const itemReady = item?.status === 'ready' && Boolean(item?.streamUrl || item?.youtubeVideoId)
           const itemFailed = item?.status === 'error'
           const itemPending = !itemReady && !itemFailed
-          return <UniversalTrackRow key={item.id+'-'+index} className={'queue-row '+(active?'active':'')} track={item} onPlay={()=>onPlayIndex(index)} onLike={onLike} liked={liked.includes(item.id)} onOpenArtist={onOpenArtist} detail={<span className="queue-dur">{itemReady?formatTime(item.duration):itemFailed?'Unavailable':itemPending?'Loading…':''}</span>} actions={<>{index>currentIndex&&<RoomVote room={room} trackId={item.id}/>}<button className="queue-more queue-add" onClick={()=>onAddToPlaylist(item)} aria-label="Add to playlist"><ListPlus/></button>{canControlRoom&&<button className="queue-more queue-remove" onClick={()=>onRemoveQueueTrack?.(index)} aria-label={'Remove '+item.title+' from room queue'}><Trash2/></button>}</>}/>
+          return <UniversalTrackRow key={item.id+'-'+index} className={'queue-row '+(active?'active':'')} track={item} onPlay={()=>onPlayIndex(index)} onLike={onLike} liked={liked.includes(item.id)} onOpenArtist={onOpenArtist} detail={<span className="queue-dur">{itemReady?formatTime(item.duration):itemFailed?'Unavailable':itemPending?'Loading…':''}</span>} actions={<>{index>currentIndex&&<RoomVote room={room} trackId={item.id} title={item.title}/>}<button className="queue-more queue-add" onClick={()=>onAddToPlaylist(item)} aria-label="Add to playlist"><ListPlus/></button>{canControlRoom&&<button className="queue-more queue-remove" onClick={()=>onRemoveQueueTrack?.(index)} aria-label={'Remove '+item.title+' from room queue'}><Trash2/></button>}</>}/>
         })}
       </section>
 

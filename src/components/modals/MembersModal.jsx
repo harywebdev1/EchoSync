@@ -1,6 +1,6 @@
 import { MemberDrift } from '../social/RoomSocialControls.jsx'
 import { useSocial } from '../social/SocialContext.jsx'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ModalShell } from './ModalShell.jsx'
 import { X, Check, Copy, Link2, UserRoundPlus, Send, ShieldCheck, Disc3, Headphones, UserMinus, Shield } from 'lucide-react'
 import { Avatar } from '../Avatar'
@@ -23,30 +23,37 @@ export function MembersModal({
 }) {
   const social=useSocial()
   const [query, setQuery] = useState('')
-  const [copied, setCopied] = useState(false)
-  const [linkCopied, setLinkCopied] = useState(false)
-  const code = room.code || 'ES-0000'
+  const [receipt, setReceipt] = useState('')
+  const [manual, setManual] = useState('')
+  const code = room.code
+  const link = window.location.origin + '/room/' + encodeURIComponent(code)
+  const copied = receipt === 'code'
+  const linkCopied = receipt === 'link'
+  useEffect(() => {
+    if (!receipt) return
+    const timer = setTimeout(() => setReceipt(''), 1600)
+    return () => clearTimeout(timer)
+  }, [receipt])
 
-  const copyCode = async () => {
+  async function copy(value) {
+    setManual('')
+    setReceipt('')
     try {
-      await navigator.clipboard.writeText(code)
+      await navigator.clipboard.writeText(value)
     } catch {
-      /* clipboard can be unavailable */
+      setManual(value)
+      return
     }
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1600)
+    setReceipt(value === link ? 'link' : 'code')
+    if (value === link) onCopyLink?.(link)
   }
 
-  const copyLink = async () => {
-    const link = `${window.location.origin}/?room=${encodeURIComponent(code)}`
+  async function share() {
     try {
-      await navigator.clipboard.writeText(link)
-      setLinkCopied(true)
-      setTimeout(() => setLinkCopied(false), 1600)
-    } catch {
-      /* clipboard can be unavailable */
+      await navigator.share({ title: room.name, url: link })
+    } catch (error) {
+      if (error.name !== 'AbortError') setManual(link)
     }
-    onCopyLink?.(link)
   }
 
   const matches = canModerate && query.trim()
@@ -74,8 +81,9 @@ export function MembersModal({
         <button className="icon-btn" onClick={onClose} aria-label="Close members"><X /></button>
       </div>
       <div className="modal-body">
+        {code && <>
         <div className="invite-code-row">
-          <button className={`invite-code ${copied ? 'copied' : ''}`} onClick={copyCode}>
+          <button className={`invite-code ${copied ? 'copied' : ''}`} onClick={()=>copy(code)}>
             <span>
               <small>ROOM CODE</small>
               <strong>{code}</strong>
@@ -83,12 +91,18 @@ export function MembersModal({
             {copied ? <Check size={14} /> : <Copy size={14} />}
             <em>{copied ? 'Copied' : 'Click to copy'}</em>
           </button>
-          <button className={`invite-link-btn ${linkCopied ? 'copied' : ''}`} onClick={copyLink}>
+          <button className={`invite-link-btn ${linkCopied ? 'copied' : ''}`} onClick={()=>copy(link)}>
             {linkCopied ? <Check size={14} /> : <Link2 size={14} />}
             <span>{linkCopied ? 'Link copied' : 'Copy invite link'}</span>
             <small>Anyone with the link joins as Listener</small>
           </button>
         </div>
+
+        {navigator.share && <button className="text-btn" onClick={share}>Share invite</button>}
+        {manual && <label className="manual-invite">Select and copy manually
+          <input readOnly autoFocus value={manual} onFocus={e=>e.target.select()} onClick={e=>e.target.select()}/>
+        </label>}
+        </>}
 
         {canModerate && (
           <form className="add-member" onSubmit={submit}>
