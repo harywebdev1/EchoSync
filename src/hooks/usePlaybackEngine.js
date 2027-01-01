@@ -144,6 +144,33 @@ export function usePlaybackEngine({
     autoplayTracks,
   },
 }) {
+  const guest = !currentUser && !roomPlaybackActive
+  const previewStopped = useRef(false)
+  const previewStart = total => Number.isFinite(total) && total > 30 ? Math.floor((total - 30) / 2) : 0
+  const previewPosition = (time,total) => guest ? Math.max(0,Math.min(30,time-previewStart(total))) : time
+  function stopPreview() {
+    if (previewStopped.current) return
+    previewStopped.current=true
+    audioRef.current?.pause()
+    youtubeRef.current?.pauseVideo()
+    isPlayingRef.current=false
+    setIsPlaying(false)
+    setBuffering(false)
+    playbackProgressStore.set(30)
+    requireAuth(null,'Preview ended. Sign in to hear the full song.')
+  }
+  function outsidePreview(time,total) {
+    if (!guest) return false
+    if (!Number.isFinite(total) || total <= 0) return true
+    const start=previewStart(total)
+    if (time>=start+30) { stopPreview(); return true }
+    if (time<start-0.25 && isPlayingRef.current) {
+      if (frameActive) youtubeRef.current?.seekTo(start)
+      else if (audioRef.current?.readyState) audioRef.current.currentTime=start
+      return true
+    }
+    return previewStopped.current
+  }
   const listeningRef = useRef({id:null,seconds:0,lastTime:0,awarded:false,completed:false})
   function learnListening(time) {
     const item=listeningRef.current
@@ -280,7 +307,7 @@ export function usePlaybackEngine({
     frameCallbacksRef.current = {
         onDuration:total => {
           if (cancelled || activeBackendRef.current !== 'iframe') return
-          setDuration(total)
+          setDuration(guest ? 30 : total)
           setLibrary(previous => {
             if (previous[id]?.duration === total) return previous
             const next = { ...previous, [id]: { ...previous[id], duration:total } }
@@ -293,7 +320,8 @@ export function usePlaybackEngine({
         onPlaying:() => { if (!cancelled && activeBackendRef.current === 'iframe') { failedTrackIdsRef.current.delete(id);setBuffering(false); setStreamRecovering(false) } },
         onProgress:(time,total) => {
           if (cancelled || activeBackendRef.current !== 'iframe') return
-          learnListening(time); updatePlaybackProgress(time); mediaSession?.position(time,total)
+          if (outsidePreview(time,total)) return
+          learnListening(time); updatePlaybackProgress(time); mediaSession?.position(previewPosition(time,total),guest?30:total)
         },
         onEnded:() => { if (!cancelled && activeBackendRef.current === 'iframe') handleEndedRef.current?.() }, onError:fail,
         onBlocked:() => { if (!cancelled && activeBackendRef.current === 'iframe') { resumeOnVisibleRef.current=isPlayingRef.current;setIsPlaying(false);isPlayingRef.current=false;setBuffering(false);setStreamRecovering(false) } },
@@ -310,7 +338,7 @@ export function usePlaybackEngine({
     }).then(instance=>{if(cancelled)instance?.destroy();else youtubeRef.current=instance}).catch(()=>fail('unavailable'))
     }
     return () => { cancelled = true }
-  }, [frameActive, track?.id, track?.youtubeVideoId, recoverySignal])
+  }, [frameActive, track?.id, track?.youtubeVideoId, recoverySignal, guest])
   useEffect(() => {
     if (!frameActive) return
     if (isPlaying && !sleepPausedRef.current) youtubeRef.current?.playVideo()
@@ -492,6 +520,14 @@ export function usePlaybackEngine({
     }, RESUME_ADVANCE_TIMEOUT)
   }
 
+  useEffect(()=>{
+    if (!guest && track?.id && track.id!=='empty') {
+      previewStopped.current=false
+      setDuration(track.duration || audioRef.current?.duration || 0)
+      playbackProgressStore.set(progressRef.current)
+    }
+  },[guest])
+
   function getPlaybackTime() {
     if (youtubeRef.current?.active) return youtubeRef.current.getCurrentTime()
     const audio = audioRef.current
@@ -502,7 +538,7 @@ export function usePlaybackEngine({
   function updatePlaybackProgress(value) {
     const safe = Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0
     progressRef.current = safe
-    playbackProgressStore.set(safe)
+    playbackProgressStore.set(previewPosition(safe,track?.duration))
   }
 
 
@@ -705,12 +741,13 @@ export function usePlaybackEngine({
     playbackProgressStore.set(0)
     setCurrentByRoom((previous) => ({ ...previous, [key]: index }))
     updatePlaybackProgress(0)
-    setDuration(candidate?.duration || 0)
-    pendingSeekRef.current = null
+    previewStopped.current=false
+    setDuration(guest ? 30 : candidate?.duration || 0)
+    pendingSeekRef.current = guest ? previewStart(candidate?.duration) : null
     // Re-selecting the active Quick Pick must restart even when React batches
     // the pause/play state updates and the source URL stays identical.
     if (candidate?.id === track?.id || (candidate?.streamUrl && candidate.streamUrl === track?.streamUrl)) {
-      pendingSeekRef.current = 0
+      pendingSeekRef.current = guest ? previewStart(candidate?.duration) : 0
       setSeekSignal(value => value + 1)
       setRecoverySignal(value => value + 1)
     }
@@ -977,6 +1014,10 @@ export function usePlaybackEngine({
   }
 
   async function togglePlay() {
+    if (previewStopped.current) {
+      previewStopped.current=false
+      seekTo(0)
+    }
     transition.current += 1
     offlineResume.current=null
     resumeOnVisibleRef.current=false
@@ -1117,7 +1158,7 @@ export function usePlaybackEngine({
     }
     if (!track.streamUrl && !frameActive) return
     const total = duration || track.duration || 0
-    const target = Math.max(0, Math.min(Number(seconds) || 0, total || Number(seconds) || 0))
+    const target = guest ? previewStart(frameActive ? track.duration : audioRef.current?.duration || track.duration) + Math.max(0,Math.min(30,Number(seconds)||0)) : Math.max(0, Math.min(Number(seconds) || 0, total || Number(seconds) || 0))
     const audio = audioRef.current
     if (frameActive) youtubeRef.current?.seekTo(target)
     else if (track.streamUrl && audio) {
@@ -1142,6 +1183,7 @@ export function usePlaybackEngine({
   }
 
   function handleEnded(event) {
+    if (guest) return stopPreview()
     if (event?.currentTarget === audioRef.current && activeBackendRef.current !== 'audio') return
     if (sleepPausedRef.current) return
     if (onSleepTrackEnded()) return
@@ -1306,7 +1348,7 @@ export function usePlaybackEngine({
     if (candidate && total-audio.currentTime<=15) preloadCandidateAt([candidate], 0, item=>ensurePlayable(item,{preload:true}))
   }
 
-  const fadeEnabled = settings.crossfade && !inRoom && !sleepTimer.endOfTrack &&
+  const fadeEnabled = !guest && settings.crossfade && !inRoom && !sleepTimer.endOfTrack &&
     repeatMode !== 'one' && queueIds.length > 0 &&
     (currentIndex + 1 < queueIds.length || repeatMode === 'all')
 
@@ -1774,10 +1816,11 @@ export function usePlaybackEngine({
     if (activeBackendRef.current !== 'audio') return
             const audio = event.currentTarget
             const time = audio.currentTime || 0
+            if (outsidePreview(time,audio.duration)) return
             learnListening(time)
             progressRef.current = time
-            playbackProgressStore.set(time)
-            mediaSession?.position(time, audio.duration, audio.playbackRate)
+            playbackProgressStore.set(previewPosition(time,audio.duration))
+            mediaSession?.position(previewPosition(time,audio.duration), guest?30:audio.duration, audio.playbackRate)
             if (Number.isFinite(audio.duration) && audio.duration > 0 && audio.buffered.length) {
               const end = audio.buffered.end(audio.buffered.length - 1)
               setLiveTelemetry({ bufferedPct: Math.min(100, Math.round((end / audio.duration) * 100)) })
@@ -1796,7 +1839,8 @@ export function usePlaybackEngine({
               handleAudioError()
               return
             }
-            if (Number.isFinite(audio.duration) && audio.duration > 0) setDuration(audio.duration)
+            if (Number.isFinite(audio.duration) && audio.duration > 0) setDuration(guest ? 30 : audio.duration)
+            if (guest) pendingSeekRef.current=previewStart(audio.duration)
             if (pendingSeekRef.current != null) {
               try {
                 audio.currentTime = pendingSeekRef.current
@@ -1845,7 +1889,7 @@ export function usePlaybackEngine({
     audio.src = sourceUrl
     audio.load()
     updatePlaybackProgress(0)
-    setDuration(track?.duration || 0)
+    setDuration(guest && track?.id !== "empty" ? 30 : track?.duration || 0)
   }, [track?.streamUrl, track?.duration])
 
 
