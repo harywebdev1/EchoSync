@@ -1537,12 +1537,15 @@ let passed = 0, failed = 0, caseIndex = 0
       await page.getByText('Audio & playback',{exact:true}).click()
       assert.equal(await page.locator('.settings-body select').inputValue(),'saver')
     })
-    await check('Phase 28 guest preview plays middle 30 seconds',{},async page=>{
+    for(const width of [390,1440])for(const chorus of [false,true])await check('Phase 28 guest preview '+width+(chorus?' chorus':' fallback'),{},async page=>{
+      await page.setViewportSize({width,height:820})
+      await page.route('**/lrclib.net/**',route=>route.fulfill({json:chorus?{syncedLyrics:'[00:40]Fixture Alpha\n[00:45]Fixture Beta\n[01:30]Fixture Alpha\n[01:35]Fixture Beta'}:{}}))
+      const start=chorus?40:75
       await page.addInitScript(()=>{localStorage.removeItem('echosync_remember_user_id');sessionStorage.removeItem('echosync_active_user_id')})
       await page.goto(APP_URL,{waitUntil:'domcontentloaded'});await page.locator('.stage').waitFor({state:'visible'});await page.getByRole('button',{name:'Play Kesariya',exact:true}).first().click();await page.waitForFunction(()=>!document.querySelector('[data-testid=root-audio]').paused)
       assert.equal(await page.locator('.player-dock .guest-preview-pill').count(),0)
-      await page.waitForFunction(()=>document.querySelector('[data-testid=root-audio]').currentTime>=75,null,{timeout:4000})
-      await page.locator('[data-testid=root-audio]').evaluate(audio=>{audio.currentTime=104.5;audio.dispatchEvent(new Event('timeupdate'))})
+      await page.waitForFunction(t=>{const a=document.querySelector('[data-testid=root-audio]');return a.currentTime>=t && a.currentTime<t+4},start,{timeout:4000})
+      await page.locator('[data-testid=root-audio]').evaluate((audio,t)=>{audio.currentTime=t+29.5;audio.dispatchEvent(new Event('timeupdate'))},start)
       await page.waitForFunction(()=>document.querySelector('[data-testid=root-audio]').paused,null,{timeout:4000})
       await page.getByText('Preview ended. Sign in to hear the full song.').waitFor({timeout:3500})
       assert.equal(await page.getByTestId('preview-ended-card').count(),0)

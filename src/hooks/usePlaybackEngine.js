@@ -1,3 +1,4 @@
+import { chorusStart } from '../core/chorus.js'
 import { recommendationVideoId } from '../core/musicEligibility.js'
 import { watchStall } from '../services/stallWatch.js'
 import { playbackFadeGain } from '../core/playbackFade.js'
@@ -17,6 +18,7 @@ import {
   saveLibraryEntry,
   resolveFullTrack,
   resolveVideoId,
+  fetchLyrics,
   fetchYtSearch,
   fetchYtAlternatives,
   primeInstantPreview,
@@ -146,7 +148,28 @@ export function usePlaybackEngine({
 }) {
   const guest = !currentUser && !roomPlaybackActive
   const previewStopped = useRef(false)
-  const previewStart = total => Number.isFinite(total) && total > 30 ? Math.floor((total - 30) / 2) : 0
+  const highlights = useRef(new Map())
+  async function prepareHighlight(item) {
+    const ticket=++transition.current
+    const cache=highlights.current
+    if (!cache.has(item.id)) {
+      let timer
+      const result=await Promise.race([
+        fetchLyrics(item).then(chorusStart).catch(()=>null),
+        new Promise(resolve=>{timer=setTimeout(()=>resolve(null),1500)})
+      ])
+      clearTimeout(timer)
+      if(ticket!==transition.current)return false
+      if(cache.size>=100) cache.delete(cache.keys().next().value)
+      cache.set(item.id,result)
+    }
+    return ticket===transition.current
+  }
+  const previewStart = (total,id=track?.id) => {
+    if (!Number.isFinite(total) || total<=30) return 0
+    const start=highlights.current.get(id)
+    return start!=null && start<=total-30 ? start : Math.floor((total-30)/2)
+  }
   const previewPosition = (time,total) => guest ? Math.max(0,Math.min(30,time-previewStart(total))) : time
   function stopPreview() {
     if (previewStopped.current) return
@@ -743,11 +766,11 @@ export function usePlaybackEngine({
     updatePlaybackProgress(0)
     previewStopped.current=false
     setDuration(guest ? 30 : candidate?.duration || 0)
-    pendingSeekRef.current = guest ? previewStart(candidate?.duration) : null
+    pendingSeekRef.current = guest ? previewStart(candidate?.duration,candidate.id) : null
     // Re-selecting the active Quick Pick must restart even when React batches
     // the pause/play state updates and the source URL stays identical.
     if (candidate?.id === track?.id || (candidate?.streamUrl && candidate.streamUrl === track?.streamUrl)) {
-      pendingSeekRef.current = guest ? previewStart(candidate?.duration) : 0
+      pendingSeekRef.current = guest ? previewStart(candidate?.duration,candidate.id) : 0
       setSeekSignal(value => value + 1)
       setRecoverySignal(value => value + 1)
     }
@@ -997,6 +1020,7 @@ export function usePlaybackEngine({
     const bounded = Math.max(0, Math.min(index, queueIds.length - 1))
     const candidate = queue[bounded] || library[queueIds[bounded]] || SEED_BY_ID[queueIds[bounded]]
     if (!candidate) return
+    if (guest && !(await prepareHighlight(candidate))) return
     const staged = stageTrack(candidate) || candidate
     startPlaybackAt(bounded, staged)
     ensurePlayable(candidate).then((playable) => {
@@ -1610,6 +1634,7 @@ export function usePlaybackEngine({
 
   async function playSearchTrack(candidate, contextTracks = null, roomStart = null) {
     if (!candidate) return
+    if (guest && !(await prepareHighlight(candidate))) return
     const targetRoom = roomStart || searchRoomTarget()
     if (targetRoom && activeRoomRef.current !== targetRoom.id) return
     const requestId = playRequestRef.current.seq + 1
@@ -1701,6 +1726,7 @@ export function usePlaybackEngine({
     const index = Math.max(0, Math.min(startIndex, clean.length - 1))
     const candidate = library[clean[index]] || SEED_BY_ID[clean[index]]
     if (!candidate) return
+    if (guest && !(await prepareHighlight(candidate))) return
     const wasRoomView = viewRef.current === 'room'
     if (wasRoomView) suspendRoomPlayback()
     soloResumeRef.current = null
@@ -1730,6 +1756,7 @@ export function usePlaybackEngine({
   async function playSoloTrack(candidate, contextTracks = null, options = {}) {
     if(activeRoomRef.current){searchTargetRef.current={mode:'room',roomId:activeRoomRef.current};return playSearchTrack(candidate,contextTracks)}
     if (!candidate?.id) return
+    if (guest && !(await prepareHighlight(candidate))) return
     const context = Array.isArray(contextTracks) ? contextTracks.filter((item) => item?.id) : []
     rememberContextTracks(context, candidate.id)
     const staged = stageTrack(candidate) || candidate
