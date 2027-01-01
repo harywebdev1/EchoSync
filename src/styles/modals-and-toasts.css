@@ -102,10 +102,6 @@
   }
 }
 
-.msg-menu > button.danger {
-  color: #e37f7f;
-}
-
 .translate-btn {
   display: inline-flex;
   align-items: center;
@@ -154,7 +150,6 @@
   animation: modalin 0.3s var(--ease) both;
 }
 
-.modal.modal-account,
 .modal.modal-members {
   width: min(560px, 100%);
 }
@@ -194,11 +189,6 @@
   gap: 13px;
   padding: 15px 18px 18px;
   overflow-y: auto;
-}
-
-.modal-tabs button.active {
-  color: var(--text);
-  border-bottom-color: var(--accent);
 }
 
 .modal-actions {
@@ -266,15 +256,6 @@
   gap: 10px;
 }
 
-.preset-swatch.selected {
-  border-color: var(--text);
-}
-
-.demo-chip.active {
-  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
-  color: var(--text);
-}
-
 .auth-switch {
   display: flex;
   gap: 3px;
@@ -304,11 +285,6 @@
   display: flex;
   flex-direction: column;
   gap: 9px;
-}
-
-.switch-row.active {
-  border-color: var(--line);
-  background: var(--surface-2);
 }
 
 .switch-row > span:not(.avatar) {
@@ -466,18 +442,6 @@
   .modal-actions {
     flex-wrap: wrap;
   }
-}
-
-.auth-form .google-quick {
-  justify-content: center;
-  height: 31px;
-  border: 1px dashed var(--line-strong);
-  border-radius: 9px;
-  background: var(--surface-2);
-}
-
-.auth-form .google-quick:hover {
-  border-style: solid;
 }
 
 .auth-invite-note {
@@ -1105,10 +1069,6 @@
   font-size: 12.5px;
 }
 
-.modal.modal-taste {
-  width: min(630px, 100%);
-}
-
 .modal-room select {
   width: 100%;
   min-height: 44px;
@@ -1371,26 +1331,6 @@
   .settings-body .settings-profile-form {
     max-width: none;
   }
-}
-
-.auth-preview-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  margin: 0 0 15px;
-  padding: 11px 13px;
-  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
-  border-radius: 13px;
-  color: var(--text-2);
-  background: color-mix(in srgb, var(--accent) 10%, var(--surface-solid));
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.auth-preview-banner svg {
-  flex: none;
-  margin-top: 1px;
-  color: var(--accent);
 }
 
 .rc-owner-btn.danger {
@@ -1792,8 +1732,7 @@
 .invite-code-row,
 .auth-switch,
 .auth-switch-top,
-.remember-row,
-.modal-tabs {
+.remember-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -1802,7 +1741,6 @@
 }
 
 .modal-actions > button,
-.modal-tabs > button,
 .auth-switch > button,
 .auth-switch-top > button {
   display: inline-flex;

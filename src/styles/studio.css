@@ -413,14 +413,6 @@
     margin-block: 16px;
     height: calc(100dvh - 32px);
   }
-  .app .stage-bar .chat-desktop-toggle .chat-toggle-label {
-    display: none;
-  }
-  .app .stage-bar .chat-desktop-toggle {
-    width: 40px;
-    min-width: 40px;
-    padding: 0;
-  }
   .app .studio-rail {
     max-height: calc(100dvh - 145px);
     overflow-y: auto;
@@ -428,9 +420,6 @@
   }
   .app .studio-rail button {
     flex: none;
-  }
-  .app .studio-links {
-    margin-right: 105px;
   }
   .app .shell:not(.chat-collapsed) .studio-links button {
     padding-inline: 10px;
@@ -470,17 +459,9 @@
   .app .mobile-nav button.active {
     color: var(--accent);
   }
-  .app .mobile-nav button.active .tab-icon {
-    background: var(--studio-blue);
-    border-radius: 24px;
-    padding: 4px 12px;
-    color: white;
-    width: auto;
-  }
   .app .mobile-mini {
     border-radius: 21px;
   }
-  .app .collection-head,
   .app .room-head {
     padding: 16px;
     border-radius: 22px;
@@ -497,7 +478,6 @@
     padding: 12px 6px;
     border-radius: 20px;
   }
-  .app .collection-head .text-btn,
   .app .room-meta .text-btn {
     padding: 7px 10px;
     font-size: 13px;
@@ -509,13 +489,9 @@
   margin-bottom: 14px;
   align-items: center;
 }
-.app .mobile-nav button.active .tab-icon svg,
 .app .settings-nav button.active svg {
   color: inherit;
   stroke: currentColor;
-}
-.app .stage-actions .lounge-header-btn {
-  padding: 0 10px;
 }
 .app .channel-header .channel-wash,
 .app .channel-header:after,
@@ -589,14 +565,6 @@
   border-radius: 20px;
 }
 @media (max-width: 960px) {
-  .app .stage-actions .lounge-header-btn {
-    padding: 0;
-    width: 34px;
-  }
-  .app .stage-actions .lounge-header-btn svg {
-    width: 17px;
-    height: 17px;
-  }
   .app .channel-header .channel-actions .channel-action {
     padding: 8px 10px;
     font-size: 13px;
@@ -689,8 +657,7 @@
   }
 }
 
-.app .es-toast-card .es-toast-icon,
-.app .notification-popover article > span:first-child {
+.app .es-toast-card .es-toast-icon {
   background: var(--studio-blue);
   color: white;
   border-radius: 50%;
@@ -707,15 +674,6 @@
 .app .es-toast-card :is(.es-toast-copy, .es-toast-message),
 .app .notification-popover article {
   color: var(--text);
-}
-.app .notification-popover article {
-  border-color: var(--line);
-  background: var(--surface-2);
-  border-radius: 18px;
-  margin-block: 6px;
-}
-.app .notification-popover article p {
-  color: var(--text-2);
 }
 
 .app .room-head .room-title em {

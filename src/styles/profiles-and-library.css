@@ -47,30 +47,6 @@
   color: var(--muted);
 }
 
-.page-title {
-  margin: 4px 0 0;
-  font-family: var(--font-display);
-  font-size: clamp(35px, 4vw, 51px);
-  font-weight: 590;
-  letter-spacing: -0.055em;
-  line-height: 1.02;
-}
-
-.page-title em {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-weight: 370;
-  color: color-mix(in srgb, var(--accent) 82%, var(--text));
-}
-
-.page-sub {
-  max-width: 430px;
-  margin: 10px 0 0;
-  color: var(--text-2);
-  font-size: 12px;
-  line-height: 1.55;
-}
-
 .library-list {
   margin-top: 23px;
   overflow: hidden;
@@ -203,15 +179,6 @@
   flex: 0 0 auto;
 }
 
-.solo-hero .page-title {
-  font-size: clamp(34px, 3.8vw, 54px);
-  max-width: 540px;
-}
-
-.solo-hero .page-sub {
-  max-width: 440px;
-}
-
 .playlist-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -314,14 +281,6 @@
 
 .library-view {
   animation: rise 0.5s var(--ease) both;
-}
-
-.library-view .page-title {
-  max-width: 640px;
-}
-
-.library-view .page-sub {
-  max-width: 540px;
 }
 
 .library-tabs {
@@ -499,10 +458,6 @@
 }
 
 @media (max-width: 880px) {
-  .solo-hero .page-title {
-    font-size: clamp(31px, 8vw, 44px);
-  }
-
   .playlist-grid {
     grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
     gap: 10px;
@@ -707,38 +662,14 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
-
-  .home-v2 .playlist-create-card {
-    min-height: 160px;
-  }
 }
 
 .library-view {
   padding-top: 0;
 }
 
-.library-hero {
-  padding: 20px 0 16px;
-}
-
-.library-view .page-title {
-  max-width: none;
-  font-size: clamp(32px, 3.2vw, 44px);
-}
-
 .library-view .library-tabs {
   margin-top: 0;
-}
-
-.library-view .page-title {
-  margin-top: 12px;
-  margin-bottom: 10px;
-}
-
-.library-view .page-sub {
-  margin-bottom: 16px;
-  max-width: 52ch;
-  text-wrap: pretty;
 }
 
 .playlist-detail {
@@ -908,11 +839,6 @@
   overflow-y: auto;
   max-height: 86dvh;
   isolation: isolate;
-}
-
-.channel-profile .lounge-user-top {
-  position: relative;
-  margin-top: -22px;
 }
 
 .channel-profile h4 {
@@ -1169,13 +1095,6 @@
   text-shadow: 0 10px 34px rgba(0, 0, 0, 0.45);
 }
 
-.artist-verified {
-  width: 19px;
-  height: 19px;
-  color: #7db8ff;
-  flex: 0 0 auto;
-}
-
 .artist-subscribers {
   margin: 0;
   color: #d6d3e2;
@@ -1328,32 +1247,6 @@
   border-radius: 8px;
 }
 
-.artist-song-copy {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.artist-song-copy strong {
-  overflow: hidden;
-  color: var(--text);
-  font-size: 13.5px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.artist-song-credit {
-  overflow: hidden;
-  color: var(--text-2);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.artist-song-credit .artist-links,
-.channel-song-copy > span .artist-links,
 .library-row .artist-links,
 .search-result .artist-links {
   display: block;
@@ -1368,42 +1261,6 @@
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.artist-song-duration {
-  color: var(--muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.artist-song-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.artist-song-icon svg {
-  width: 16px;
-  height: 16px;
-}
-
-.artist-song-icon:hover {
-  color: var(--text);
-  background: #ffffff0d;
-}
-
-.artist-song-icon.liked {
-  color: #ff6b9d;
 }
 
 .artist-album-row,
@@ -1656,17 +1513,6 @@
   gap: 5px;
 }
 
-.channel-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--text-2);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
 .channel-name {
   display: flex;
   align-items: center;
@@ -1678,12 +1524,6 @@
   font-weight: 620;
   letter-spacing: -0.035em;
   line-height: 1.08;
-}
-
-.channel-verified {
-  width: 17px;
-  height: 17px;
-  color: #7db8ff;
 }
 
 .channel-handle-pill {
@@ -1900,72 +1740,12 @@
   border-radius: 8px;
 }
 
-.channel-song-copy {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.channel-song-copy strong {
-  overflow: hidden;
-  color: var(--text);
-  font-size: 13.5px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.channel-song-copy > span {
-  overflow: hidden;
-  color: var(--text-2);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .channel-song-album {
   overflow: hidden;
   color: var(--muted);
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.channel-song-duration {
-  color: var(--muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.channel-song-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.channel-song-icon svg {
-  width: 15px;
-  height: 15px;
-}
-
-.channel-song-icon:hover {
-  color: var(--text);
-  background: #ffffff0d;
-}
-
-.channel-song-icon.liked {
-  color: #ff6b9d;
 }
 
 .channel-playlist-row {
@@ -2162,36 +1942,11 @@
   background: #ffffff1c;
 }
 
-.quick-art-btn {
-  display: block;
-  flex: 0 0 auto;
-}
-
-.home-v81 .quick-copy > .artist-links {
-  display: block;
-  overflow: hidden;
-  color: var(--text-2);
-  font-size: 13.5px;
-  font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .dock-copy .artist-links {
   display: block;
   overflow: hidden;
   color: var(--dock-sub);
   font-size: 12.5px;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.queue-drawer-main .artist-links {
-  display: block;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 12px;
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2248,11 +2003,6 @@
   .artist-name {
     font-size: 28px;
     gap: 7px;
-  }
-
-  .artist-verified {
-    width: 16px;
-    height: 16px;
   }
 
   .artist-subscribers {
@@ -2395,10 +2145,6 @@
     display: none;
   }
 
-  .channel-song-duration {
-    font-size: 11px;
-  }
-
   .channel-playlist-card {
     flex-basis: 142px;
   }
@@ -2444,18 +2190,6 @@
   border-radius: 9px;
 }
 
-.library-row-actions {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.library-row-actions .dur {
-  white-space: nowrap;
-}
-
 .artist-song-row {
   grid-template-columns: 48px minmax(0, 1fr) auto;
   gap: 12px;
@@ -2471,15 +2205,6 @@
   border-radius: 9px;
 }
 
-.song-row-actions {
-  display: grid;
-  grid-template-columns: minmax(0, 180px) 34px 48px 34px;
-  align-items: center;
-  justify-content: end;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
 .channel-song-row {
   grid-template-columns: 48px minmax(0, 1fr) auto;
   gap: 12px;
@@ -2493,10 +2218,6 @@
   width: 48px;
   height: 48px;
   border-radius: 9px;
-}
-
-.channel-song-row .song-row-actions {
-  grid-template-columns: minmax(0, 180px) 48px 34px 34px;
 }
 
 .artist-actions,
@@ -2561,30 +2282,18 @@
 .artist-link:hover {
   text-decoration: underline;
 }
-.artist-hero,
-.channel-hero {
+.artist-hero {
   border: 0;
   box-shadow: none;
 }
-.artist-song-copy,
-.channel-song-copy,
 .queue-copy,
-.quick-copy,
 .dock-copy,
 .fp-info {
   min-width: 0;
 }
-.artist-song-copy > strong,
-.channel-song-copy > strong,
-.quick-copy > strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .artist-song-row,
 .channel-song-row,
 .search-result,
-.library-track-row,
 .queue-drawer-row {
   height: 56px;
   min-height: 56px;
@@ -2598,22 +2307,14 @@
   border: 0;
   contain: layout style;
 }
-.queue-drawer-main {
-  display: contents;
-}
-.queue-drawer-main > .queue-drawer-index {
-  display: none;
-}
 .artist-song-row > .cover,
-.channel-song-row > .cover,
-.search-result .search-result-cover {
+.channel-song-row > .cover {
   width: 44px;
   height: 44px;
 }
 .song-row,
 .quick-card,
 .library-row,
-.shelf-card,
 .track-card {
   contain: layout style;
 }
@@ -2731,13 +2432,6 @@
   gap: 8px;
   overflow-x: auto;
   padding: 8px 0;
-}
-.search-live-suggestions {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 12px 0;
 }
 .search-artist-card > img {
   width: 80px;

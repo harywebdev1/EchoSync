@@ -793,8 +793,6 @@
   border-radius: 24px;
   overscroll-behavior: contain;
 }
-.app .stage-actions .notification-popover,
-.app .stage-actions .account-menu,
 .app .search-command-root #search-command-surface.search-modal {
   position: fixed;
   inset: var(--search-top, 64px) auto auto clamp(12px, calc(var(--search-center, 50vw) - 320px), calc(100vw - 652px));
@@ -807,13 +805,6 @@
   background: var(--surface-solid);
   box-shadow: var(--sheet-shadow);
   border: var(--edge);
-}
-.app .stage-actions .notification-popover article {
-  flex-wrap: wrap;
-}
-.app .stage-actions .notification-popover p {
-  padding: 8px;
-  line-height: 1.5;
 }
 @media (max-width: 960px) {
   .app .stage .stage-bar {
@@ -847,12 +838,6 @@
     border: 0;
     height: 100%;
     font: 400 16px var(--font-body);
-  }
-  .app .stage .stage-bar .stage-actions {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0;
   }
   .app .stage .stage-bar .stage-actions :is(.theme-switch, .notification-bell, .account-mobile) {
     width: 42px;
@@ -892,12 +877,6 @@
   .app .stage-content :is(.profile-back, .artist-action, .channel-action, .room-meta .text-btn) {
     padding-inline: 10px;
     font-size: 13px;
-  }
-  .app .stage .stage-actions .notification-popover {
-    position: fixed;
-    inset: calc(var(--visible-top, 0px) + 64px) var(--gutter) auto auto;
-    width: min(360px, calc(100vw - 2 * var(--gutter)));
-    margin: 0;
   }
 
   .app .es-modal-backdrop.modal-scrim {

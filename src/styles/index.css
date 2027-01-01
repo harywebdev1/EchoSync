@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import "tailwindcss/preflight.css" layer(base);
 
 @import "./tokens-and-reset.css";
 @import "./shell-and-nav.css";
@@ -14,3 +14,12 @@
 @import "./layout.css";
 @import "./playback-layout.css";
 @import "./surfaces.css";
+
+@layer utilities {
+  .grow {
+    flex-grow: 1;
+  }
+  .visible {
+    visibility: visible;
+  }
+}

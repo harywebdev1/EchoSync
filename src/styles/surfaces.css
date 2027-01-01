@@ -1,9 +1,6 @@
 /* The search input stays mounted so keyboard focus survives the handoff. */
 @media (min-width: 961px) {
   @container (min-width: 801px) {
-    .app .stage .stage-bar[data-search] .studio-links {
-      display: flex;
-    }
     .app .stage .stage-bar[data-search] .canonical-search {
       display: flex !important;
       position: absolute;
@@ -14,14 +11,10 @@
       height: 48px;
       margin: 0;
     }
-    .app .stage .stage-bar[data-search="false"] .canonical-search,
-    .app .stage .stage-bar[data-search="true"] .studio-links {
+    .app .stage .stage-bar[data-search="false"] .canonical-search {
       opacity: 0;
       pointer-events: none;
       visibility: hidden;
-    }
-    .app .stage .stage-bar[data-search="true"] .studio-links {
-      translate: 0 -12px;
     }
     .app .stage .stage-bar[data-search="false"] .canonical-search {
       translate: 0 14px;
@@ -33,8 +26,7 @@
           translate 0.35s var(--ease-glide) 0.12s,
           visibility 0s;
       }
-      .app .stage .stage-bar[data-search="false"] .canonical-search,
-      .app .stage .stage-bar[data-search="true"] .studio-links {
+      .app .stage .stage-bar[data-search="false"] .canonical-search {
         transition-delay: 0s, 0s, 0.2s;
       }
     }

@@ -366,18 +366,7 @@ html {
    --------------------------------------------------------------- */
 
 /* Text-bearing flex/grid children must never force their track wider. */
-.track-meta,
-.song-info,
-.card-body,
-.room-header-info,
-.profile-header-meta,
-.chat-bubble-content,
-.player-track-info,
-.playlist-header-info,
-.quick-copy,
 .queue-copy,
-.artist-song-copy,
-.channel-song-copy,
 .search-copy,
 .track-card-copy,
 .dock-copy,
@@ -395,9 +384,6 @@ html {
 .artist-actions,
 .playlist-detail-actions,
 .quick-actions,
-.song-row-actions,
-.library-row-actions,
-.queue-actions,
 .search-result-actions {
   min-width: 0;
   max-width: 100%;
@@ -405,19 +391,10 @@ html {
 }
 
 /* One-line truncation for every title, credit, album and chip label. */
-.quick-copy strong,
-.quick-copy span,
-.quick-copy .artist-links,
 .queue-copy strong,
 .queue-copy span,
 .queue-copy small,
 .queue-copy .artist-links,
-.artist-song-copy strong,
-.artist-song-credit,
-.artist-song-credit .artist-links,
-.channel-song-copy strong,
-.channel-song-copy span,
-.channel-song-copy .artist-links,
 .search-copy strong,
 .search-copy span,
 .search-artist-links,
@@ -462,7 +439,6 @@ html {
 .artist-bio,
 .channel-bio,
 .room-sub,
-.page-sub,
 .rc-sub,
 .playlist-detail-copy > p,
 .channel-empty-note,
@@ -478,7 +454,6 @@ html {
 /* Inline controls never wrap their labels or shrink unevenly. */
 .text-btn,
 .primary-btn,
-.secondary-btn,
 .home-chip,
 .live-pill,
 .source-badge,
@@ -489,17 +464,12 @@ html {
 .search-play,
 .search-save,
 .search-add,
-.artist-song-icon,
-.channel-song-icon,
 .room-member,
 .profile-back,
 .artist-action,
 .channel-action,
 .artist-bio-toggle,
-.quick-like,
 .quick-add,
-.quick-art-btn,
-.quick-title-btn,
 .mini-play,
 .mini-next,
 .dock-play,

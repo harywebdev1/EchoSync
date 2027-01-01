@@ -1,6 +1,5 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
 import { ytmusicHandler } from './server/ytmusicHandler.js'
 import { mediaHandler } from './server/media.js'
 import { youtubeAudioHandler } from './server/youtubeAudio.js'
@@ -19,7 +18,7 @@ function streamRoutes() {
 
 export default defineConfig({
   build: { rollupOptions: { output: { manualChunks: id => id.includes('/node_modules/react-dom/') ? 'react-runtime' : undefined } } },
-  plugins: [react(), tailwindcss(), streamRoutes()],
+  plugins: [react(), streamRoutes()],
   server: {
     host: true,
     port: 5173,

@@ -288,7 +288,6 @@
   padding: 8px 0 0;
 }
 .app .sidebar .account-menu,
-.app .notification-popover,
 .app .playlist-more-menu,
 .app .room-import-popover,
 .app .emoji-pop,
@@ -466,12 +465,6 @@
 }
 .app .search-command-surface .search-top-result :is(strong, small, button, span) {
   color: white;
-}
-.app .search-command-surface .search-idle-note {
-  margin: 0;
-  padding: 10px 42px 10px 8px;
-  color: var(--text-2);
-  font: 450 14px / 1.45 var(--font-body);
 }
 .app .full-player .timeline-track {
   touch-action: none;
@@ -687,14 +680,6 @@
     .app .stage .mix-panel {
       height: 322px;
       min-height: 320px;
-    }
-    .app .stage .studio-links {
-      margin: 0;
-      gap: 2px;
-    }
-    .app .stage .studio-links button {
-      padding-inline: 9px;
-      font-size: 13px;
     }
     .app .stage .player-dock .dock-volume .volume-slider,
     .app .stage .player-dock .dock-add {
@@ -1127,10 +1112,6 @@
   .app .stage .stage-scroll {
     padding-bottom: calc(148px + env(safe-area-inset-bottom));
   }
-  .app .stage-bar .mobile-menu-btn,
-  .app .stage-bar .mobile-brand {
-    display: none !important;
-  }
   .app .shell .sidebar {
     display: flex !important;
     position: fixed;
@@ -1181,9 +1162,6 @@
   }
   .app .stage .stage-bar .canonical-search input {
     min-width: 0;
-  }
-  .app .stage .stage-actions {
-    gap: 4px;
   }
   .app .stage .stage-bar {
     gap: 8px;
@@ -1248,17 +1226,6 @@
   border-radius: 50%;
   width: 40px;
   height: 40px;
-}
-.app .stage-actions .notification-popover header {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px;
-}
-.app .stage-actions .notification-popover header strong {
-  flex: 1;
-  min-width: 0;
-  font: var(--mix-font);
 }
 .app
   :is(
@@ -1355,10 +1322,6 @@
   .app .stage .studio-tools .home-chips .home-chip {
     min-height: 40px;
   }
-  .app .stage .stage-bar .stage-actions .account-mobile {
-    width: 40px;
-    height: 40px;
-  }
   .app .mobile-mini button.mini-play {
     color: var(--bg);
   }
@@ -1417,9 +1380,6 @@
 }
 @media (min-width: 961px) {
   @container (max-width: 800px) {
-    .app .stage .stage-bar .studio-links {
-      display: none;
-    }
     .app .stage .stage-bar .canonical-search {
       display: flex !important;
       position: static;
@@ -1428,11 +1388,6 @@
       margin: 0 auto 0 0;
       max-width: 480px;
       width: auto;
-    }
-    .app .stage .stage-bar .stage-actions {
-      position: static;
-      flex: none;
-      margin-left: 12px;
     }
     .app .stage .player-dock {
       grid-template-columns: minmax(0, 1fr) minmax(220px, 1.25fr) auto;

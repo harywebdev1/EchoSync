@@ -86,11 +86,6 @@
 .app .nav-item.active:before {
   display: none;
 }
-.app .brand-glyph {
-  background: #2657ff;
-  color: white;
-  box-shadow: none;
-}
 .mix-heading h1 {
   font: 550 clamp(23px, 2vw, 34px) / 1.2 var(--font-display);
   letter-spacing: -0.04em;
@@ -274,9 +269,6 @@
   .mix-heading h1 {
     margin-bottom: 12px;
   }
-  .app .stage-actions {
-    gap: 4px;
-  }
   .app .stage-actions :is(.theme-switch, .notification-bell) {
     width: 34px;
     height: 36px;
@@ -314,10 +306,7 @@
   color: var(--accent);
 }
 
-.studio-links,
-.studio-mark,
 .studio-rail,
-.studio-search,
 .spot-list,
 .mix-count {
   display: none;
@@ -486,36 +475,17 @@
   .stage-bar :is(.canonical-search, .lounge-header-btn, .guest-actions, .mobile-menu-btn, .mobile-brand) {
     display: none !important;
   }
-  .stage-bar .stage-actions {
-    position: absolute;
-    right: 0;
-  }
-  .studio-links,
-  .studio-mark,
   .studio-rail {
     display: flex;
     align-items: center;
   }
-  .studio-links {
-    gap: 6px;
-    font-size: 14px;
-    font-weight: 400;
-  }
-  .studio-links button {
-    padding: 11px 18px;
-    border-radius: 28px;
-    color: var(--text);
-  }
-  .studio-links button:hover,
   .studio-rail button:hover {
     background: var(--surface-3);
   }
-  .studio-links button[aria-current],
   .studio-rail button[aria-current] {
     background: var(--text);
     color: var(--bg);
   }
-  .studio-mark,
   .studio-rail {
     position: fixed;
     left: 22px;
@@ -523,10 +493,6 @@
     border-radius: 32px;
     background: var(--surface-2);
     justify-content: center;
-  }
-  .studio-mark {
-    height: 50px;
-    top: 26px;
   }
   .studio-rail {
     top: 50%;
@@ -659,18 +625,6 @@
     flex: 1;
     min-width: 0;
   }
-  .studio-search {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 22px;
-    border-radius: 32px;
-    background: var(--surface-2);
-    color: var(--text-2);
-    padding: 15px 20px;
-    min-width: 24%;
-    font-size: 14px;
-  }
   .app .quick-picks-section {
     background: var(--surface-2);
     border-radius: 28px;
@@ -685,12 +639,6 @@
 @media (min-width: 961px) {
   .stage-bar[data-search="true"] .canonical-search {
     display: flex !important;
-  }
-  .stage-bar[data-search="true"] .studio-links {
-    display: none;
-  }
-  .studio-links button {
-    font-weight: 400;
   }
   .app .stage {
     min-height: 0;
