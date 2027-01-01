@@ -1,3 +1,4 @@
+import { shuffleList } from '../core/shuffleList.js'
 import { UniversalTrackRow } from '../components/ui/UniversalTrackRow.jsx'
 import { distinctAlbum } from '../core/songDisplay.js'
 import { useEffect, useMemo, useState } from 'react'
@@ -27,15 +28,6 @@ function squareArtwork(url = '') {
   if (!raw || !/googleusercontent\.com|ytimg\.com/.test(raw)) return raw
   if (/=w\d+-h\d+/.test(raw)) return raw.replace(/=w\d+-h\d+[^?]*$/, SQUARE_SIZE)
   return `${raw}${SQUARE_SIZE}`
-}
-
-function shuffleList(list) {
-  const next = [...list]
-  for (let index = next.length - 1; index > 0; index -= 1) {
-    const swap = Math.floor(Math.random() * (index + 1))
-    ;[next[index], next[swap]] = [next[swap], next[index]]
-  }
-  return next
 }
 
 function ArtistHeroSkeleton({ onBack }) {

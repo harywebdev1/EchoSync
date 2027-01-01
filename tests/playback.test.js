@@ -1,3 +1,5 @@
+import { createPlaylistActions } from '../src/hooks/playlistActions.js'
+import { createSoloQueueActions } from '../src/hooks/soloQueueActions.js'
 import { homeMix } from '../src/core/homeMix.js'
 import { preloadTrack, getPreloadedTrack, clearPreloadSession, evictPreloadedTrack } from '../src/services/preloadManager.js'
 import { createYoutubeAudioHandler } from '../server/youtubeAudio.js'
@@ -345,4 +347,59 @@ test('mix retains the other station when one provider call fails', async () => {
 test('mix falls back to charts when stations contain only previews', async () => {
   const song = {id:'b',title:'Moonlight'}
   assert.deepEqual(await homeMix([1], async () => [{...song,preview:true}], async () => [song]), [song])
+})
+
+test('playlist actions preserve login intent, empty guard and saved order', () => {
+  const playlist = { trackIds: Object.freeze(['a', 'b', 'c']) }
+  const pending = [], starts = [], remembered = [], notices = []
+  let guest = true
+  const actions = createPlaylistActions({
+    requireAuth: action => { if (guest) pending.push(action); return guest },
+    library: { a: { id: 'a' } },
+    rememberTrack: track => remembered.push(track.id),
+    showToast: message => notices.push(message),
+    playSoloQueue: (ids, index) => starts.push([ids, index]),
+  })
+  actions.playPlaylist(playlist)
+  actions.shufflePlaylist(playlist)
+  assert.deepEqual(pending, [{ type: 'playPlaylist', playlist }, { type: 'shufflePlaylist', playlist }])
+  guest = false
+  actions.shufflePlaylist({ trackIds: [] })
+  assert.equal(starts.length, 0)
+  assert.match(notices[0], /empty/)
+  actions.playPlaylist(playlist)
+  actions.shufflePlaylist(playlist)
+  assert.deepEqual(remembered, ['a'])
+  assert.deepEqual(starts[0], [playlist.trackIds, 0])
+  assert.deepEqual([...starts[1][0]].sort(), playlist.trackIds)
+  assert.notEqual(starts[1][0], playlist.trackIds)
+})
+
+test('solo shuffle and reorder keep the current song and preserve the natural queue', () => {
+  const soloQueue = Object.freeze(['a', 'b', 'c'])
+  let order = [], current = { solo: 1, room: 2 }, settings = { shuffleEnabled: false }
+  const deps = {
+    soloQueue, track: { id: 'b' }, shuffleSeedRef: { current: 0 },
+    soloPlayOrderRef: { current: [] },
+    setSettings: update => { settings = update(settings) },
+    setSoloPlayOrder: next => { order = next },
+    setCurrentByRoom: update => { current = update(current) },
+    showToast: () => {},
+  }
+  createSoloQueueActions({ ...deps, inRoom: true }).toggleShuffleMode()
+  assert.equal(deps.shuffleSeedRef.current, 0)
+  createSoloQueueActions({ ...deps, ...settings }).toggleShuffleMode()
+  assert.equal(settings.shuffleEnabled, true)
+  assert.equal(order[current.solo], 'b')
+  const actions = createSoloQueueActions({ ...deps, ...settings, soloPlaybackIds: order })
+  actions.removeSoloQueueTrack(current.solo)
+  const before = [...order]
+  actions.reorderSoloQueue(1, 1)
+  assert.deepEqual(order, [before[0], before[2], before[1]])
+  actions.shuffleSoloQueue()
+  assert.equal(order[current.solo], 'b')
+  actions.toggleShuffleMode()
+  assert.equal(settings.shuffleEnabled, false)
+  assert.deepEqual(current, { solo: 1, room: 2 })
+  assert.deepEqual(order, [])
 })

@@ -4,7 +4,7 @@ import { sharedLookup } from '../services/sharedLookup.js'
 import { isFreshLoungeMessage } from '../core/loungeExpiry.js'
 import { isCloudVoiceUrl, isSupabaseConfigured } from './supabaseClient.js'
 import { createStorageAdapter } from '../core/storageAdapter.js'
-import { initials, normalizeArtworkUrl, resolveTrackArtwork } from './media'
+import { initials, normalizeArtworkUrl, resolveTrackArtwork } from './media.js'
 import { ARTIST_LANGUAGE, normalizeTasteProfile } from '../core/listenerProfile.js'
 import { detectLyricsLanguage, hasDevanagari, transliterateDevanagari, parseLrc } from '../core/lrcParser.js'
 

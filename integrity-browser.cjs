@@ -871,9 +871,11 @@ let passed = 0, failed = 0, caseIndex = 0
         assert.equal(await page.locator('[data-testid=root-audio]').evaluate((audio, original) => audio === original, rootAudio), true)
       })
     }
-    await check('extracted Library searches and adds songs through its injected resolver', {}, async page => {
+    for (const mobile of [false, true]) await check((mobile ? 'Mobile' : 'Desktop') + ' extracted Library searches and adds songs through its injected resolver', {}, async page => {
+      if (mobile) await page.setViewportSize({ width: 390, height: 844 })
       await open(page)
-      await page.getByRole('navigation', { name:'Music' }).getByRole('button', { name:'Your library', exact:true }).click()
+      const nav = mobile ? page.locator('.mobile-bottom-bar') : page.getByRole('navigation', { name: 'Music' })
+      await nav.getByRole('button', { name: mobile ? 'Library' : 'Your library', exact: true }).click()
       await page.getByRole('button', { name: /New playlist/ }).click()
       const dialog = page.getByRole('dialog')
       await dialog.getByLabel('Playlist name').fill('Extraction verification')

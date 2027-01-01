@@ -1,3 +1,4 @@
+import { createPlaylistActions } from './playlistActions.js'
 import { listeningPreferences } from '../core/listeningPreferences.js'
 import { listenForChatAudio, alertChat, isMuted } from '../lib/chatSound.js'
 import { readQueueSession, saveQueueSession } from '../platform/web/queueSession.js'
@@ -2286,133 +2287,6 @@ export function useEchoSyncController() {
     })
   }
 
-  function rememberPlaylistTrack(candidate) {
-    if (!candidate?.id) return
-    rememberTrack(candidate)
-  }
-
-  function openCreatePlaylist(candidate = null) {
-    if (requireAuth({ type: 'createPlaylist', track: candidate }, 'Log in to create playlists.')) return
-    setPendingPlaylistTrack(candidate)
-    setPlaylistDialog({ mode: 'create', playlist: null })
-  }
-
-  function openEditPlaylist(playlist) {
-    if (requireAuth({ type: 'library' }, 'Log in to edit playlists.')) return
-    setPendingPlaylistTrack(null)
-    setPlaylistDialog({ mode: 'edit', playlist })
-  }
-
-  function submitPlaylist({ name, description }) {
-    if (!currentUserId) return
-    if (playlistDialog?.mode === 'edit' && playlistDialog.playlist) {
-      const id = playlistDialog.playlist.id
-      setPlaylists((previous) => previous.map((playlist) => (
-        playlist.id === id ? { ...playlist, name, description } : playlist
-      )))
-      showToast('Playlist updated')
-    } else {
-      const playlist = {
-        id: uid('playlist'),
-        name,
-        description,
-        trackIds: pendingPlaylistTrack ? [pendingPlaylistTrack.id] : [],
-        createdAt: Date.now(),
-        visibility: settings.defaultPlaylistPublic === false ? 'private' : 'public',
-      }
-      if (pendingPlaylistTrack) {
-        rememberPlaylistTrack(pendingPlaylistTrack)
-        recordTasteSignal('playlist', { track: pendingPlaylistTrack })
-      }
-      setPlaylists((previous) => [playlist, ...previous])
-      setActivePlaylistId(playlist.id)
-      navigateView('library')
-      showToast('Playlist created')
-    }
-    setPlaylistDialog(null)
-    setPendingPlaylistTrack(null)
-  }
-
-  function deletePlaylist(playlist) {
-    if (!playlist) return
-    setPlaylists((previous) => previous.filter((item) => item.id !== playlist.id))
-    if (activePlaylistId === playlist.id) setActivePlaylistId(null)
-    showToast('Playlist deleted')
-  }
-
-  function addTrackToPlaylist(playlistId, candidate) {
-    if (!candidate?.id) return
-    rememberPlaylistTrack(candidate)
-    const playlist = playlists.find((item) => item.id === playlistId)
-    const alreadyAdded = Boolean(playlist?.trackIds.includes(candidate.id))
-    setPlaylists((previous) => previous.map((item) => (
-      item.id === playlistId && !item.trackIds.includes(candidate.id)
-        ? { ...item, trackIds: [...item.trackIds, candidate.id] }
-        : item
-    )))
-    if (!alreadyAdded) recordTasteSignal('playlist', { track: candidate })
-    showToast(`Added to ${playlist?.name || 'playlist'}`)
-    setAddTrack(null)
-  }
-
-  function removeTrackFromPlaylist(playlistId, trackId) {
-    setPlaylists((previous) => previous.map((playlist) => (
-      playlist.id === playlistId
-        ? { ...playlist, trackIds: playlist.trackIds.filter((id) => id !== trackId) }
-        : playlist
-    )))
-    showToast('Removed from playlist')
-  }
-
-  async function sharePlaylist(playlist) {
-    try {
-      const client=await getSupabaseClient()
-      if(!client || !currentUser?.cloud){showToast('Sign in to a cloud account to share this playlist');return}
-      const session=await client.auth.getSession()
-      if(session.error || !session.data?.session?.user)throw new Error('Sign in to share this playlist')
-      const result=await client.from('playlists').upsert({id:playlist.id,owner_id:session.data.session.user.id,name:playlist.name,description:playlist.description||'',visibility:'public',tracks:playlist.trackIds.map(id=>libraryRef.current[id]).filter(Boolean).map(track=>sanitizeTrack({...track,streamUrl:null,previewUrl:null,status:'pending',needsHydration:true}))})
-      if(result.error)throw result.error
-      setPlaylists(previous=>previous.map(item=>item.id===playlist.id?{...item,visibility:'public'}:item))
-      await navigator.clipboard.writeText(window.location.origin+'/playlist/'+encodeURIComponent(playlist.id))
-      showToast('Playlist link copied')
-    } catch(error){showToast(error.message || 'Playlist could not be shared','lock')}
-  }
-  function openPlaylist(playlist) {
-    if (requireAuth({ type: 'library' }, 'Log in to open your playlists.')) return
-    setActivePlaylistId(playlist.id)
-    navigateView('library')
-  }
-
-  function playPlaylist(playlist) {
-    if (requireAuth(
-      { type: 'playPlaylist', playlist },
-      'Log in to play your saved playlists.',
-    )) return
-    if (!playlist?.trackIds?.length) {
-      showToast('This playlist is still empty.', 'lock')
-      return
-    }
-    playlist.trackIds.forEach((id) => {
-      if (library[id]) rememberPlaylistTrack(library[id])
-    })
-    playSoloQueue(playlist.trackIds, 0)
-  }
-
-  function shufflePlaylist(playlist) {
-    if (requireAuth({ type: 'shufflePlaylist', playlist }, 'Log in to play your saved playlists.')) return
-    if (!playlist?.trackIds?.length) {
-      showToast('This playlist is still empty.', 'lock')
-      return
-    }
-    const shuffled = [...playlist.trackIds]
-    for (let index = shuffled.length - 1; index > 0; index -= 1) {
-      const swap = Math.floor(Math.random() * (index + 1))
-      ;[shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]]
-    }
-    playSoloQueue(shuffled, 0)
-    showToast('Shuffling your playlist')
-  }
-
   function toggleLike(trackOrId) {
     const trackId = likedTrackId(trackOrId)
     if (!trackId || trackId === 'empty') return
@@ -2725,6 +2599,17 @@ export function useEchoSyncController() {
     },
     updatePublicAccount:patch=>setAccounts(previous=>({...previous,[currentUserId]:{...previous[currentUserId],handle:patch.handle,name:patch.name||displayNameFromHandle(patch.handle),bio:patch.bio??previous[currentUserId]?.bio,avatarId:patch.avatarId??previous[currentUserId]?.avatarId,av1:patch.avatar?.av1||previous[currentUserId]?.av1,av2:patch.avatar?.av2||previous[currentUserId]?.av2,showActivity:patch.showActivity,allowInvites:patch.allowInvites}})),
   })
+  const {
+    openCreatePlaylist, openEditPlaylist, submitPlaylist, deletePlaylist,
+    addTrackToPlaylist, removeTrackFromPlaylist, sharePlaylist, openPlaylist,
+    playPlaylist, shufflePlaylist,
+  } = createPlaylistActions({
+    currentUser, currentUserId, settings, library, libraryRef, playlists, activePlaylistId,
+    playlistDialog, pendingPlaylistTrack, setPlaylistDialog, setPendingPlaylistTrack,
+    setPlaylists, setActivePlaylistId, setAddTrack, requireAuth, navigateView,
+    rememberTrack, recordTasteSignal, showToast, playSoloQueue,
+  })
+
   function rememberCloudTrack(track){const previous=libraryRef.current[track?.id];const incoming=previous?.streamUrl?{...track,streamUrl:previous.streamUrl,status:previous.status,quality:previous.quality}:track;if(incoming?.title&&cloudFingerprint(sanitizeTrack(incoming))!==cloudFingerprint(sanitizeTrack(previous||{})))rememberTrack(incoming)}
   const [publicProfiles,setPublicProfiles] = useState({})
   function handleCloudEvent(data){
