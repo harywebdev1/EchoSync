@@ -183,3 +183,20 @@ test('already migrated profile ignores another account’s local likes, taste an
   assert.deepEqual(data.playlists,[])
   assert.deepEqual(writes.map(([table])=>table),['profiles'])
 })
+
+import {syncPreferences} from '../src/core/listeningPreferences.js'
+
+test('two clients merge independent playback changes and ignore switched accounts',async()=>{
+  let listening = {autoplay:true, quality:'normal',token:'omit'}
+  const device = () => ({
+    getUser:async()=>({data:{user:{id:'a',user_metadata:{listening}}}}),
+    updateUser:async({data})=>{listening=data.listening;return {}}
+  })
+  const a=device(), b=device(), active=()=>true
+  await syncPreferences(a,'a',{autoplay:false},active)
+  await syncPreferences(b,'a',{quality:'saver',defaultVolume:2},active)
+  assert.deepEqual(await syncPreferences(a,'a',{},active),{autoplay:false,quality:'saver'})
+  await syncPreferences(b,'b',{quality:'high'},active)
+  await syncPreferences(a,'a',{quality:'high'},()=>false)
+  assert.equal(listening.quality,'saver')
+})

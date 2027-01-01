@@ -1,3 +1,4 @@
+import { listeningPreferences, syncPreferences } from '../core/listeningPreferences.js'
 import { useEffect, useRef, useState } from 'react'
 import { authenticateWithPreference, isSupabaseConfigured, getSupabaseClient } from '../lib/supabaseClient.js'
 import { createCloudAdapter, cloudFingerprint, mergeMigrationTaste } from '../cloud/cloudAdapter.js'
@@ -109,6 +110,66 @@ export function useCloudBackend(options) {
     saveTimer.current=timer
     return ()=>clearTimeout(timer)
   },[retry,configured,readyId,options.currentUser,options.liked,options.playlists,options.tasteProfile,options.library,options.recent,options.track?.id,options.isPlaying,options.activeRoom?.id,options.roomPlaybackActive])
+  // Use private account metadata so another device saving its library cannot
+  // overwrite listening preferences. Send only the keys changed locally.
+  const prefs = useRef(null)
+  useEffect(()=>{
+    if (!configured || !readyId || options.currentUser?.id !== readyId) return
+    const state = {previous:listeningPreferences(latest.current.settings), pending:{}, busy:false}
+    prefs.current = state
+    const active = () => prefs.current === state && applied.current === readyId
+    const refresh = async () => {
+      if (!active() || state.busy || !navigator.onLine) return
+      state.busy = true
+      const changes = state.pending
+      state.pending = {}
+      try {
+        const client = await getSupabaseClient()
+        const remote = await syncPreferences(client.auth,readyId,changes,active)
+        if (!active() || !remote) return
+        const patch = Object.fromEntries(Object.entries(remote).filter(([key,value])=>
+          !(key in state.pending) && state.previous[key] !== value))
+        if (Object.keys(patch).length) {
+          Object.assign(state.previous,patch)
+          latest.current.applyPreferences(patch)
+        }
+      } catch {
+        state.pending = {...changes,...state.pending}
+        if (active() && Object.keys(changes).length) latest.current.showToast('Saved locally. Settings will sync when you return.')
+      } finally {
+        state.busy = false
+        if (active() && state.retry) { state.retry=false; state.schedule() }
+      }
+    }
+    state.schedule = () => {
+      clearTimeout(state.timer)
+      if (state.busy) state.retry=true
+      else state.timer=setTimeout(refresh,450)
+    }
+    const resume = () => { if (!document.hidden) state.schedule() }
+    window.addEventListener('online',resume)
+    window.addEventListener('focus',resume)
+    document.addEventListener('visibilitychange',resume)
+    refresh()
+    return ()=>{
+      prefs.current=null
+      clearTimeout(state.timer)
+      window.removeEventListener('online',resume)
+      window.removeEventListener('focus',resume)
+      document.removeEventListener('visibilitychange',resume)
+    }
+  },[configured,readyId,options.currentUser?.id])
+  useEffect(()=>{
+    const state=prefs.current
+    if (!state) return
+    const next=listeningPreferences(options.settings)
+    for (const [key,value] of Object.entries(next)) {
+      if (state.previous[key]!==value) state.pending[key]=value
+    }
+    state.previous=next
+    if (Object.keys(state.pending).length) state.schedule()
+  },[options.settings])
+
   function handleOwn(data){if(!data.profile || data.profile.id!==applied.current || dirty.current)return;const signature=ownSignature(data);if(signature===seenOwn.current)return;seenOwn.current=signature;privacy.current=data.profile.privacy_settings||{};latest.current.onRemoteLibrary(data)}
   async function join(code,roomId=null){const client=await getSupabaseClient();return createCloudAdapter(client).join(roomId,code)}
   async function auth(mode,input) {

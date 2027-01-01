@@ -1,3 +1,4 @@
+import { listeningPreferences } from '../core/listeningPreferences.js'
 import { listenForChatAudio, alertChat, isMuted } from '../lib/chatSound.js'
 import { readQueueSession, saveQueueSession } from '../platform/web/queueSession.js'
 import { createRemoteVoice } from '../services/remoteVoice.js'
@@ -1019,11 +1020,11 @@ export function useEchoSyncController() {
     audioRef.current?.pause()
   }, [])
 
-  function hydrateUser(id) {
+  function hydrateUser(id, remote) {
     const userLikes = readUserValue(LIKES_KEY, id, [])
     const userPlaylists = readUserValue(PLAYLISTS_KEY, id, [])
     const userRecent = readUserValue(RECENT_KEY, id, [])
-    const userSettings = { ...DEFAULT_SETTINGS, ...(readUserValue(SETTINGS_KEY, id, {}) || {}) }
+    const userSettings = { ...DEFAULT_SETTINGS, ...(readUserValue(SETTINGS_KEY, id, {}) || {}), ...listeningPreferences(remote) }
     ;(Array.isArray(userLikes) ? userLikes : []).forEach((entry) => {
       if (!entry?.title) return
       const track = sanitizeTrack(entry)
@@ -1087,9 +1088,9 @@ export function useEchoSyncController() {
     setPendingPlaylistTrack(null)
   }
 
-  function finishAuth(id, remember) {
+  function finishAuth(id, remember, remote) {
     writeActiveSession(id, remember)
-    hydrateUser(id)
+    hydrateUser(id, remote)
     setCurrentUserId(id)
     setAuthOpen(false)
     setAuthReason('')
@@ -2689,7 +2690,8 @@ export function useEchoSyncController() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeRoomId])
 
-  const cloud=useCloudBackend({currentUser,liked:likedSet,playlists,tasteProfile,library,recent,isPlaying,track,activeRoom,roomPlaybackActive,showToast,
+  const cloud=useCloudBackend({currentUser,settings,
+    applyPreferences:patch=>saveUserSettings(patch,{silent:true}),liked:likedSet,playlists,tasteProfile,library,recent,isPlaying,track,activeRoom,roomPlaybackActive,showToast,
     legacyMigration:()=>{
       if(!isSupabaseConfigured() || currentUser?.cloud)return null
       const id = readLegacyUserId()
@@ -2709,7 +2711,7 @@ export function useEchoSyncController() {
       writeUserValue(TASTE_PROFILE_KEY,user.id,p.taste_profile||{})
       writeUserValue(RECENT_KEY,user.id,p.activity_status?.recent||[])
       writeUserValue(PLAYLISTS_KEY,user.id,data.playlists.map(list=>({...list,trackIds:(list.tracks||[]).map(t=>t.id)})))
-      finishAuth(user.id,true)
+      finishAuth(user.id,true,user.user_metadata?.listening)
       // PostgreSQL hydration must not depend on a successful local cache write.
       setLiked(likedIdsFrom(p.liked_tracks||[]));setTasteProfile(previous => ({...normalizeTasteProfile(p.taste_profile), sessionMomentum: previous.sessionMomentum || []}));setRecent(p.activity_status?.recent||[])
       setPlaylists(data.playlists.map(list=>({...list,trackIds:(list.tracks||[]).map(t=>t.id)})))
