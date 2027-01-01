@@ -74,7 +74,7 @@ export const HomeView = memo(function HomeView({ dynamicCatalogTracks = [], curr
   const pages = Math.max(1, Math.ceil(quickPicks.length / (desktopPages?8:4)))
   const quickIdentity=quickPicks.map(track=>track.id).join('|')
   useEffect(()=>{quickGrid.current?.scrollTo({left:0});if(quickPage)setQuickPage(0)},[quickIdentity])
-  const movePage = direction => { const node = quickGrid.current; if (node) node.scrollTo({ left: (node.clientWidth + (desktopPages?16:14)) * Math.max(0, Math.min(pages - 1, quickPage + direction)), behavior: 'smooth' }) }
+  const movePage = direction => { const node = quickGrid.current; if (node) node.scrollTo({ left: (node.clientWidth + (desktopPages?16:14)) * ((quickPage + direction + pages) % pages), behavior: 'smooth' }) }
   const showcaseTracks = useMemo(() => {
     const seen = new Set()
     return [...radio, ...quickPicks, ...recent, ...ranked].filter((track) => {
@@ -147,7 +147,7 @@ export const HomeView = memo(function HomeView({ dynamicCatalogTracks = [], curr
         {seeds.length>1 && <button className="station-change" aria-label="Change radio artist" onClick={()=>setStationIndex(i=>i+1)}><Shuffle size={16}/></button>}
         <span className="record" aria-hidden="true"/>
         <span className="radio-seed" aria-live="polite">{seed?.artist || artists[0] || 'Finding artists'}</span>
-        <button className="panel-action" disabled={!seed} onClick={startStation}><Play/> Start radio</button>
+        <button className="panel-action" disabled={!seed} onClick={startStation}><Play/> Artist & similar</button>
       </MixPanel>
       <MixPanel as="div" tone="together">
         <strong>Listen together <button aria-label="Browse rooms" onClick={()=>onNavigate("rooms")}><ArrowUpRight/></button></strong>
@@ -170,7 +170,7 @@ export const HomeView = memo(function HomeView({ dynamicCatalogTracks = [], curr
       {!recent.length && !favorites.length && <button className="text-btn" onClick={onBrowse}>Find your first song</button>}
     </div> : <>
     {live.status === 'error' && home.status === 'error' && <p className="mood-notice" role="status">Live picks are offline. Showing your saved rotation.</p>}
-    <section className="home-section quick-picks-section"><div className="home-section-head"><div><h2>Quick picks</h2></div><div className="shelf-actions"><button className="text-btn" onClick={home.refresh} aria-label="Refresh Home recommendations">Refresh</button><button className="icon-btn" aria-label="Previous Quick picks page" disabled={quickPage===0} onClick={()=>movePage(-1)}><ChevronLeft/></button><button className="icon-btn" aria-label="Next Quick picks page" disabled={quickPage>=pages-1} onClick={()=>movePage(1)}><ChevronRight/></button></div></div>
+    <section className="home-section quick-picks-section"><div className="home-section-head"><div><h2>Quick picks</h2></div><div className="shelf-actions"><button className="text-btn" onClick={home.refresh} aria-label="Refresh Home recommendations">Refresh</button><button className="icon-btn" aria-label="Previous Quick picks page" disabled={pages<2} onClick={()=>movePage(-1)}><ChevronLeft/></button><button className="icon-btn" aria-label="Next Quick picks page" disabled={pages<2} onClick={()=>movePage(1)}><ChevronRight/></button></div></div>
       <div className="quick-grid" data-testid="quick-grid" ref={quickGrid} onScroll={e=>{const next=Math.round(e.currentTarget.scrollLeft/(e.currentTarget.clientWidth+(desktopPages?16:14)));if(next!==quickPage)setQuickPage(next)}}>{quickPicks.map(track=><UniversalTrackRow key={track.id} className="quick-card" track={track} tracks={quickPicks} onPlay={onPlayTrack} onLike={onLike} onQueue={onQueue} liked={liked.includes(track.id)} onOpenArtist={onOpenArtist} onPrefetch={onPrefetch}/>)}</div>
       <div className="quick-pagination"><span>Page {quickPage+1} of {pages}</span></div>
       {!quickPicks.length && home.status==='loading' && <div className="loading-tracks" role="status" aria-label="Loading songs">{[1,2,3,4].map(key=><i key={key}/>)}</div>}

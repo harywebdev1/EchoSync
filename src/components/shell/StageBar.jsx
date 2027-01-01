@@ -9,8 +9,8 @@ import { ModalShell } from '../modals/ModalShell.jsx'
 
 function ThemeSwitch() {
   const [light, setLight] = useState(() => {
-    try { return localStorage.getItem('echosync.theme') === 'light' }
-    catch { return false }
+    try { return localStorage.getItem('echosync.theme') !== 'dark' }
+    catch { return true }
   })
   useEffect(() => {
     document.documentElement.dataset.theme = light ? 'light' : 'dark'

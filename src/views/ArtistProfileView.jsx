@@ -10,7 +10,7 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react'
-import { fetchYtArtist } from '../lib/appServices.js'
+import { fetchYtArtist, fetchYtSearch } from '../lib/appServices.js'
 
 const WIDE_SIZE = '=w1280-h532-l90-rj'
 const SQUARE_SIZE = '=w544-h544-l90-rj'
@@ -71,12 +71,14 @@ export function ArtistProfileView({
   const [status, setStatus] = useState('loading')
   const [attempt,retry] = useState(0)
   const [expanded, setExpanded] = useState(false)
+  const [catalog, setCatalog] = useState([])
   const [showAll, setShowAll] = useState(false)
   const key = `${profile?.browseId || ''}:${profile?.slug || ''}:${profile?.name || ''}`
 
   useEffect(() => {
     let cancelled = false
     setArtist(null)
+    setCatalog([])
     setStatus('loading')
     setExpanded(false)
     setShowAll(false)
@@ -85,6 +87,9 @@ export function ArtistProfileView({
         if (cancelled) return
         if (data?.name) {
           setArtist(data)
+          fetchYtSearch(data.name, 50).then(items=>{
+            if (!cancelled) setCatalog(items)
+          }).catch(()=>{})
           setStatus('ready')
         } else {
           setStatus('error')
@@ -99,22 +104,30 @@ export function ArtistProfileView({
   const name = artist?.name || profile?.name || 'Artist'
   useEffect(()=>{if(artist?.name)onTitle?.(artist.name)},[artist?.name,onTitle])
   const localTracks = useMemo(() => {
-    if (status !== 'error' || !profile?.name) return []
-    const target = profile.name.trim().toLowerCase()
-    return Object.values(library || {}).filter(track => {
+    if (status === 'loading' || !name) return []
+    const target = name.trim().toLowerCase()
+    return [...catalog,...Object.values(library || {})].filter(track => {
       if (!track?.id || track.id === 'empty') return false
       const credits = Array.isArray(track.artists) ? track.artists : []
-      return credits.some(credit => credit?.browseId && credit.browseId === profile.browseId) ||
-        [track.artist,...credits.map(credit=>credit?.name)].some(label=>typeof label==='string' && label.trim().toLowerCase()===target)
+      return credits.some(credit => credit?.browseId && credit.browseId === (artist?.browseId || profile?.browseId)) ||
+        [...(track.artist || "").split(/,\s*/),...credits.map(credit=>credit?.name)].some(label=>typeof label==='string' && label.trim().toLowerCase()===target)
     })
-  }, [status,library,profile?.name,profile?.browseId])
-  const songs = artist?.songs?.length ? artist.songs : localTracks
+  }, [status,catalog,library,name,artist?.browseId,profile?.browseId])
+  const songs = useMemo(() => {
+    const seen = new Set()
+    return [...(artist?.songs || []), ...localTracks].filter(song=>{
+      const id = song.youtubeVideoId || song.videoId || song.id
+      if (!id || seen.has(id)) return false
+      seen.add(id)
+      return true
+    })
+  }, [artist,localTracks])
   const albums = artist?.albums || []
   const related = artist?.relatedArtists || []
   const banner = wideArtwork(artist?.banner || artist?.avatar || '')
   const bio = artist?.bio || artist?.description || ''
   const subscribers = artist?.subscribers || 'Artist on YouTube Music'
-  const shownSongs = showAll ? songs : songs.slice(0, 5)
+  const shownSongs = showAll ? songs : songs.slice(0, 10)
   const canPlay = songs.length > 0
 
   const shareUrl = useMemo(() => {
@@ -125,12 +138,12 @@ export function ArtistProfileView({
   const startShuffle = () => {
     if (!canPlay) return
     const shuffled = shuffleList(songs)
-    onPlay?.(shuffled[0], shuffled, { radio: true })
+    onPlay?.(shuffled[0], shuffled)
   }
 
   const startRadio = () => {
     if (!canPlay) return
-    onPlay?.(songs[0], songs, { radio: true })
+    onPlay?.(songs[0], songs.slice(0,3), { radio: true })
   }
 
   const share = async () => {
@@ -156,8 +169,8 @@ export function ArtistProfileView({
             {name}
 
           </h1>
-          <p className="artist-subscribers">{localTracks.length ? 'From your library' : subscribers}</p>
-          {localTracks.length > 0 && <button className="text-btn" onClick={()=>retry(n=>n+1)}>Reload artist</button>}
+          <p className="artist-subscribers">{status === 'error' ? 'From your library' : subscribers}</p>
+          {status === "error" && localTracks.length > 0 && <button className="text-btn" onClick={()=>retry(n=>n+1)}>Reload artist</button>}
           {bio && (
             <div className={`artist-bio-wrap ${expanded ? 'expanded' : ''}`}>
               <p className="artist-bio">{bio}</p>
@@ -196,7 +209,7 @@ export function ArtistProfileView({
             <section className="profile-section" aria-label={`Songs by ${name}`}>
               <div className="profile-section-head">
                 <h2>Songs</h2>
-                {songs.length > 5 && (
+                {songs.length > 10 && (
                   <button className="profile-show-all" onClick={() => setShowAll((value) => !value)}>
                     {showAll ? 'Show less' : `Show all ${songs.length}`}
                   </button>

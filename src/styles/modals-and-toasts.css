@@ -1715,56 +1715,6 @@
   }
 }
 
-.es-toast-viewport .preview-ended-card {
-  position: static;
-  left: auto;
-  right: auto;
-  bottom: auto;
-  z-index: auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 10px;
-  width: min(380px, calc(100vw - 28px));
-  max-width: 100%;
-  padding: 11px 14px;
-  border: 1px solid rgba(var(--song-accent-rgb, 145, 100, 210), 0.32);
-  border-radius: 14px;
-  background: rgba(16, 18, 26, 0.92);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-  animation: es-toast-in 180ms ease both;
-}
-
-.es-toast-viewport .preview-ended-card p {
-  flex: 1 1 calc(100% - 30px);
-  min-width: 0;
-  margin: 0;
-  color: var(--text);
-  font-size: 12.5px;
-  line-height: 1.4;
-}
-
-.es-toast-viewport .preview-ended-icon {
-  display: inline-flex;
-  flex: 0 0 auto;
-  color: var(--song-accent, var(--accent));
-}
-
-.es-toast-viewport .preview-ended-actions {
-  display: flex;
-  flex: 1 1 100%;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-}
-
-.es-toast-viewport .preview-ended-actions button {
-  min-height: 0;
-}
-
 @keyframes es-toast-in-top {
   from {
     opacity: 0;

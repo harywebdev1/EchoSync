@@ -8,7 +8,7 @@ const EXIT_MS = 180
 /**
  * The one and only notification surface in the app.
  *
- * Every transient toast and the persistent preview-ended notice render inside
+ * All transient notifications render inside
  * this fixed viewport so nothing can drift into a view or drawer. Only one
  * notification exists at a time — a newer toast replaces the previous one.
  */

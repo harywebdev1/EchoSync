@@ -30,8 +30,6 @@ import { useEffect, useRef, useState } from 'react'
 import { webMediaSession } from '../platform/web/mediaSession.js'
 import { useMediaSession } from './useMediaSession.js'
 
-const GUEST_PREVIEW_SECONDS = 30
-export const GUEST_PREVIEW_BANNER = 'Sign in to hear full tracks.'
 
 export function usePlaybackEngine({
     mediaSession = webMediaSession,
@@ -62,9 +60,6 @@ export function usePlaybackEngine({
     setCrossfadeGain,
     setStreamRecovering,
     setRecoverySignal,
-    guestPreview,
-    setGuestPreview,
-    setPreviewCard,
     activeRoomId,
     setRooms,
     currentUserId,
@@ -163,12 +158,8 @@ export function usePlaybackEngine({
   useEffect(() => {
     return () => { transition.current += 1 }
   }, [autoplay, repeatMode, currentUserId, roomPlaybackActive])
-  const guestPreviewRef = useRef(false)
-  const previewGateRef = useRef(false)
-  const previewUpgradeRef = useRef(false)
   const prefetchInFlightRef = useRef(new Set())
   const radioPrimedRef = useRef(new Set())
-  const openPreviewGateRef = useRef(() => {})
   const preloadedNextTrackRef = useRef(null)
   const resumeOnVisibleRef = useRef(false)
   const offlineResume = useRef(null)
@@ -289,7 +280,7 @@ export function usePlaybackEngine({
     frameCallbacksRef.current = {
         onDuration:total => {
           if (cancelled || activeBackendRef.current !== 'iframe') return
-          setDuration(guestPreviewRef.current ? Math.min(total,GUEST_PREVIEW_SECONDS) : total)
+          setDuration(total)
           setLibrary(previous => {
             if (previous[id]?.duration === total) return previous
             const next = { ...previous, [id]: { ...previous[id], duration:total } }
@@ -302,7 +293,6 @@ export function usePlaybackEngine({
         onPlaying:() => { if (!cancelled && activeBackendRef.current === 'iframe') { failedTrackIdsRef.current.delete(id);setBuffering(false); setStreamRecovering(false) } },
         onProgress:(time,total) => {
           if (cancelled || activeBackendRef.current !== 'iframe') return
-          if (guestPreviewRef.current && time >= GUEST_PREVIEW_SECONDS) { youtubeRef.current?.pauseVideo(); updatePlaybackProgress(GUEST_PREVIEW_SECONDS); openPreviewGate(); return }
           learnListening(time); updatePlaybackProgress(time); mediaSession?.position(time,total)
         },
         onEnded:() => { if (!cancelled && activeBackendRef.current === 'iframe') handleEndedRef.current?.() }, onError:fail,
@@ -353,51 +343,6 @@ export function usePlaybackEngine({
     // Remote Room commands can select catalog-only tracks without a local click.
     if (isPlaying && track?.id && track.id !== 'empty' && !track.streamUrl && track.status === 'pending') ensurePlayable(track)
   }, [isPlaying, track?.id, track?.streamUrl, track?.status])
-
-  useEffect(() => {
-    guestPreviewRef.current = Boolean(guestPreview)
-    if (!guestPreview) {
-      previewGateRef.current = false
-      setPreviewCard(false)
-    }
-  }, [guestPreview, setPreviewCard])
-
-  function openPreviewGate() {
-    previewGateRef.current = true
-    guestPreviewRef.current = true
-    setGuestPreview(true)
-    setIsPlaying(false)
-    isPlayingRef.current = false
-    setBuffering(false)
-    setPreviewCard(true)
-  }
-  openPreviewGateRef.current = openPreviewGate
-
-  // Dismissible end-card action: restart the same 30 second preview without
-  // forcing the auth modal on the listener.
-  function replayGuestPreview() {
-    setPreviewCard(false)
-    previewGateRef.current = false
-    sleepPausedRef.current = false
-    const audio = audioRef.current
-    if (frameActive) { youtubeRef.current?.seekTo(0); setIsPlaying(true); return }
-    if (audio && track?.streamUrl) {
-      try {
-        audio.currentTime = 0
-      } catch {
-        /* metadata may still settle */
-      }
-      updatePlaybackProgress(0)
-      setIsPlaying(true)
-      return
-    }
-    if (track?.id) startGuestPreview(track, queue)
-  }
-
-  function previewSeconds(track) {
-    const full = Number(track?.duration) || GUEST_PREVIEW_SECONDS
-    return Math.min(GUEST_PREVIEW_SECONDS, Math.max(1, full))
-  }
 
   // A shelf can contain dozens of rows. Persisting each one before the click
   // repaints delays the dock update, so context catalog writes run one task
@@ -760,7 +705,7 @@ export function usePlaybackEngine({
     playbackProgressStore.set(0)
     setCurrentByRoom((previous) => ({ ...previous, [key]: index }))
     updatePlaybackProgress(0)
-    setDuration(guestPreviewRef.current ? previewSeconds(candidate) : (candidate?.duration || 0))
+    setDuration(candidate?.duration || 0)
     pendingSeekRef.current = null
     // Re-selecting the active Quick Pick must restart even when React batches
     // the pause/play state updates and the source URL stays identical.
@@ -866,17 +811,25 @@ export function usePlaybackEngine({
 
   // Playing any track immediately fills Up Next from that track's official
   // RDAMVM radio. The queue keeps its current order; radio rows are appended.
-  function primeRadioQueue(candidate) {
+  function primeRadioQueue(candidate, explicit = false) {
     const videoId = recommendationVideoId(candidate)
-    if (activeRoomRef.current || !videoId) return
+    if (activeRoomRef.current) return
     const sourceQueue = soloQueueRef.current
-    fetchYtRadio(videoId, { limit: 25, artist: candidate.artist })
-      .then((tracks) => {
+    const station = videoId ? fetchYtRadio(videoId, { limit: 25, artist: candidate.artist }) : Promise.resolve([])
+    station.catch(()=>[]).then(async tracks => {
+        if (explicit && candidate.artist && !tracks.some(item=>!sourceQueue.includes(item.id))) {
+          tracks = await fetchYtSearch(candidate.artist, 30).catch(()=>[])
+          tracks = tracks.filter(item=>item.artist?.toLowerCase().includes(candidate.artist.toLowerCase()))
+        }
         if (activeRoomRef.current || soloQueueRef.current !== sourceQueue) return
         const existing = new Set(sourceQueue)
         const extra = (Array.isArray(tracks) ? tracks : [])
           .filter((item) => item?.id && item.id !== candidate.id && !existing.has(item.id))
-        if (!extra.length) return
+        if (!extra.length) {
+          if (explicit) showToast('No more radio tracks available for this artist.')
+          return
+        }
+        if (explicit) showToast(candidate.artist + ' radio · ' + extra.length + ' more tracks')
         libraryRef.current = { ...libraryRef.current, ...Object.fromEntries(extra.map(item => [item.id, sanitizeTrack(item)])) }
         setLibrary((previous) => {
           const next = { ...previous }
@@ -998,72 +951,6 @@ export function usePlaybackEngine({
     }
   }
 
-  async function prepareGuestPreview(candidate) {
-    // Guest access limits are separate from source validation: never use preview URLs.
-    return ensurePlayable(candidate)
-  }
-
-  async function startGuestPreview(candidate, contextTracks = null) {
-    if (!candidate?.id) return
-    // Synchronous stage: the dock, artwork and loading ring update in the same
-    // tick as the click. Stream resolution continues in the background.
-    guestPreviewRef.current = true
-    previewGateRef.current = false
-    setGuestPreview(true)
-    setPreviewCard(false)
-    const staged = stageTrack(candidate, { usePreview: true }) || candidate
-    const context = Array.isArray(contextTracks) ? contextTracks.filter((item) => item?.id) : []
-    rememberContextTracks(context, staged.id)
-    const contextIds = context.map((item) => item.id)
-    const naturalIds = contextIds.includes(staged.id)
-      ? contextIds
-      : soloQueue.includes(staged.id)
-        ? soloQueue
-        : [...soloQueue, staged.id]
-    const playOrder = commitSoloQueue(naturalIds, {
-      currentId: staged.id,
-      shuffle: shuffleEnabled,
-    })
-    const index = Math.max(0, playOrder.indexOf(staged.id))
-    const wasRoomView = viewRef.current === 'room'
-    if (wasRoomView) suspendRoomPlayback()
-    soloResumeRef.current = null
-    if (wasRoomView) {
-      setView('home')
-      viewRef.current = 'home'
-    }
-    audioRef.current?.pause()
-    setIsPlaying(false)
-    beginPlayback(SOLO_ROOM_ID, playOrder, index, staged)
-    const publish = (playable) => {
-      if (!playable) return false
-      setLibrary((previous) => ({
-        ...previous,
-        [playable.id]: sanitizeTrack({
-          ...previous[playable.id],
-          ...playable,
-          title: previous[playable.id]?.title || playable.title,
-          cover: previous[playable.id]?.cover || playable.cover,
-        }),
-      }))
-      return true
-    }
-    const attempt = async (round) => {
-      if(queueIdsRef.current[currentIndexRef.current]!==candidate.id)return
-      const playable = await prepareGuestPreview(candidate).catch(() => null)
-      if(queueIdsRef.current[currentIndexRef.current]!==candidate.id)return
-      if (publish(playable)) return
-      // A congested link can time out every provider at once. Retry silently
-      // instead of leaving the listener with a paused player.
-      if (round >= 2) return
-      if (!guestPreviewRef.current) return
-      setTimeout(() => {
-        if (guestPreviewRef.current && isPlayingRef.current) attempt(round + 1)
-      }, 1500 * (round + 1))
-    }
-    await attempt(0)
-  }
-
   async function playIndex(index) {
     if (!canControl) {
       lockToast()
@@ -1073,10 +960,6 @@ export function usePlaybackEngine({
     const bounded = Math.max(0, Math.min(index, queueIds.length - 1))
     const candidate = queue[bounded] || library[queueIds[bounded]] || SEED_BY_ID[queueIds[bounded]]
     if (!candidate) return
-    if (!currentUser) {
-      startGuestPreview(candidate, queue)
-      return
-    }
     const staged = stageTrack(candidate) || candidate
     startPlaybackAt(bounded, staged)
     ensurePlayable(candidate).then((playable) => {
@@ -1097,10 +980,6 @@ export function usePlaybackEngine({
     transition.current += 1
     offlineResume.current=null
     resumeOnVisibleRef.current=false
-    if (!currentUser && guestPreviewRef.current && Number(progressRef.current) >= GUEST_PREVIEW_SECONDS - 0.1) {
-      openPreviewGate()
-      return
-    }
     if (sleepPausedRef.current) {
       sleepPausedRef.current = false
       if (roomPlaybackActive) { pendingSeekRef.current = roomClockTime(); setSeekSignal(value => value + 1) }
@@ -1126,16 +1005,6 @@ export function usePlaybackEngine({
     if (!queueIds.length) {
       showToast('Add a song to start listening.')
       return
-    }
-    if (!currentUser) {
-      if (track.id === 'empty') {
-        await playIndex(0)
-        return
-      }
-      if (!guestPreviewRef.current) {
-        await startGuestPreview(track, queue)
-        return
-      }
     }
     if (track.id === 'empty') {
       await playIndex(0)
@@ -1203,17 +1072,40 @@ export function usePlaybackEngine({
     await playIndex((currentIndex + 1) % queueIds.length)
   }
 
+  // A new search or mix can replace the whole queue. Keep the actual listening
+  // path separate from its current order and never carry it between accounts.
+  const history = useRef([])
+  useEffect(() => { history.current = [] }, [currentUserId, roomPlaybackActive])
+  useEffect(() => {
+    if (roomPlaybackActive || !track?.id || track.id === 'empty') return
+    const path = history.current
+    if (path.at(-1)?.id !== track.id) path.push(track)
+    else path[path.length - 1] = track
+    if (path.length > 100) path.shift()
+  }, [track, roomPlaybackActive, currentUserId])
+
   async function previousTrack() {
     if (!canControl) {
       lockToast()
       return
     }
-    if (getPlaybackTime() > 4) {
-      seekTo(0)
+    if (!queueIds.length) return
+    const path = history.current
+    if (!roomPlaybackActive && path.length > 1) {
+      path.pop()
+      const previous = path.at(-1)
+      const index = queueIds.indexOf(previous.id)
+      if (index >= 0) return playIndex(index)
+      const restored = libraryRef.current[previous.id] || previous
+      const order = [previous.id, ...queueIds.slice(currentIndex), ...queueIds.slice(0,currentIndex)]
+      commitSoloQueue(order, { order })
+      const staged = stageTrack(restored) || restored
+      beginPlayback(SOLO_ROOM_ID, order, 0, staged)
+      ensurePlayable(restored).catch(()=>{})
       return
     }
-    if (!queueIds.length) return
-    await playIndex((currentIndex - 1 + queueIds.length) % queueIds.length)
+    if (currentIndex > 0) return playIndex(currentIndex - 1)
+    seekTo(0)
   }
 
   function seekTo(seconds) {
@@ -1221,18 +1113,6 @@ export function usePlaybackEngine({
     if (canControl) invalidateRecovery()
     if (!canControl) {
       lockToast()
-      return
-    }
-    if (!currentUser && guestPreviewRef.current && Number(seconds) > GUEST_PREVIEW_SECONDS) {
-      try {
-        if (track.streamUrl) audioRef.current.currentTime = GUEST_PREVIEW_SECONDS
-      } catch {
-        /* ignore */
-      }
-      updatePlaybackProgress(GUEST_PREVIEW_SECONDS)
-      setIsPlaying(false)
-      audioRef.current?.pause()
-        openPreviewGate()
       return
     }
     if (!track.streamUrl && !frameActive) return
@@ -1265,14 +1145,6 @@ export function usePlaybackEngine({
     if (event?.currentTarget === audioRef.current && activeBackendRef.current !== 'audio') return
     if (sleepPausedRef.current) return
     if (onSleepTrackEnded()) return
-    if (!currentUser && guestPreviewRef.current) {
-      setIsPlaying(false)
-      isPlayingRef.current = false
-      audioRef.current?.pause()
-      updatePlaybackProgress(GUEST_PREVIEW_SECONDS)
-      openPreviewGate()
-      return
-    }
     if(track?.id && track.id!=='empty' && !listeningRef.current.completed) {recordTasteSignal('complete',{track,affinityAwarded:listeningRef.current.awarded});listeningRef.current.completed=true}
     const ticket = ++transition.current
     const roomAtEnd = activeRoomRef.current
@@ -1705,9 +1577,6 @@ export function usePlaybackEngine({
         lockToast()
         return
       }
-    } else if (!currentUser) {
-      startGuestPreview(candidate, contextTracks)
-      return
     }
     if (playRequestRef.current.id === candidate.id) return
     const ticket = ++transition.current
@@ -1790,10 +1659,6 @@ export function usePlaybackEngine({
     const index = Math.max(0, Math.min(startIndex, clean.length - 1))
     const candidate = library[clean[index]] || SEED_BY_ID[clean[index]]
     if (!candidate) return
-    if (!currentUser) {
-      startGuestPreview(candidate, clean.map((id) => library[id] || SEED_BY_ID[id]).filter(Boolean))
-      return
-    }
     const wasRoomView = viewRef.current === 'room'
     if (wasRoomView) suspendRoomPlayback()
     soloResumeRef.current = null
@@ -1823,11 +1688,6 @@ export function usePlaybackEngine({
   async function playSoloTrack(candidate, contextTracks = null, options = {}) {
     if(activeRoomRef.current){searchTargetRef.current={mode:'room',roomId:activeRoomRef.current};return playSearchTrack(candidate,contextTracks)}
     if (!candidate?.id) return
-    if (!currentUser) {
-      startGuestPreview(candidate, contextTracks)
-      return
-    }
-    setPreviewCard(false)
     const context = Array.isArray(contextTracks) ? contextTracks.filter((item) => item?.id) : []
     rememberContextTracks(context, candidate.id)
     const staged = stageTrack(candidate) || candidate
@@ -1852,7 +1712,7 @@ export function usePlaybackEngine({
     audioRef.current?.pause()
     setIsPlaying(false)
     beginPlayback(SOLO_ROOM_ID, playOrder, index, staged)
-    if (options.radio || (autoplay && !context.length)) primeRadioQueue(staged)
+    if (options.radio || (autoplay && !context.length)) primeRadioQueue(staged, options.radio)
     ensurePlayable(candidate).then((playable) => {
       if (!playable) return
       setLibrary((previous) => ({ ...previous, [playable.id]: sanitizeTrack({ ...previous[playable.id], ...playable }) }))
@@ -1917,15 +1777,6 @@ export function usePlaybackEngine({
             learnListening(time)
             progressRef.current = time
             playbackProgressStore.set(time)
-            if (!currentUser && guestPreviewRef.current && time >= GUEST_PREVIEW_SECONDS - 0.05) {
-              audio.pause()
-              setIsPlaying(false)
-              isPlayingRef.current = false
-              progressRef.current = GUEST_PREVIEW_SECONDS
-              playbackProgressStore.set(GUEST_PREVIEW_SECONDS)
-              openPreviewGate()
-              return
-            }
             mediaSession?.position(time, audio.duration, audio.playbackRate)
             if (Number.isFinite(audio.duration) && audio.duration > 0 && audio.buffered.length) {
               const end = audio.buffered.end(audio.buffered.length - 1)
@@ -1943,18 +1794,6 @@ export function usePlaybackEngine({
               playAttemptIdRef.current += 1
               clearResolvedStream(track.id)
               handleAudioError()
-              return
-            }
-            if (!currentUser && guestPreviewRef.current) {
-              if (Number.isFinite(audio.duration) && audio.duration > 0) setDuration(Math.min(audio.duration, GUEST_PREVIEW_SECONDS))
-              if (pendingSeekRef.current != null) {
-                try {
-                  audio.currentTime = Math.min(pendingSeekRef.current, GUEST_PREVIEW_SECONDS)
-                } catch {
-                  /* ignore */
-                }
-                pendingSeekRef.current = null
-              }
               return
             }
             if (Number.isFinite(audio.duration) && audio.duration > 0) setDuration(audio.duration)
@@ -2006,53 +1845,8 @@ export function usePlaybackEngine({
     audio.src = sourceUrl
     audio.load()
     updatePlaybackProgress(0)
-    setDuration(guestPreviewRef.current ? previewSeconds(track) : (track?.duration || 0))
+    setDuration(track?.duration || 0)
   }, [track?.streamUrl, track?.duration])
-
-  // A guest preview auto-upgrades the instant the account is created or the
-  // listener signs in: same track, same position, now the full-length stream.
-  useEffect(() => {
-    if (!currentUser || !guestPreviewRef.current || previewUpgradeRef.current) return
-    const current = track
-    if (!current?.id || current.id === 'empty') {
-      guestPreviewRef.current = false
-      setGuestPreview(false)
-      return
-    }
-    previewUpgradeRef.current = true
-    const resumeTime = Math.max(0, Number(audioRef.current?.currentTime) || Number(progressRef.current) || 0)
-    const wasPlaying = isPlayingRef.current
-    ;(async () => {
-      try {
-        const playable = await ensurePlayable({
-          ...current,
-          streamUrl: null,
-          youtubeVideoId: null,
-          previewUrl: null,
-          preview: false,
-          needsHydration: true,
-          status: 'pending',
-        })
-        if (!playable) return
-        guestPreviewRef.current = false
-        previewGateRef.current = false
-        setGuestPreview(false)
-        setLibrary((previous) => ({ ...previous, [playable.id]: playable }))
-        pendingSeekRef.current = playable.duration
-          ? Math.min(resumeTime, Math.max(0, playable.duration - 3))
-          : resumeTime
-        setSeekSignal((value) => value + 1)
-        setDuration(playable.duration || 0)
-        if (wasPlaying) {
-          setIsPlaying(true)
-          isPlayingRef.current = true
-        }
-      } finally {
-        previewUpgradeRef.current = false
-      }
-    })()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentUser?.id])
 
 
   useEffect(() => {
@@ -2249,7 +2043,6 @@ export function usePlaybackEngine({
     beginPlayback,
     stageTrack,
     prefetchTrack,
-    replayGuestPreview,
     ensurePlayable,
     playIndex,
     startPlaybackAt,

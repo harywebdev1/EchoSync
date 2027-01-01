@@ -17,12 +17,10 @@ import { ErrorBoundary } from './components/shell/ErrorBoundary.jsx'
 import { HomeView } from './views/HomeView'
 import { searchEverything, normalizeRoomCode } from './lib/appServices.js'
 const PlayerDock = makeLazySurface(() => import('./components/player/PlayerDock'), 'PlayerDock', 'dock', () => import('./components/player/PlayerDock?retry=1'))
-import { PreviewEndedCard } from './components/player/PreviewEndedCard'
 import { MobileMiniPlayer, MobileBottomBar } from './components/MobileBottomBar'
 const QueueDrawer = makeLazySurface(() => import('./components/player/QueueDrawer'), 'QueueDrawer', 'drawer', () => import('./components/player/QueueDrawer?retry=1'))
 import { InviteBanner } from './components/shell/InviteBanner.jsx'
 import { ToastViewport } from './components/shell/Toast.jsx'
-import { GUEST_PREVIEW_BANNER } from './hooks/usePlaybackEngine.js'
 
 const RoomsView = makeLazySurface(() => import('./views/RoomsView'), 'RoomsView', 'view', () => import('./views/RoomsView?retry=1'))
 const CatalogRouteView = makeLazySurface(()=>import('./views/CatalogRouteView.jsx'),'CatalogRouteView','view', () => import('./views/CatalogRouteView.jsx?retry=1'))
@@ -45,30 +43,6 @@ const LeaveRoomModal = makeLazySurface(() => import('./components/modals/LeaveRo
 const PlaylistModal = makeLazySurface(() => import('./components/modals/PlaylistModal.jsx'), 'PlaylistModal', 'modal', () => import('./components/modals/PlaylistModal.jsx?retry=1'))
 const AddToPlaylistModal = makeLazySurface(() => import('./components/modals/AddToPlaylistModal.jsx'), 'AddToPlaylistModal', 'modal', () => import('./components/modals/AddToPlaylistModal.jsx?retry=1'))
 
-let permissionPromptStarted = false
-
-async function requestStartupPermissions() {
-  if (permissionPromptStarted || typeof window === 'undefined') return
-  permissionPromptStarted = true
-  try {
-    const alreadyAsked = window.localStorage.getItem('echosync_mic_perm_prompted') === '1'
-    if (!alreadyAsked && navigator.mediaDevices?.getUserMedia) {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      stream.getTracks().forEach((track) => track.stop())
-      window.localStorage.setItem('echosync_mic_perm_prompted', '1')
-    }
-  } catch {
-    /* permission denied or unavailable: rooms still work on demand */
-  }
-  try {
-    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
-      await Notification.requestPermission()
-    }
-  } catch {
-    /* notifications are optional */
-  }
-}
-
 const motionFeatures=()=>import('./components/shell/motionFeatures').then(module=>module.default)
 export default function App() {
   useEffect(()=>{
@@ -77,7 +51,6 @@ export default function App() {
     const id=setTimeout(preload,400);return()=>clearTimeout(id)
   },[])
 
-  useEffect(() => { requestStartupPermissions() }, [])
 
   const [searchQuery, setSearchQuery] = useState('')
   const {
@@ -106,9 +79,6 @@ export default function App() {
     library,
     currentUser,
     playlists,
-    previewCard,
-    setPreviewCard,
-    replayGuestPreview,
     leavePrompt, dismissLeavePrompt,
     requestLeaveRoom,
     confirmLeaveRoom, keepRoomInBackground,
@@ -983,12 +953,6 @@ export default function App() {
         </ErrorBoundary>
 
         <ToastViewport toast={toast} onDismiss={() => setToast(null)}>
-          <PreviewEndedCard
-            visible={previewCard}
-            onSignIn={() => { setPreviewCard(false); openAuth('signin', GUEST_PREVIEW_BANNER) }}
-            onReplay={replayGuestPreview}
-            onDismiss={() => setPreviewCard(false)}
-          />
         </ToastViewport>
       </div>
     </LazyMotion></MotionConfig></SocialContext.Provider>

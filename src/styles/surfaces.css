@@ -1298,3 +1298,106 @@
   touch-action: none;
   -webkit-touch-callout: none;
 }
+
+.app .stage .stage-content :is(.artist-hero, .channel-header),
+.app .catalog-release .release-head {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+  padding: clamp(16px, 2vw, 24px);
+  flex: 0 0 auto;
+}
+.app .stage .stage-content :is(.artist-hero, .channel-header) > .profile-back {
+  align-self: center;
+  margin: 0;
+}
+.app .stage .stage-content :is(.artist-hero-content, .channel-identity),
+.release-copy {
+  flex: 1 1 240px;
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  max-width: none;
+}
+.app .stage .stage-content .artist-hero .artist-hero-content {
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.app .stage .stage-content .artist-hero .artist-actions {
+  margin-top: 4px;
+}
+.app .catalog-release .release-head {
+  background: var(--surface);
+  border: var(--rail-edge);
+  border-radius: 26px;
+  margin-bottom: 20px;
+}
+.app .release-head .release-cover {
+  width: clamp(84px, 10vw, 144px);
+  aspect-ratio: 1;
+  height: auto;
+  border-radius: 18px;
+}
+.app .release-copy {
+  display: grid;
+  gap: 10px;
+}
+.app .catalog-release :is(h1, h2) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.app .catalog-release h2 {
+  font-size: 18px;
+  margin-bottom: 12px;
+}
+@media (max-width: 700px) {
+  .app .stage .stage-content :is(.artist-hero, .channel-header),
+  .app .catalog-release .release-head {
+    gap: 12px;
+  }
+  .app .stage .stage-content :is(.artist-hero, .channel-header) > .profile-back {
+    margin-right: calc(100% - 106px);
+  }
+  .app .stage .stage-content .artist-hero .artist-hero-art {
+    width: 62px;
+    height: 62px;
+    align-self: flex-start;
+  }
+  .app .stage .stage-content .artist-hero-content,
+  .release-copy {
+    flex: 1 1 140px;
+  }
+  .app .stage .stage-content .channel-header .channel-identity {
+    flex: 1 1 100%;
+  }
+  .app .stage .stage-content .artist-hero .artist-actions {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .app .stage .stage-content .artist-hero .artist-actions .artist-action {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 960px) {
+  .app .mix-board .super .mix-count {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .app .mix-board .super .wave {
+    min-height: 0;
+    height: 44px;
+    flex: 1;
+  }
+  .app .mix-board .station .panel-action {
+    white-space: normal;
+    line-height: 1.15;
+    padding-inline: 6px;
+  }
+}

@@ -1,3 +1,6 @@
+import { Cover } from '../components/Cover.jsx'
+import { ArtistLinks } from '../components/ArtistLinks.jsx'
+import { Play, Shuffle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { fetchYtAlbum, fetchWatchTrack, fetchYtRadio } from '../lib/appServices.js'
 import { UniversalTrackRow } from '../components/ui/UniversalTrackRow.jsx'
@@ -19,5 +22,28 @@ export function CatalogRouteView({route,onPlay,onQueue,onLike,liked,onOpenArtist
     return()=>{cancelled=true}
   },[route.view,route.videoId,route.browseId,route.name])
   const tracks=state.tracks
-  return <section className="library-page"><h1>{route.view==='album'?route.name:tracks[0]?.title || 'Track'}</h1>{state.status==='loading'?<p>Loading…</p>:state.status==='error'?<p>This release could not load. Try again later.</p>:<><div className="playlist-detail-actions"><UniversalButton variant="primary" disabled={!tracks.length} onClick={()=>onPlay(tracks[0],tracks)}>▶ {route.view==='album'?'Play Album':'Play'}</UniversalButton><UniversalButton variant="glass" disabled={!tracks.length} onClick={()=>{const shuffled=tracks.map(track=>({track,key:Math.random()})).sort((a,b)=>a.key-b.key).map(item=>item.track);onPlay(shuffled[0],shuffled)}}>Shuffle</UniversalButton></div>{tracks.map(track=><UniversalTrackRow key={track.id} track={track} tracks={tracks} onPlay={onPlay} onLike={onLike} onQueue={onQueue} onOpenArtist={onOpenArtist} liked={liked.includes(track.id)}/>)}</>}</section>
+  const shared = route.view === 'watch'
+  const first = tracks[0]
+  const rows = shared ? tracks.slice(1) : tracks
+  return <section className="library-page catalog-release">
+    {state.status==='loading' ? <p role="status">Loading…</p> : !first ?
+      <p role="alert">This release could not load. Try again later.</p> : <>
+      <header className="release-head">
+        <Cover track={first} size="release-cover"/>
+        <div className="release-copy">
+          <h1>{shared ? first.title : route.name}</h1>
+          {shared && <ArtistLinks track={first} onOpenArtist={onOpenArtist}/>}
+          <div className="playlist-detail-actions">
+            <UniversalButton variant="primary" onClick={()=>onPlay(first,tracks)}><Play size={16}/>{shared?'Play':'Play Album'}</UniversalButton>
+            {tracks.length>1 && <UniversalButton variant="glass" onClick={()=>{
+              const shuffled=tracks.map(track=>({track,key:Math.random()})).sort((a,b)=>a.key-b.key).map(item=>item.track)
+              onPlay(shuffled[0],shuffled)
+            }}><Shuffle size={16}/> Shuffle</UniversalButton>}
+          </div>
+        </div>
+      </header>
+      {shared && rows.length>0 && <h2>Up next</h2>}
+      {rows.map(track=><UniversalTrackRow key={track.id} track={track} tracks={tracks} onPlay={onPlay} onLike={onLike} onQueue={onQueue} onOpenArtist={onOpenArtist} liked={liked.includes(track.id)}/>)}
+    </>}
+  </section>
 }

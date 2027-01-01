@@ -54,7 +54,8 @@ export function SettingsModal({
     av2: user.av2 || AVATAR_SWATCHES[0].av2,
   })
   const [passwords, setPasswords] = useState({ currentPassword: '', newPassword: '' })
-  const [audio, setAudio] = useState(settings)
+  const audio = settings
+  const changeAudio = patch => onSaveSettings(patch, { silent: true })
   const [profileError, setProfileError] = useState('')
   const [profileSaved, setProfileSaved] = useState(false)
   const [audioSaved, setAudioSaved] = useState(false)
@@ -276,7 +277,7 @@ export function SettingsModal({
               </div>
               <label className="field">
                 <span>Streaming quality</span>
-                <select value={audio.quality || 'auto'} onChange={(event) => setAudio((value) => ({ ...value, quality: event.target.value }))}>
+                <select value={audio.quality || 'auto'} onChange={(event) => changeAudio({ quality: event.target.value })}>
                   <option value="auto">Auto (Adaptive — fast start)</option>
                   <option value="high">320 kbps — High</option>
                   <option value="normal">160 kbps — Normal</option>
@@ -288,7 +289,7 @@ export function SettingsModal({
                   <strong>Autoplay</strong>
                   <span>Play similar songs when the queue ends.</span>
                 </div>
-                <Toggle on={audio.autoplay !== false} onClick={() => setAudio((value) => ({ ...value, autoplay: value.autoplay === false }))} label="Toggle autoplay" />
+                <Toggle on={audio.autoplay !== false} onClick={() => changeAudio({ autoplay: audio.autoplay === false })} label="Toggle autoplay" />
               </div>
               <label className="field">
                 <span>Default volume · {previewVolume}%</span>
@@ -301,8 +302,8 @@ export function SettingsModal({
                   aria-label="Default volume"
                   onChange={(event) => {
                     const next = Number(event.target.value) / 100
-                    setAudio((value) => ({ ...value, defaultVolume: next }))
-                    onSaveSettings({ defaultVolume: next }, { silent: true })
+                    changeAudio({ defaultVolume: next })
+
                   }}
                 />
               </label>
@@ -340,7 +341,7 @@ export function SettingsModal({
                 </div>
                 <Toggle
                   on={audio.defaultPlaylistPublic !== false}
-                  onClick={() => setAudio((value) => ({ ...value, defaultPlaylistPublic: value.defaultPlaylistPublic === false }))}
+                  onClick={() => changeAudio({ defaultPlaylistPublic: audio.defaultPlaylistPublic === false })}
                   label="Toggle public playlists by default"
                 />
               </div>
@@ -349,7 +350,7 @@ export function SettingsModal({
                   <strong>Auto-translate lyrics by default</strong>
                   <span>Non-English songs open with English lyrics underneath.</span>
                 </div>
-                <Toggle on={Boolean(audio.autoTranslate)} onClick={() => setAudio((value) => ({ ...value, autoTranslate: !value.autoTranslate }))} label="Toggle auto-translate lyrics" />
+                <Toggle on={Boolean(audio.autoTranslate)} onClick={() => changeAudio({ autoTranslate: !audio.autoTranslate })} label="Toggle auto-translate lyrics" />
               </div>
               <div className="settings-actions-row">
                 <button className="primary-btn" onClick={saveSocial}><Save size={12} /> Save privacy</button>

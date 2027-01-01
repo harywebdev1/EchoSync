@@ -24,7 +24,7 @@ export function useYtHomeFeed({profile,recentTracks=[],libraryTracks=[],owner,li
         setFeed(previous=>({...previous,status:'error'}))
         return
       }
-      setFeed({owner,quick:tracks.slice(0,24),mixed:tracks.slice(0,24),fresh:tracks.slice(8,32),supermix:tracks.slice(0,40),status:'ready'})
+      setFeed({owner,quick:tracks.slice(0,24),mixed:tracks.slice(0,24),fresh:tracks.slice(8,32),supermix:tracks,status:'ready'})
     })().catch(()=>{if(!cancelled)setFeed(previous=>({...previous,status:'error'}))})
     return()=>{cancelled=true}
   },[owner,seedKey,search,rotation,profile?.homeEvents])

@@ -238,10 +238,6 @@ export function useEchoSyncController() {
     setRecoverySignal,
     joinPill,
     setJoinPill,
-    guestPreview,
-    setGuestPreview,
-    previewCard,
-    setPreviewCard,
     leavePrompt,
     setLeavePrompt,
     micOn,
@@ -1047,15 +1043,19 @@ export function useEchoSyncController() {
       setMuted(level === 0)
     }
     setActiveRoomId(null)
-    setActivePlaylistId(null)
-    setView('home')
-    viewRef.current = 'home'
-    setArtistProfile(null)
-    setUserProfile(null)
-    writeRoute('/', { replace: true })
-    // A guest preview keeps its queue and position across sign-in so the
-    // playback engine can swap in the full-length stream from the same spot.
-    if (!guestPreview) {
+    const route = parseRoute(window.location.pathname, window.location.search)
+    const keepPlayback = (!currentUserId || route.view === 'watch') && soloQueueRef.current.length > 0
+    if (['watch','album','artist','user','playlist'].includes(route.view)) {
+      applyRoute(route)
+    } else if (route.view !== 'room') {
+      setActivePlaylistId(null)
+      setView('home')
+      viewRef.current = 'home'
+      setArtistProfile(null)
+      setUserProfile(null)
+      writeRoute('/', { replace: true })
+    }
+    if (!keepPlayback) {
       const saved = readQueueSession(id, libraryRef.current, userSettings.shuffleEnabled)
       setSoloQueue(saved.ids)
       setSoloPlayOrder(saved.order)
@@ -1072,12 +1072,12 @@ export function useEchoSyncController() {
     setReplyTo(null)
     setJoinPill(null)
     setSearchOpen(false)
-    if (!guestPreview) setFullPlayer(false)
+    if (!keepPlayback) setFullPlayer(false)
     setSettingsOpen(false)
     setMembersOpen(false)
     setJoinRoomOpen(false)
     setRoomEditor(null)
-    if (!guestPreview) {
+    if (!keepPlayback) {
       soloSnapshotRef.current = { track: null, currentTime: 0, isPlaying: false, queue: [], index: 0 }
       soloResumeRef.current = null
     }
@@ -2560,7 +2560,6 @@ export function useEchoSyncController() {
     playSoloQueue,
     playSoloTrack,
     prefetchTrack,
-    replayGuestPreview,
     queueSoloTrack,
     findFullVersion,
     handleTimeUpdate,
@@ -2595,9 +2594,6 @@ export function useEchoSyncController() {
       setStreamRecovering,
       setRecoverySignal,
       joinPill,
-      guestPreview,
-      setGuestPreview,
-      setPreviewCard,
       activeRoomId,
       setRooms,
       currentUserId,
@@ -2899,6 +2895,7 @@ export function useEchoSyncController() {
 
   function saveUserSettings(next, options = {}) {
     const merged = { ...settings, ...next }
+    if (currentUserId) writeUserValue(SETTINGS_KEY, currentUserId, merged)
     setSettings(merged)
     setPreferredStreamQuality(merged.quality || 'auto')
     if (next.defaultVolume !== undefined) {
@@ -3397,11 +3394,6 @@ export function useEchoSyncController() {
     sidebarOpen,
     setSidebarOpen,
     joinPill,
-    guestPreview,
-    setGuestPreview,
-    previewCard,
-    setPreviewCard,
-    replayGuestPreview,
     prefetchTrack,
     leavePrompt,
     dismissLeavePrompt: () => setLeavePrompt(null),

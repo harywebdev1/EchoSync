@@ -446,17 +446,6 @@
     left: 8px;
   }
 
-  .preview-ended-card {
-    bottom: 104px;
-    width: calc(100vw - 26px);
-    max-width: none;
-  }
-
-  .preview-ended-actions {
-    width: 100%;
-    justify-content: center;
-  }
-
   .rooms-search {
     height: 44px;
     margin-top: 14px;
@@ -690,11 +679,6 @@
     z-index: 110;
   }
 
-  .preview-ended-card {
-    position: fixed;
-    bottom: 126px;
-  }
-
   .full-player {
     max-height: 86dvh;
     top: auto;
@@ -753,11 +737,6 @@
 
   .es-toast.leaving {
     animation-name: es-toast-out-top;
-  }
-
-  .es-toast-viewport .preview-ended-card {
-    width: 100%;
-    animation-name: es-toast-in-top;
   }
 
   .es-modal-backdrop {

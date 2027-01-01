@@ -2101,8 +2101,7 @@ textarea {
 }
 
 .primary-btn,
-.settings-save,
-.preview-ended-signin {
+.settings-save {
   background: linear-gradient(135deg, var(--song-accent), color-mix(in srgb, var(--song-accent) 72%, #ff2a6d));
   color: #fff;
   border: 1px solid #ffffff2e;
