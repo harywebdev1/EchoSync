@@ -71,9 +71,9 @@ export const HomeView = memo(function HomeView({ dynamicCatalogTracks = [], curr
   const quickGrid = useRef(null), [quickPage, setQuickPage] = useState(0)
   const [desktopPages,setDesktopPages]=useState(()=>window.matchMedia('(min-width:1051px)').matches)
   useEffect(()=>{const media=window.matchMedia('(min-width:1051px)');const update=()=>setDesktopPages(media.matches);media.addEventListener('change',update);return()=>media.removeEventListener('change',update)},[])
-  const pages = Math.max(1, Math.ceil(quickPicks.length / (desktopPages?8:4)))
+  const pages = Math.max(1, Math.ceil(quickPicks.length / (desktopPages?6:4)))
   const quickIdentity=quickPicks.map(track=>track.id).join('|')
-  useEffect(()=>{quickGrid.current?.scrollTo({left:0});if(quickPage)setQuickPage(0)},[quickIdentity])
+  useEffect(()=>{quickGrid.current?.scrollTo({left:0});if(quickPage)setQuickPage(0)},[quickIdentity, desktopPages])
   const movePage = direction => { const node = quickGrid.current; if (node) node.scrollTo({ left: (node.clientWidth + (desktopPages?16:14)) * ((quickPage + direction + pages) % pages), behavior: 'smooth' }) }
   const showcaseTracks = useMemo(() => {
     const seen = new Set()
@@ -138,9 +138,9 @@ export const HomeView = memo(function HomeView({ dynamicCatalogTracks = [], curr
         <button type="button" className="panel-action spotlight-search" aria-label="Search songs and artists" onClick={onBrowse}>
           <Search aria-hidden="true"/><span>Search music</span><ChevronRight aria-hidden="true"/>
         </button>
-        <div className="spot-list"><strong>Spotlight picks</strong>
+        {showcaseTracks.length > 0 && <div className="spot-list"><strong>Spotlight picks</strong>
           {showcaseTracks.slice(0,3).map(t=><button key={t.id} onClick={()=>playHero(t)}><Cover track={t} size=""/><span>{t.title}</span><Play size={14}/></button>)}
-        </div>
+        </div>}
       </MixPanel>
       <MixPanel tone="station">
         <strong>Artist radio</strong>

@@ -537,10 +537,17 @@
 }
 @media (min-width: 1051px) {
   .app .stage-content .quick-grid {
+    grid-template-rows: repeat(3, 56px);
     grid-auto-columns: calc((100% - 16px) / 2);
     gap: 10px 16px;
   }
-  .app .stage-content .quick-grid .quick-card:nth-child(8n + 5) {
+  /* Reserve the second column on a partial last page without repeating songs. */
+  .app .stage-content .quick-grid:has(> :last-child:is(:nth-child(7), :nth-child(8), :nth-child(9)))::after {
+    content: "";
+    grid-column: 4;
+    grid-row: 1;
+  }
+  .app .stage-content .quick-grid .quick-card:nth-child(6n + 4) {
     scroll-snap-align: none;
   }
 }
