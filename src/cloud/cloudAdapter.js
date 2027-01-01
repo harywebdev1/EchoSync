@@ -32,6 +32,13 @@ export function createCloudAdapter(client) {
     client,
     async authenticate(mode,input) {
       const result = await (mode==='signup'?client.auth.signUp({email:input.email,password:input.password,options:{data:{username:input.username||input.handle}}}):client.auth.signInWithPassword({email:input.identifier||input.email,password:input.password}))
+      if (mode === 'signup' && !result.data?.session) {
+        const identities = result.data?.user?.identities
+        const duplicate = result.error
+          ? ['user_already_exists', 'email_exists'].includes(result.error.code) || /already (registered|exists)/i.test(result.error.message || '')
+          : Array.isArray(identities) && identities.length === 0
+        if (duplicate) return { existingAccount: true }
+      }
       if (mode === 'signup' && (result.error?.code === 'over_email_send_rate_limit' || /email rate limit exceeded/i.test(result.error?.message || ''))) {
         throw Object.assign(new Error('Confirmation emails are temporarily limited. Try later or continue with Google.'), { retryAfter: 60 })
       }

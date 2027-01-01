@@ -52,6 +52,11 @@ export function AuthModal({ mode, reason, notice, pendingRoom, onClose, onSwitch
         password: form.password,
         remember,
       }))
+    if (result?.existingAccount) {
+      setForm(value => ({ ...value, identifier: value.email.trim(), password: '' }))
+      setError('This email is already registered. Select Log in to continue or reset your password.')
+      return
+    }
     if (result?.confirmationEmail) {
       setForm({ email: '', username: '', identifier: result.confirmationEmail, password: '' })
       setConfirmationEmail(result.confirmationEmail)
@@ -71,7 +76,7 @@ export function AuthModal({ mode, reason, notice, pendingRoom, onClose, onSwitch
         </div>
         <div className="auth-modal-copy" role="status">
           <h2>Check your email</h2>
-          <p>Open the confirmation link sent to <strong style={{ overflowWrap: 'anywhere' }}>{confirmationEmail}</strong>, then log in.</p>
+          <p>Look for a confirmation link at <strong style={{ overflowWrap: 'anywhere' }}>{confirmationEmail}</strong>, then log in.</p>
         </div>
         <button className="primary-btn full" autoFocus onClick={() => {
           setConfirmationEmail('')

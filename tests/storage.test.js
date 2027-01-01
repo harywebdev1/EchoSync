@@ -200,3 +200,16 @@ test('two clients merge independent playback changes and ignore switched account
   await syncPreferences(a,'a',{quality:'high'},()=>false)
   assert.equal(listening.quality,'saver')
 })
+
+test('signup distinguishes existing accounts from confirmation and active sessions', async () => {
+  const signup = result => createCloudAdapter({ auth: { signUp: async () => result } }).authenticate('signup', {})
+  for (const result of [
+    { data: { user: { identities: [] }, session: null } },
+    { error: { code: 'user_already_exists' } },
+    { error: { message: 'User already registered' } }
+  ]) assert.deepEqual(await signup(result), { existingAccount: true })
+  for (const data of [
+    { user: { identities: [{}] }, session: null },
+    { user: { identities: [] }, session: {} }
+  ]) assert.deepEqual(await signup({ data }), data)
+})

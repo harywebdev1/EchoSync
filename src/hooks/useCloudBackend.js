@@ -177,6 +177,7 @@ export function useCloudBackend(options) {
       const client=await getSupabaseClient(),adapter=createCloudAdapter(client)
       const authenticate = () => adapter.authenticate(mode, input)
       const data = mode === 'signin' ? await authenticateWithPreference(input.remember, authenticate) : await authenticate()
+      if (mode === 'signup' && data.existingAccount) return data
       if(data.session)await accept(data.session)
       else if (mode === 'signup') return { confirmationEmail: input.email.trim() }
       return {}
