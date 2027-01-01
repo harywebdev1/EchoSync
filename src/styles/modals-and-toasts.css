@@ -272,7 +272,6 @@
   border-radius: 6px;
   color: var(--muted);
   background: transparent;
-  font-size: 12px;
 }
 
 .auth-switch button.active {
@@ -739,7 +738,6 @@
   border-radius: 0 8px 8px 0;
   color: var(--text-2);
   background: color-mix(in srgb, var(--accent) 6%, transparent);
-  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -972,7 +970,6 @@
 
 .modal-auth .auth-form {
   padding: 13px 18px 0;
-  gap: 11px;
 }
 
 .modal-auth .field-with-icon {
@@ -1097,11 +1094,6 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-}
-
-.settings-body {
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar) transparent;
 }
 
 .settings-body::-webkit-scrollbar {
@@ -1541,7 +1533,6 @@
 }
 
 .es-toast-viewport {
-  position: fixed;
   right: 24px;
   bottom: 96px;
   z-index: 9500;

@@ -126,7 +126,6 @@
 .search-result {
   display: grid;
   grid-template-columns: 39px minmax(0, 1fr) auto auto;
-  align-items: center;
   gap: 11px;
   width: 100%;
   padding: 7px 9px;
@@ -491,10 +490,7 @@
 .quick-card {
   position: relative;
   display: flex;
-  align-items: center;
   gap: 11px;
-  height: 56px;
-  min-height: 56px;
   padding: 6px 44px 6px 6px;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -989,7 +985,6 @@
 }
 
 .search-command-surface .search-results {
-  overflow-y: auto;
   min-height: 0;
   padding: 12px 18px;
 }
@@ -1064,16 +1059,13 @@
 .home-v81 .home-chips {
   position: sticky;
   top: 0;
-  z-index: 3;
   display: flex;
   flex-wrap: nowrap;
-  gap: 8px;
   overflow-x: auto;
   max-width: 100%;
   padding: 14px 0 16px;
   background: var(--bg-2);
   scrollbar-width: none;
-  margin: 0;
 }
 
 .home-v81 .home-chip {
@@ -1083,13 +1075,6 @@
   border-radius: 10px;
   border: 1px solid var(--line);
   background: var(--surface-2);
-  color: var(--text);
-}
-
-.home-v81 .home-chip.active {
-  background: var(--text);
-  color: var(--bg);
-  border-color: transparent;
 }
 
 .home-collage {
@@ -1154,7 +1139,6 @@
 
 .home-v81 .quick-card {
   display: flex;
-  align-items: center;
   height: 62px;
   min-width: 0;
   padding: 7px 0;
@@ -1163,7 +1147,6 @@
   border-radius: 10px;
   background: transparent;
   animation: none;
-  overflow: hidden;
 }
 
 .home-v81 .quick-card:hover {
@@ -1192,7 +1175,6 @@
   display: flex;
   gap: 20px;
   overflow-x: auto;
-  scroll-snap-type: x mandatory;
   padding: 0 0 14px;
   scrollbar-width: thin;
 }
@@ -1308,18 +1290,11 @@
   transition: --mood-tint 0.5s ease;
 }
 
-.home-v81 .home-chips {
-  position: relative;
-  background: transparent;
-  top: auto;
-}
-
 .home-v81 .home-chip {
   background: rgba(255, 255, 255, 0.07);
 }
 
 .home-v81 .home-chip.active {
-  background: var(--text);
   color: var(--bg);
 }
 

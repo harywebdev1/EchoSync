@@ -796,15 +796,11 @@
 .app .search-command-root #search-command-surface.search-modal {
   position: fixed;
   inset: var(--search-top, 64px) auto auto clamp(12px, calc(var(--search-center, 50vw) - 320px), calc(100vw - 652px));
-  transform: none;
   width: min(640px, calc(100vw - 24px));
   max-width: none;
   max-height: calc(var(--visible-height, 100dvh) - var(--search-top, 64px) - 12px);
   overflow: hidden;
   margin: 0;
-  background: var(--surface-solid);
-  box-shadow: var(--sheet-shadow);
-  border: var(--edge);
 }
 @media (max-width: 960px) {
   .app .stage .stage-bar {
@@ -1276,8 +1272,6 @@
 }
 .app #search-command-surface .search-results {
   overflow-y: auto;
-  min-height: 0;
-  overscroll-behavior: contain;
 }
 .app #search-command-surface .search-results.searching {
   margin-top: 8px;

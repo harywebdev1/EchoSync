@@ -353,7 +353,6 @@
   display: flex;
   flex-direction: column;
   flex: 1;
-  min-height: 0;
 }
 
 .lyrics-track {
@@ -415,8 +414,6 @@
 
 .lyric-line {
   position: relative;
-  display: block;
-  width: 100%;
   margin: 0;
   padding: 8px 0;
   border: 0;
@@ -441,8 +438,6 @@
 }
 
 .lyric-line.active {
-  color: var(--text);
-  opacity: 1;
   transform: scale(1.045);
 }
 
@@ -543,7 +538,6 @@
   padding: 8px 14px;
   border-top: 1px solid var(--line);
   color: var(--muted);
-  font-size: 12px;
 }
 
 .lyrics-foot .mono {
@@ -619,7 +613,6 @@
   flex: 1 1 auto;
   flex-direction: column;
   gap: 3px;
-  min-width: 0;
   padding: 0;
   border: 0;
   color: inherit;
@@ -673,7 +666,6 @@
 .dock-buttons {
   display: flex;
   align-items: center;
-  gap: 10px;
 }
 
 .dock-buttons .icon-btn.dock-skip {
@@ -806,7 +798,6 @@
 .dock-actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: 10px;
   min-width: 0;
 }
@@ -1195,10 +1186,6 @@
     gap: 2px;
   }
 
-  .dock-buttons {
-    gap: 2px;
-  }
-
   .dock-buttons .icon-btn.dock-skip {
     width: 30px;
     height: 30px;
@@ -1456,10 +1443,6 @@
   border-radius: 17px;
 }
 
-.lyrics-foot {
-  flex-wrap: wrap;
-}
-
 @media (max-width: 880px) {
   .queue-row {
     grid-template-columns: 18px 41px minmax(0, 1fr) 28px 28px;
@@ -1708,9 +1691,6 @@
 }
 
 .queue-drawer-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
   gap: 4px;
   margin-bottom: 3px;
   border-radius: 12px;
@@ -2097,7 +2077,6 @@
 }
 
 .dock-buttons {
-  justify-content: center;
   gap: 9px;
 }
 
@@ -2121,7 +2100,6 @@
 }
 
 .dock-actions {
-  justify-content: flex-end;
   gap: 8px;
 }
 

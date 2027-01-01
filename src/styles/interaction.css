@@ -249,16 +249,11 @@
   color: var(--text);
 }
 .app .sidebar :is(.nav-item, .room-link, .profile) {
-  display: flex;
-  align-items: center;
   gap: 10px;
   min-height: 42px;
   padding: 8px 12px;
   font: 500 14px / 1.2 var(--font-body);
-  border: 0;
   border-radius: 24px;
-  color: var(--text);
-  background: transparent;
 }
 .app .sidebar .nav-item.active,
 .app .sidebar .room-link.active {
@@ -354,7 +349,6 @@
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 8px;
   flex-wrap: wrap;
   margin: 0;
   padding: 10px 0 max(8px, env(safe-area-inset-bottom));
@@ -720,7 +714,6 @@
 .app .channel-header .channel-stats {
   margin-top: 6px;
   gap: 10px;
-  flex-wrap: wrap;
 }
 .app .channel-page .profile-section {
   scroll-margin-top: var(--mix-gap);
@@ -732,10 +725,6 @@
   gap: 12px;
   box-shadow: var(--studio-glint);
   height: auto;
-}
-.app #search-command-surface .search-top-result .search-result-actions {
-  gap: 6px;
-  align-items: center;
 }
 .app #search-command-surface .search-top-result .search-result-actions button {
   min-height: 36px;
@@ -1095,7 +1084,6 @@
     width: min(420px, calc(100% - 24px));
     height: 56px;
     padding: 5px;
-    gap: 0;
     z-index: 8000;
   }
   .app .mobile-bottom-bar .mobile-tab-badge {
@@ -1157,14 +1145,10 @@
     min-height: 40px;
   }
   .app .stage .stage-bar .canonical-search {
-    flex: 1;
     min-width: 0;
   }
   .app .stage .stage-bar .canonical-search input {
     min-width: 0;
-  }
-  .app .stage .stage-bar {
-    gap: 8px;
   }
   .app .stage .studio-tools .home-chips {
     padding-bottom: 4px;
@@ -1329,7 +1313,6 @@
 
 .app .modal .settings-layout {
   max-width: 100%;
-  min-height: 0;
 }
 .app .settings-layout .toggle-pill {
   width: 44px;
