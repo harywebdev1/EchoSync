@@ -1,5 +1,4 @@
 import { SidebarTools } from './StageBar.jsx'
-import { Logo } from './Logo.jsx'
 import {
   X,
   Home,
@@ -83,13 +82,13 @@ export function Sidebar({
       />
       <aside inert={mobileOpen ? undefined : true} onPointerEnter={onPreview} onPointerLeave={onPreviewEnd} className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`} aria-label="Main navigation">
         <div className="sidebar-head">
-          <Logo />
+          <SidebarTools currentUser={currentUser} onSettings={()=>{onMinimize();openProfile()}}/>
           <button className="sidebar-close" onClick={onMinimize} aria-label="Close navigation">
             <X />
           </button>
         </div>
 
-        <SidebarTools currentUser={currentUser} onSettings={()=>{onMinimize();openProfile()}}/>
+
         <div className="side-middle">
 
           <nav className="side-nav">

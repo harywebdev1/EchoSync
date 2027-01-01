@@ -1401,3 +1401,160 @@
     padding-inline: 6px;
   }
 }
+
+.app .stage .stage-scroll,
+.app .stage-scroll :is(.artist-album-row, .artist-related-row, .shelf-scroll, .quick-grid) {
+  scrollbar-width: none;
+  scrollbar-gutter: auto;
+}
+.app .stage .stage-scroll::-webkit-scrollbar,
+.app .stage-scroll :is(.artist-album-row, .artist-related-row, .shelf-scroll, .quick-grid)::-webkit-scrollbar {
+  display: none;
+}
+.app .stage .artist-album-row .artist-album-card {
+  --tile: clamp(136px, 15vw, 176px);
+  flex: 0 0 var(--tile);
+  width: var(--tile);
+  min-width: 0;
+  max-width: var(--tile);
+  align-items: stretch;
+}
+.app .stage .artist-album-card .artist-album-art {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.app
+  .stage
+  :is(.artist-album-card, .artist-related-card, .track-card-copy, .channel-playlist-card, .activity-copy)
+  > :is(strong, small, button),
+.app .sidebar .room-link-name {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app .stage .channel-page .channel-live {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+}
+.app .channel-live .activity-cover {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+}
+.app .channel-live .activity-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  min-width: 0;
+}
+.app .channel-live .channel-live-label {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 12px;
+}
+.app .channel-live .activity-copy strong {
+  font-size: 16px;
+}
+.app .channel-live .channel-live-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.app .sidebar .sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 4px;
+}
+.app .sidebar .sidebar-head .sidebar-close {
+  position: static;
+  margin: 0;
+  transform: none;
+}
+.app .sidebar .sidebar-head .side-tools {
+  padding: 0;
+  gap: 8px;
+  width: auto;
+}
+.app .sidebar .side-middle {
+  gap: 14px;
+}
+.app .sidebar .side-middle .side-section {
+  border-top: var(--rail-edge);
+  padding-top: 12px;
+  gap: 4px;
+}
+.app .sidebar .side-middle .side-nav {
+  gap: 2px;
+}
+.app .sidebar .side-middle .nav-item.active {
+  background: var(--rail-control);
+  font-weight: 650;
+  color: var(--text);
+}
+.app .sidebar .side-middle .side-label {
+  padding: 0 6px 0 14px;
+  min-height: 40px;
+  align-items: center;
+}
+.app .mix-board .station .record {
+  position: relative;
+}
+.app .mix-board .record .record-label {
+  position: absolute;
+  inset: 30%;
+  width: 40%;
+  height: 40%;
+  border-radius: 50%;
+  overflow: hidden;
+  z-index: 1;
+  box-shadow: 0 0 0 2px #fff5;
+}
+.app .mix-board .spotlight .spotlight-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  mask-image: linear-gradient(black 15%, transparent 86%);
+}
+.app .spotlight .spotlight-art img {
+  object-fit: cover;
+  object-position: center 28%;
+}
+.app .mix-board .spotlight:has(.spotlight-art img)::before {
+  display: none;
+}
+.app .home-shelf {
+  margin-block: clamp(22px, 2vw, 36px);
+}
+.app .home-shelf .track-card-art-wrap {
+  box-shadow: none;
+}
+@media (max-width: 560px) {
+  .app .stage .channel-page .channel-live {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 10px;
+    padding: 14px;
+  }
+  .app .channel-live .activity-cover {
+    width: 48px;
+    height: 48px;
+  }
+  .app .channel-live .channel-live-play {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}

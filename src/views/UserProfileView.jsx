@@ -235,11 +235,11 @@ export function UserProfileView({
 
       {activity && (
         <div className="channel-live" data-testid="channel-live">
-          <span className="channel-live-dot" />
-          <div>
-            <span className="channel-live-label">Listening to</span>
+          <Cover track={activity} size="activity-cover" />
+          <div className="activity-copy">
+            <span className="channel-live-label"><i className="channel-live-dot" /> Listening now</span>
             <strong>{activity.title}</strong>
-            <small> · <ArtistLinks track={activity} onOpenArtist={onOpenArtist} /></small>
+            <small><ArtistLinks track={activity} onOpenArtist={onOpenArtist} /></small>
           </div>
           <button className="channel-live-play" onClick={() => onPlay?.(activity, [activity], { radio: true })}><Play /> Listen along</button>
         </div>

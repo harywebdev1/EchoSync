@@ -612,6 +612,15 @@ let passed = 0, failed = 0, caseIndex = 0
       await native()
       assert.ok(await stage.isVisible())
     })
+    for(const width of [320,1440])await check('Phase 27 album widths '+width,{},async page=>{
+      await page.setViewportSize({width,height:800})
+      await page.route('**/api/ytmusic?*',route=>new URL(route.request().url()).searchParams.get('action')==='artist'?route.fulfill({json:{name:'Fixture',albums:[{name:'Long album title '.repeat(20),browseId:'MPREfixture'}]}}):route.fallback())
+      await page.goto(APP_URL+'/artist/fixture')
+      const title=page.locator('.artist-album-card strong').first()
+      await title.waitFor({timeout:6000})
+      assert.ok(await title.evaluate(el=>el.clientWidth<=176 && el.scrollWidth>el.clientWidth && getComputedStyle(el).textOverflow==='ellipsis'))
+      assert.equal(await page.locator('.stage-scroll').evaluate(el=>getComputedStyle(el).scrollbarWidth),'none')
+    })
     await check('Surface transitions and profile layouts', {multiArtist:true}, async page=>{
       page.setDefaultTimeout(4500)
       await page.addInitScript(()=>localStorage.setItem('echosync_playlists_v1',JSON.stringify({integrity:[{id:'mix-1',name:'Long playlist title for overflow checking',trackIds:['chaleya','excuses'],visibility:'private'}]})))

@@ -239,8 +239,8 @@ export function ArtistProfileView({
                       {!album.cover && <Disc3 />}
                       <span className="artist-album-play"><Play /></span>
                     </span>
-                    <strong>{album.name}</strong>
-                    <small>{[album.year, album.type || 'Album'].filter(Boolean).join(' · ')}</small>
+                    <strong title={album.name}>{album.name}</strong>
+                    <small>{[...new Set([album.year, album.type || 'Album'].filter(Boolean).flatMap(value=>String(value).split(' · ')))].join(' · ')}</small>
                   </button>
                 ))}
               </div>
