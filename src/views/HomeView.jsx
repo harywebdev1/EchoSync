@@ -137,7 +137,7 @@ export const HomeView = memo(function HomeView({ dynamicCatalogTracks = [], curr
       <MixPanel as="div" tone="spotlight">
         {showcaseTracks[0] && <Cover track={showcaseTracks[0]} size="spotlight-art"/>}
         <button type="button" className="panel-action spotlight-search" aria-label="Search songs and artists" onClick={onBrowse}>
-          <Search aria-hidden="true"/><span>Search music</span>
+          <Search aria-hidden="true"/><span>Search music</span><ChevronRight aria-hidden="true"/>
         </button>
         <div className="spot-list"><strong>Spotlight picks</strong>
           {showcaseTracks.slice(0,3).map(t=><button key={t.id} onClick={()=>playHero(t)}><Cover track={t} size=""/><span>{t.title}</span><Play size={14}/></button>)}

@@ -833,34 +833,61 @@
   }
 }
 
-.app .mix-board .mix-panel.spotlight .spotlight-search {
-  display: flex;
+.app .stage .mix-board .mix-panel.spotlight .spotlight-search {
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
+  justify-content: center;
+  align-self: center;
+  width: calc(100% - 24px);
+  margin: 0 auto 6px;
   min-height: 44px;
-  padding: 10px 16px;
+  padding: 6px 6px 6px 15px;
+  gap: 9px;
   border-radius: 999px;
-  background: #15151be6;
-  color: white;
+  border: 1px solid #ffffffad;
+  background: #fafaffdf;
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 4px 16px #08082224;
+  color: #15172b;
   font: var(--label);
 }
-.app .mix-board .mix-panel.spotlight .spotlight-search svg {
+.app .stage .mix-board .mix-panel.spotlight .spotlight-search span {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  color: inherit;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.app .stage .mix-board .mix-panel.spotlight .spotlight-search svg {
   padding: 0;
   background: none;
   color: inherit;
   width: 19px;
   height: 19px;
+  flex: none;
 }
-@media (max-width: 359px) {
-  .app .mix-board .mix-panel.spotlight .spotlight-search {
-    justify-content: center;
+.app .stage .mix-board .mix-panel.spotlight .spotlight-search svg:last-child {
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  border-radius: 50%;
+  background: #15172b;
+  color: white;
+}
+.app .stage .mix-board .mix-panel.spotlight .spotlight-search:is(:hover, :focus-visible) {
+  background: white;
+}
+@media (max-width: 480px) {
+  .app .stage .mix-board .mix-panel.spotlight .spotlight-search {
+    width: calc(100% - 12px);
+    padding-inline: 10px;
     gap: 6px;
-    padding-inline: 8px;
   }
-}
-.app .mix-board .mix-panel.spotlight .spotlight-search:hover {
-  background: #272733;
+  .app .stage .mix-board .mix-panel.spotlight .spotlight-search svg:last-child {
+    display: none;
+  }
 }
 @media (max-width: 960px) {
   .app .stage .mobile-bottom-bar {
