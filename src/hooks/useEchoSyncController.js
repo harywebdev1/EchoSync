@@ -1,3 +1,5 @@
+import { createAccountActions } from './accountActions.js'
+import { outgoingMessage } from '../core/outgoingMessage.js'
 import { createPlaylistActions } from './playlistActions.js'
 import { listeningPreferences } from '../core/listeningPreferences.js'
 import { listenForChatAudio, alertChat, isMuted } from '../lib/chatSound.js'
@@ -55,7 +57,6 @@ import {
   loadTasteProfile,
   writeActiveSession,
   slugifyHandle,
-  handleFromEmail,
   displayNameFromHandle,
   randomAvatarPreset,
   LOCK_MESSAGE,
@@ -1098,62 +1099,6 @@ export function useEchoSyncController() {
     setAuthNotice('')
   }
 
-  function signIn({ identifier, email, password, remember }) {
-    if(cloud.configured)return cloud.auth('signin',{identifier:identifier||email,password,remember})
-    const typed = String(identifier ?? email ?? '').trim().toLowerCase().replace(/^@/, '')
-    const cleanHandle = slugifyHandle(typed)
-    if (!typed || !password) return { error: 'Enter your email or username and password.' }
-    const account = Object.values(accounts).find((candidate) => (
-      candidate.email?.toLowerCase() === typed || candidate.handle?.toLowerCase() === cleanHandle
-    ))
-    if (!account) return { error: 'No account found. Check your email or username, or create one.' }
-    if (account.password !== password) return { error: 'That password does not match.' }
-    finishAuth(account.id, remember)
-    setActivePlaylistId(null)
-    showToast(`Welcome back, ${account.name.split(' ')[0]}`)
-    return {}
-  }
-
-  function signUp({ email, username, handle, password, remember }) {
-    if (!password || password.length < 6) return { error: 'Use at least 6 characters for your password.' }
-    if(cloud.configured)return cloud.auth('signup',{email,username,handle,password,remember})
-    const typed = String(email || '').trim().toLowerCase()
-    const cleanHandle = slugifyHandle(username || handle || handleFromEmail(typed))
-    if (!typed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)) return { error: 'Enter a valid email address.' }
-    if (cleanHandle.length < 3) return { error: 'Choose a username with at least 3 characters.' }
-    const taken = Object.values(accounts).some((candidate) => candidate.handle === cleanHandle)
-    if (taken) return { error: 'That username is taken. Try another.' }
-    if (Object.values(accounts).some((candidate) => candidate.email?.toLowerCase() === typed)) {
-      return { error: 'That email is already registered. Log in instead.' }
-    }
-    let id = cleanHandle
-    let suffix = 1
-    while (accounts[id]) {
-      suffix += 1
-      id = `${cleanHandle}${suffix}`
-    }
-    const cleanName = displayNameFromHandle(cleanHandle)
-    const chosen = randomAvatarPreset(id)
-    const account = {
-      id,
-      name: cleanName,
-      handle: cleanHandle,
-      email: typed,
-      password,
-      initials: initials(cleanName),
-      av1: chosen.av1,
-      av2: chosen.av2,
-      preset: chosen.id,
-      showActivity: true,
-      allowInvites: true,
-      createdAt: Date.now(),
-    }
-    setAccounts((previous) => ({ ...previous, [id]: account }))
-    finishAuth(id, remember)
-    showToast(`Account created — welcome, ${cleanName.split(' ')[0]}`)
-    return {}
-  }
-
   function signOut() {
     if(cloud.configured)return cloud.signOut()
     localSignOut()
@@ -2085,68 +2030,31 @@ export function useEchoSyncController() {
     },
     forwardId:()=>uid('forward')
   }
-  function sendLoungeMessage() {
-    if (!loungeDraft.trim()) return
-    if (requireAuth(null, 'Log in to join the Public Lounge conversation.')) return
-    if (!currentUser) return
-    const replySnapshot = loungeReplyTo
-      ? {
-          id: loungeReplyTo.id,
-          name: loungeReplyTo.name,
-          handle: loungeReplyTo.handle,
-          text: loungeReplyTo.text.slice(0, 180),
-        }
-      : null
-    const message = {
-      id: uid('lounge'),
-      author: currentUserId,
-      userName: currentUser.name || 'Listener',
-      authorHandle: currentUser.handle || 'listener',
-      text: loungeDraft.trim().slice(0, 1000),
-      time: clockNow(),
-      createdAt: Date.now(),
-      reactions: [],
-      read: true,
-      ...(replySnapshot ? { replyTo: replySnapshot } : {}),
-    }
+  function publishLoungeMessage(content) {
+    const message = outgoingMessage({
+      lounge: true, user: currentUser, author: currentUserId, reply: loungeReplyTo, ...content,
+    })
     upsertLoungeMessage(message)
-    deliverMessage(message,null)
-    setLoungeDraft('')
+    deliverMessage(message, null)
+    if (!content.voice) setLoungeDraft('')
     setLoungeReplyTo(null)
   }
 
-  async function sendLoungeVoiceNote({ dataUrl, duration, waveform }) {
-    if(cloud.configured)dataUrl=await cloud.uploadVoice(dataUrl)
-    if (!dataUrl) return
-    if (requireAuth(null, 'Log in to send a voice note in the Public Lounge.')) return
-    if (!currentUser) return
-    const replySnapshot = loungeReplyTo
-      ? {
-          id: loungeReplyTo.id,
-          name: loungeReplyTo.name,
-          handle: loungeReplyTo.handle,
-          text: loungeReplyTo.text || 'Voice note',
-        }
-      : null
-    const message = {
-      id: uid('lounge'),
-      author: currentUserId,
-      userName: currentUser.name || 'Listener',
-      authorHandle: currentUser.handle || 'listener',
-      type: 'voice',
-      text: '',
-      voiceData: dataUrl,
-      duration: Math.max(1, Math.min(45, Number(duration) || 1)),
-      waveform: Array.isArray(waveform) ? waveform : [],
-      time: clockNow(),
-      createdAt: Date.now(),
-      reactions: [],
-      read: true,
-      ...(replySnapshot ? { replyTo: replySnapshot } : {}),
-    }
-    upsertLoungeMessage(message)
-    deliverMessage(message,null)
-    setLoungeReplyTo(null)
+  function sendLoungeMessage() {
+    if (!loungeDraft.trim()) return
+    if (requireAuth(null, 'Log in to join the Public Lounge conversation.') || !currentUser) return
+    publishLoungeMessage({ text: loungeDraft })
+  }
+
+  async function uploadChatVoice(voice, publish) {
+    if (!voice.dataUrl) return
+    const dataUrl = cloud.configured ? await cloud.uploadVoice(voice.dataUrl) : voice.dataUrl
+    if (dataUrl) publish({ voice: { ...voice, dataUrl } })
+  }
+
+  async function sendLoungeVoiceNote(voice) {
+    if (requireAuth(null, 'Log in to send a voice note in the Public Lounge.') || !currentUser) return
+    return uploadChatVoice(voice, publishLoungeMessage)
   }
 
   function reactToLoungeMessage(messageId, emoji) {
@@ -2188,56 +2096,25 @@ export function useEchoSyncController() {
     showToast('Lounge message deleted')
   }
 
-  function sendMessage() {
-    if (!activeRoom || !currentUserId || !draft.trim()) return
-    const replySnapshot = replyTo
-      ? { id: replyTo.id, name: replyTo.name, handle: replyTo.handle, text: replyTo.text.slice(0, 140) }
-      : null
-    const message = {
-      id: uid('msg'),
-      author: currentUserId,
-      userName: currentUser?.name || 'Listener',
-      text: draft.trim().slice(0, 500),
-      time: clockNow(),
-      reactions: [],
-      read: false,
-      createdAt: Date.now(),
-      ...(replySnapshot ? { replyTo: replySnapshot } : {}),
-    }
-    setMessages((previous) => ({ ...previous, [activeRoomId]: [...(previous[activeRoomId] || []), message] }))
-    deliverMessage(message,activeRoomId)
-    setDraft('')
+  function publishRoomMessage(content) {
+    const message = outgoingMessage({
+      user: currentUser, author: currentUserId, reply: replyTo, ...content,
+    })
+    setMessages(previous => ({ ...previous, [activeRoomId]: [...(previous[activeRoomId] || []), message] }))
+    deliverMessage(message, activeRoomId)
+    if (!content.voice) setDraft('')
     setReplyTo(null)
     clearTimeout(typingTimerRef.current)
     broadcastTyping(false)
   }
 
-  async function sendVoiceNote({ dataUrl, duration, waveform }) {
-    if(cloud.configured)dataUrl=await cloud.uploadVoice(dataUrl)
-    if (!activeRoom || !currentUserId || !dataUrl) return
-    const replySnapshot = replyTo
-      ? { id: replyTo.id, name: replyTo.name, handle: replyTo.handle, text: replyTo.text || 'Voice note' }
-      : null
-    const message = {
-      id: uid('msg'),
-      author: currentUserId,
-      userName: currentUser?.name || 'Listener',
-      type: 'voice',
-      text: '',
-      voiceData: dataUrl,
-      duration: Math.max(1, Number(duration) || 1),
-      waveform: Array.isArray(waveform) ? waveform : [],
-      time: clockNow(),
-      reactions: [],
-      read: false,
-      createdAt: Date.now(),
-      ...(replySnapshot ? { replyTo: replySnapshot } : {}),
-    }
-    setMessages((previous) => ({ ...previous, [activeRoomId]: [...(previous[activeRoomId] || []), message] }))
-    deliverMessage(message,activeRoomId)
-    setReplyTo(null)
-    clearTimeout(typingTimerRef.current)
-    broadcastTyping(false)
+  function sendMessage() {
+    if (activeRoom && currentUserId && draft.trim()) publishRoomMessage({ text: draft })
+  }
+
+  async function sendVoiceNote(voice) {
+    if (!activeRoom || !currentUserId) return
+    return uploadChatVoice(voice, publishRoomMessage)
   }
 
   function deleteMessage(messageId) {
@@ -2608,6 +2485,10 @@ export function useEchoSyncController() {
     playlistDialog, pendingPlaylistTrack, setPlaylistDialog, setPendingPlaylistTrack,
     setPlaylists, setActivePlaylistId, setAddTrack, requireAuth, navigateView,
     rememberTrack, recordTasteSignal, showToast, playSoloQueue,
+  })
+
+  const { signIn, signUp } = createAccountActions({
+    cloud, accounts, setAccounts, finishAuth, setActivePlaylistId, showToast,
   })
 
   function rememberCloudTrack(track){const previous=libraryRef.current[track?.id];const incoming=previous?.streamUrl?{...track,streamUrl:previous.streamUrl,status:previous.status,quality:previous.quality}:track;if(incoming?.title&&cloudFingerprint(sanitizeTrack(incoming))!==cloudFingerprint(sanitizeTrack(previous||{})))rememberTrack(incoming)}

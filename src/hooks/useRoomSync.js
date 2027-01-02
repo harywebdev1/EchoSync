@@ -1,3 +1,4 @@
+import { createRoomSyncCommands } from '../core/roomSyncCommands.js'
 import { getPreloadedTrack } from '../services/preloadManager.js'
 import { isFreshLoungeMessage } from '../core/loungeExpiry.js'
 import { createRealtimeTransport } from '../cloud/realtimeTransport.js'
@@ -14,7 +15,7 @@ import {
 import { getLiveRoomPosition, computeMemberDrift } from '../core/roomSyncMath.js'
 import { recordRoomDrift } from '../services/networkMonitor'
 import { useEffect, useRef } from 'react'
-import { commandStamp, compareCommands, driftCorrection } from '../core/roomCommandPolicy.js'
+import { commandStamp, driftCorrection } from '../core/roomCommandPolicy.js'
 import { resetRoomTelemetry } from '../state/playbackStore'
 import { ROLE_COPY } from '../components/shared/roomRoles'
 
@@ -95,23 +96,10 @@ export function useRoomSync({
   useEffect(() => () => clearTimeout(joinTimerRef.current), [])
   const nudgeTimerRef = useRef(null)
   const lastHeartbeatRef = useRef(0)
-  function nextCommand(roomId) {
-    const previous = lastAppliedVersionRef.current[roomId]
-    const stamp = { stateVersion: Math.max(Date.now(), commandStamp(previous).version + 1), lastActorId: currentUserRef.current?.id || tabIdRef.current }
-    lastAppliedVersionRef.current[roomId] = stamp
-    localActionGraceUntilRef.current[roomId] = Date.now() + 2500
-    roomClockRef.current = { ...roomClockRef.current, ...stamp }
-    return stamp
-  }
-  function acceptCommand(data) {
-    const roomId = data.roomId || data.room?.id
-    const previous = lastAppliedVersionRef.current[roomId]
-    const order = previous ? compareCommands(data, previous) : 1
-    if (order < 0 || (order === 0 && Number(data.ts) < Number(previous.ts))) return false
-    if (data.heartbeat && order === 0 && (Date.now() < (localActionGraceUntilRef.current[roomId] || 0) || (previous && commandStamp(data).actor !== commandStamp(previous).actor))) return false
-    lastAppliedVersionRef.current[roomId] = data
-    return true
-  }
+  const { nextCommand, acceptCommand, scheduleRoomSync, requestRoomSync } = createRoomSyncCommands({
+    lastAppliedVersionRef, localActionGraceUntilRef, currentUserRef, tabIdRef, roomClockRef,
+    joinTimerRef, activeRoomRef, channelRef, applyRemoteState, loadRoomStateSnapshot,
+  })
   useEffect(() => () => {
     clearTimeout(nudgeTimerRef.current)
     clearTimeout(typingClearRef.current)
@@ -127,29 +115,6 @@ export function useRoomSync({
     roomsRef.current = roomsRef.current.map(item => item.id === next.id ? next : item)
     setRooms(items => items.map(item => item.id === next.id ? next : item))
     channelRef.current?.postMessage({ type: roleChanged ? 'ROLE_UPDATE' : 'room-updated', command: roleChanged ? 'ROLE_CHANGE' : 'QUEUE_UPDATE', sender: tabIdRef.current, roomId: room.id, room: next, ...stamp })
-  }
-
-  function scheduleRoomSync(roomId) {
-    clearTimeout(joinTimerRef.current)
-    joinTimerRef.current = setTimeout(() => requestRoomSync(roomId), 140)
-  }
-
-  function requestRoomSync(roomId, { reconnect = false } = {}) {
-    if (!roomId || activeRoomRef.current !== roomId) return
-    channelRef.current?.postMessage({
-      type: 'join-sync-request',
-      roomId,
-      sender: tabIdRef.current,
-      ts: Date.now(),
-    })
-    if (reconnect) {
-      channelRef.current?.refreshClock?.(roomId)
-      return
-    }
-    const stored = loadRoomStateSnapshot()
-    if (stored?.roomId === roomId && stored.ts && Date.now() - stored.ts < 15000) {
-      applyRemoteState(stored)
-    }
   }
 
   function setRoomClock(patch = {}) {
